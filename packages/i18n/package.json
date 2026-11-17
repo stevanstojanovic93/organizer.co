@@ -1,0 +1,18 @@
+{
+  "name": "@organizer/i18n",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "sync": "node scripts/sync-functions.mjs",
+    "lint": "node scripts/check.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@formatjs/icu-messageformat-parser": "^2.11.0",
+    "typescript": "~6.0.3"
+  }
+}

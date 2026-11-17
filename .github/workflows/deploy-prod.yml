@@ -1,0 +1,19 @@
+name: Deploy production
+
+# A release tag (v1.2.0) goes to production. The "prod" GitHub Environment must be set
+# to require a reviewer, so every production deploy waits for a manual approval.
+on:
+  push:
+    tags: ['v*']
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/_deploy.yml
+    with:
+      environment: prod
+      build_native: true
+    secrets: inherit

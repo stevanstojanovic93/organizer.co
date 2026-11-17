@@ -1,0 +1,18 @@
+name: Deploy staging
+
+# A release candidate tag (rc-1.2.0-1) goes to staging.
+on:
+  push:
+    tags: ['rc-*']
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-stg
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/_deploy.yml
+    with:
+      environment: stg
+    secrets: inherit

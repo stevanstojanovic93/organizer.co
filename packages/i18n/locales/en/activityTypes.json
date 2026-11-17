@@ -1,0 +1,216 @@
+{
+  "pikado": {
+    "name": "Pikado",
+    "description": "Darts at the office board.",
+    "fields": {
+      "gameMode": {
+        "label": "Game",
+        "options": {
+          "501": "501",
+          "301": "301",
+          "cricket": "Cricket",
+          "around_the_clock": "Around the clock"
+        }
+      },
+      "format": {
+        "label": "Format",
+        "options": {
+          "singles": "Singles",
+          "doubles": "Doubles",
+          "free_for_all": "Free for all"
+        }
+      },
+      "skillLevel": {
+        "label": "Level",
+        "options": {
+          "casual": "Casual",
+          "intermediate": "Intermediate",
+          "competitive": "Competitive"
+        }
+      },
+      "boardLocation": {
+        "label": "Board location"
+      }
+    }
+  },
+  "table_tennis": {
+    "name": "Table tennis",
+    "description": "A quick match at the table.",
+    "fields": {
+      "format": {
+        "label": "Format",
+        "options": {
+          "singles": "Singles",
+          "doubles": "Doubles",
+          "round_robin": "Round robin"
+        }
+      },
+      "skillLevel": {
+        "label": "Level",
+        "options": {
+          "casual": "Casual",
+          "intermediate": "Intermediate",
+          "competitive": "Competitive"
+        }
+      },
+      "bestOf": {
+        "label": "Best of",
+        "options": {
+          "1": "1 game",
+          "3": "3 games",
+          "5": "5 games"
+        }
+      },
+      "tableLocation": {
+        "label": "Table location"
+      }
+    }
+  },
+  "lunch_out": {
+    "name": "Lunch out",
+    "description": "Eat together at a restaurant.",
+    "fields": {
+      "restaurant": {
+        "label": "Restaurant"
+      },
+      "cuisine": {
+        "label": "Cuisine"
+      },
+      "priceRange": {
+        "label": "Price range",
+        "options": {
+          "budget": "Budget",
+          "mid": "Mid-range",
+          "premium": "Premium"
+        }
+      },
+      "meetPoint": {
+        "label": "Meet point"
+      },
+      "reservationMade": {
+        "label": "Table reserved"
+      }
+    }
+  },
+  "food_order": {
+    "name": "Food order",
+    "description": "Order food together.",
+    "fields": {
+      "restaurant": {
+        "label": "Restaurant"
+      },
+      "menuUrl": {
+        "label": "Menu link"
+      },
+      "orderDeadline": {
+        "label": "Order by"
+      },
+      "deliveryOrPickup": {
+        "label": "Delivery or pickup",
+        "options": {
+          "delivery": "Delivery",
+          "pickup": "Pickup"
+        }
+      },
+      "costSplit": {
+        "label": "Cost split",
+        "options": {
+          "each_pays_own": "Each pays their own",
+          "split_evenly": "Split evenly"
+        }
+      }
+    }
+  },
+  "night_out": {
+    "name": "Night out",
+    "description": "Drinks, concerts and more after work.",
+    "fields": {
+      "venue": {
+        "label": "Venue"
+      },
+      "theme": {
+        "label": "Theme",
+        "options": {
+          "drinks": "Drinks",
+          "concert": "Concert",
+          "karaoke": "Karaoke",
+          "celebration": "Celebration",
+          "other": "Other"
+        }
+      },
+      "dressCode": {
+        "label": "Dress code"
+      },
+      "budgetHint": {
+        "label": "Budget",
+        "options": {
+          "budget": "Budget",
+          "mid": "Mid-range",
+          "premium": "Premium"
+        }
+      },
+      "plusOnesAllowed": {
+        "label": "Plus-ones welcome"
+      }
+    }
+  },
+  "gaming": {
+    "name": "Gaming",
+    "description": "Play together online or in person.",
+    "fields": {
+      "game": {
+        "label": "Game"
+      },
+      "platform": {
+        "label": "Platform",
+        "options": {
+          "pc": "PC",
+          "playstation": "PlayStation",
+          "xbox": "Xbox",
+          "switch": "Switch",
+          "mobile": "Mobile"
+        }
+      },
+      "mode": {
+        "label": "Mode",
+        "options": {
+          "raid": "Raid",
+          "pvp": "PvP",
+          "coop": "Co-op",
+          "casual": "Casual"
+        }
+      },
+      "voiceChannelUrl": {
+        "label": "Voice channel"
+      },
+      "server": {
+        "label": "Server / region"
+      }
+    }
+  },
+  "celebration": {
+    "name": "Celebration",
+    "description": "Housewarmings, birthdays, farewells.",
+    "fields": {
+      "occasion": {
+        "label": "Occasion",
+        "options": {
+          "housewarming": "Housewarming",
+          "birthday": "Birthday",
+          "farewell": "Farewell",
+          "promotion": "Promotion",
+          "other": "Other"
+        }
+      },
+      "bringList": {
+        "label": "What to bring"
+      },
+      "rsvpBy": {
+        "label": "RSVP by"
+      },
+      "hostAddress": {
+        "label": "Address"
+      }
+    }
+  }
+}

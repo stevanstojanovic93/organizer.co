@@ -1,0 +1,23 @@
+node_modules/
+.turbo/
+dist/
+.expo/
+web-build/
+ios/
+android/
+*.log
+.DS_Store
+
+# env and secrets
+.env
+.env.*
+!.env.example
+
+# supabase
+supabase/.branches/
+supabase/.temp/
+
+# terraform
+infra/terraform/.terraform/
+infra/terraform/*.tfstate*
+infra/terraform/.terraform.lock.hcl.bak

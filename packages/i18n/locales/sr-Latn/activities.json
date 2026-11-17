@@ -1,0 +1,44 @@
+{
+  "status": {
+    "draft": "Nacrt",
+    "published": "Otvoreno",
+    "confirmed": "Igra se",
+    "full": "Popunjeno",
+    "cancelled": "Otkazano",
+    "completed": "Završeno"
+  },
+  "participation": {
+    "requested": "Zahtev poslat",
+    "going": "Dolazi",
+    "waitlisted": "Na listi čekanja",
+    "declined": "Odbijeno",
+    "left": "Otkazao"
+  },
+  "joinPolicy": {
+    "open": "Svako može da se pridruži",
+    "approval": "Domaćin odobrava",
+    "invite": "Samo po pozivu"
+  },
+  "visibility": {
+    "organization": "Svi u kompaniji",
+    "tribe": "Članovi plemena",
+    "invite": "Pozvane osobe"
+  },
+  "fields": {
+    "title": "Naslov",
+    "description": "Opis",
+    "type": "Vrsta aktivnosti",
+    "startsAt": "Počinje",
+    "endsAt": "Završava se",
+    "location": "Gde",
+    "minParticipants": "Najmanje osoba",
+    "maxParticipants": "Najviše osoba",
+    "joinPolicy": "Ko može da se pridruži",
+    "visibility": "Ko može da vidi"
+  },
+  "privateDetailsHint": "Ovo vide samo oni koji dolaze.",
+  "waitlisted": "Na listi čekanja ste. Javićemo vam kada se oslobodi mesto.",
+  "requestSent": "Zahtev je poslat. Domaćin odlučuje.",
+  "confirmedBanner": "Igra se: dolazi {going} od {max}",
+  "cancelConfirm": "Otkazati ovu aktivnost? Svi koji dolaze biće obavešteni."
+}

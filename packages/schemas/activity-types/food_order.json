@@ -1,0 +1,86 @@
+{
+  "key": "food_order",
+  "icon": "shopping-bag",
+  "sortOrder": 40,
+  "schemaVersion": 1,
+  "modules": [
+    "orders"
+  ],
+  "defaults": {
+    "min_participants": 2,
+    "max_participants": null
+  },
+  "detailsSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "restaurant": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "menuUrl": {
+        "type": "string",
+        "format": "uri",
+        "maxLength": 500
+      },
+      "orderDeadline": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "deliveryOrPickup": {
+        "type": "string",
+        "enum": [
+          "delivery",
+          "pickup"
+        ]
+      },
+      "costSplit": {
+        "type": "string",
+        "enum": [
+          "each_pays_own",
+          "split_evenly"
+        ]
+      }
+    },
+    "required": [
+      "restaurant",
+      "orderDeadline"
+    ]
+  },
+  "uiSchema": {
+    "nameKey": "activityTypes.food_order.name",
+    "descriptionKey": "activityTypes.food_order.description",
+    "fields": [
+      {
+        "name": "restaurant",
+        "widget": "text",
+        "labelKey": "activityTypes.food_order.fields.restaurant.label",
+        "required": true
+      },
+      {
+        "name": "menuUrl",
+        "widget": "url",
+        "labelKey": "activityTypes.food_order.fields.menuUrl.label"
+      },
+      {
+        "name": "orderDeadline",
+        "widget": "datetime",
+        "labelKey": "activityTypes.food_order.fields.orderDeadline.label",
+        "required": true
+      },
+      {
+        "name": "deliveryOrPickup",
+        "widget": "segmented",
+        "labelKey": "activityTypes.food_order.fields.deliveryOrPickup.label",
+        "optionsKeyPrefix": "activityTypes.food_order.fields.deliveryOrPickup.options"
+      },
+      {
+        "name": "costSplit",
+        "widget": "segmented",
+        "labelKey": "activityTypes.food_order.fields.costSplit.label",
+        "optionsKeyPrefix": "activityTypes.food_order.fields.costSplit.options"
+      }
+    ]
+  }
+}

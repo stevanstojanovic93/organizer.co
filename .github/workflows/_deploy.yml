@@ -1,0 +1,192 @@
+# Reusable deployment for one environment. Called by deploy-dev, deploy-stg and deploy-prod.
+# Everything an environment needs is created or updated here: the Supabase project and its
+# settings (Terraform), the database schema (migrations), server code (Edge Functions),
+# runtime secrets (Vault), seed data, the web app and the mobile app.
+
+name: Deploy (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: dev, stg or prod
+        type: string
+        required: true
+      build_native:
+        description: Build and submit new store binaries (otherwise only an over-the-air update)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  infrastructure:
+    name: Infrastructure (${{ inputs.environment }})
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    outputs:
+      project_ref: ${{ steps.tf.outputs.project_ref }}
+      api_url: ${{ steps.tf.outputs.api_url }}
+    defaults:
+      run:
+        working-directory: infra/terraform
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.TF_STATE_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.TF_STATE_SECRET_ACCESS_KEY }}
+      TF_VAR_organization_id: ${{ secrets.SUPABASE_ORG_ID }}
+      TF_VAR_database_password: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      TF_VAR_google_client_id: ${{ secrets.GOOGLE_CLIENT_ID }}
+      TF_VAR_google_client_secret: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      TF_VAR_azure_client_id: ${{ secrets.AZURE_CLIENT_ID }}
+      TF_VAR_azure_client_secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - name: terraform init
+        run: >
+          terraform init -input=false
+          -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+          -backend-config="region=${{ vars.TF_STATE_REGION }}"
+          -backend-config="endpoints={s3=\"${{ vars.TF_STATE_ENDPOINT }}\"}"
+      - run: terraform workspace select -or-create ${{ inputs.environment }}
+      - run: terraform apply -input=false -auto-approve -var-file=envs/${{ inputs.environment }}.tfvars
+      - id: tf
+        run: |
+          echo "project_ref=$(terraform output -raw project_ref)" >> "$GITHUB_OUTPUT"
+          echo "api_url=$(terraform output -raw api_url)" >> "$GITHUB_OUTPUT"
+
+  backend:
+    name: Database, functions, seed (${{ inputs.environment }})
+    needs: infrastructure
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ needs.infrastructure.outputs.project_ref }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+
+      - name: Back up before migrating (production)
+        if: inputs.environment == 'prod'
+        run: |
+          mkdir -p backup
+          supabase db dump --linked -f backup/schema.sql
+          supabase db dump --linked --data-only -f backup/data.sql
+      - name: Keep the backup for 30 days
+        if: inputs.environment == 'prod'
+        uses: actions/upload-artifact@v4
+        with:
+          name: prod-db-backup-${{ github.sha }}
+          path: backup/
+          retention-days: 30
+
+      - name: Apply migrations
+        run: supabase db push --linked --include-all
+
+      - name: Deploy Edge Functions
+        run: supabase functions deploy --project-ref "$PROJECT_REF"
+
+      - name: Edge Function secrets
+        run: >
+          supabase secrets set --project-ref "$PROJECT_REF"
+          APP_ENV=${{ inputs.environment }}
+          SENTRY_DSN=${{ vars.SENTRY_DSN }}
+          NOTIFICATION_WEBHOOK_SECRET=${{ secrets.NOTIFICATION_WEBHOOK_SECRET }}
+          EXPO_ACCESS_TOKEN=${{ secrets.EXPO_PUSH_ACCESS_TOKEN }}
+
+      - name: Vault secrets used by the notification dispatcher
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PROJECT_URL: ${{ needs.infrastructure.outputs.api_url }}
+          WEBHOOK_SECRET: ${{ secrets.NOTIFICATION_WEBHOOK_SECRET }}
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q \
+            -v project_url="$PROJECT_URL" -v webhook_secret="$WEBHOOK_SECRET" <<'SQL'
+          select set_config('deploy.project_url', :'project_url', false) \g /dev/null
+          select set_config('deploy.webhook_secret', :'webhook_secret', false) \g /dev/null
+          do $$
+          declare
+            s record;
+          begin
+            for s in select * from (values
+              ('project_url', current_setting('deploy.project_url')),
+              ('notification_webhook_secret', current_setting('deploy.webhook_secret'))
+            ) as v (name, value) loop
+              if exists (select 1 from vault.secrets where name = s.name) then
+                perform vault.update_secret((select id from vault.secrets where name = s.name), s.value);
+              else
+                perform vault.create_secret(s.value, s.name);
+              end if;
+            end loop;
+          end;
+          $$;
+          SQL
+
+      - name: Seed (reference data, pilot org; demo data on dev only)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PILOT_OWNER_EMAIL: ${{ vars.PILOT_OWNER_EMAIL }}
+          SUPABASE_URL: ${{ needs.infrastructure.outputs.api_url }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DEMO_USER_PASSWORD: ${{ secrets.DEMO_USER_PASSWORD }}
+        run: bash scripts/seed.sh ${{ inputs.environment }}
+
+  apps:
+    name: Web and mobile (${{ inputs.environment }})
+    needs: [infrastructure, backend]
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      EXPO_PUBLIC_APP_ENV: ${{ inputs.environment }}
+      EXPO_PUBLIC_SUPABASE_URL: ${{ needs.infrastructure.outputs.api_url }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+      EXPO_PUBLIC_SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+      EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+      SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: pnpm install --frozen-lockfile
+
+      - name: Web build and deploy (EAS Hosting)
+        run: |
+          npx expo export --platform web
+          if [ "${{ inputs.environment }}" = "prod" ]; then eas deploy --prod --non-interactive; else eas deploy --alias ${{ inputs.environment }} --non-interactive; fi
+
+      - name: Over-the-air update for installed apps
+        run: |
+          CHANNEL=$([ "${{ inputs.environment }}" = "prod" ] && echo production || ([ "${{ inputs.environment }}" = "stg" ] && echo staging || echo development))
+          eas update --channel "$CHANNEL" --environment ${{ inputs.environment == 'prod' && 'production' || 'preview' }} --message "${{ github.sha }}" --non-interactive
+
+      - name: Store builds and submission
+        if: inputs.build_native
+        run: eas build --platform all --profile production --non-interactive --no-wait --auto-submit
+
+      - name: Upload source maps of the update to Sentry
+        if: env.SENTRY_AUTH_TOKEN != ''
+        run: npx sentry-expo-upload-sourcemaps dist

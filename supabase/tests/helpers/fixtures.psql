@@ -1,0 +1,86 @@
+-- Shared fixtures for pgTAP tests. Included by each test with \ir; everything runs
+-- inside the test's transaction and is rolled back.
+
+create extension if not exists pgtap with schema extensions;
+
+create schema if not exists tests;
+grant usage on schema tests to authenticated, anon;
+
+create or replace function tests.create_user(p_email text)
+returns uuid
+language sql
+as $$
+  insert into auth.users (id, email, raw_user_meta_data)
+  values (gen_random_uuid(), p_email, jsonb_build_object('display_name', split_part(p_email, '@', 1)))
+  returning id;
+$$;
+
+create or replace function tests.uid(p_email text)
+returns uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select id from auth.users where email = p_email;
+$$;
+
+-- Act as a signed-in user for the rest of the transaction (until tests.logout()).
+create or replace function tests.login(p_email text)
+returns void
+language plpgsql
+as $$
+declare
+  v_uid uuid := tests.uid(p_email);
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', v_uid, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', v_uid::text, true);
+  perform set_config('role', 'authenticated', true);
+end;
+$$;
+
+create or replace function tests.login_anon()
+returns void
+language plpgsql
+as $$
+begin
+  perform set_config('request.jwt.claims', '{"role": "anon"}', true);
+  perform set_config('request.jwt.claim.sub', '', true);
+  perform set_config('role', 'anon', true);
+end;
+$$;
+
+grant execute on all functions in schema tests to authenticated, anon;
+
+-- Two organizations with members in every role. Acme is the org under test, Globex is
+-- the "other tenant".
+do $$
+begin
+  perform tests.create_user(e) from unnest(array[
+    'owner@acme.test', 'admin@acme.test', 'mod@acme.test', 'mem1@acme.test', 'mem2@acme.test',
+    'mem3@acme.test', 'guest@acme.test', 'other@globex.test'
+  ]) as e;
+end;
+$$;
+
+insert into public.organizations (id, name, slug) values
+  ('00000000-0000-7000-8000-00000000a001', 'Acme', 'acme'),
+  ('00000000-0000-7000-8000-00000000b001', 'Globex', 'globex');
+
+insert into public.organization_members (organization_id, user_id, role)
+select '00000000-0000-7000-8000-00000000a001', tests.uid(e), r::public.org_role
+from (values
+  ('owner@acme.test', 'owner'), ('admin@acme.test', 'admin'), ('mod@acme.test', 'moderator'),
+  ('mem1@acme.test', 'member'), ('mem2@acme.test', 'member'), ('mem3@acme.test', 'member'),
+  ('guest@acme.test', 'guest')
+) as m (e, r);
+
+insert into public.organization_members (organization_id, user_id, role)
+values ('00000000-0000-7000-8000-00000000b001', tests.uid('other@globex.test'), 'member');
+
+-- A platform activity type for tests (independent of the seed).
+insert into public.activity_types (id, organization_id, key, details_schema, defaults)
+values ('00000000-0000-7000-8000-0000000c0001', null, 'test_game',
+        '{"type": "object", "properties": {"format": {"type": "string", "enum": ["singles", "doubles"]}}, "required": ["format"], "additionalProperties": false}',
+        '{"min_participants": 2, "max_participants": 3}')
+on conflict do nothing;

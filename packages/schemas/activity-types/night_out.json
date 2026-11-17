@@ -1,0 +1,83 @@
+{
+  "key": "night_out",
+  "icon": "party-popper",
+  "sortOrder": 50,
+  "schemaVersion": 1,
+  "modules": [],
+  "defaults": {
+    "min_participants": 3,
+    "max_participants": null
+  },
+  "detailsSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "venue": {
+        "type": "string",
+        "maxLength": 120
+      },
+      "theme": {
+        "type": "string",
+        "enum": [
+          "drinks",
+          "concert",
+          "karaoke",
+          "celebration",
+          "other"
+        ]
+      },
+      "dressCode": {
+        "type": "string",
+        "maxLength": 80
+      },
+      "budgetHint": {
+        "type": "string",
+        "enum": [
+          "budget",
+          "mid",
+          "premium"
+        ]
+      },
+      "plusOnesAllowed": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "theme"
+    ]
+  },
+  "uiSchema": {
+    "nameKey": "activityTypes.night_out.name",
+    "descriptionKey": "activityTypes.night_out.description",
+    "fields": [
+      {
+        "name": "theme",
+        "widget": "select",
+        "labelKey": "activityTypes.night_out.fields.theme.label",
+        "optionsKeyPrefix": "activityTypes.night_out.fields.theme.options",
+        "required": true
+      },
+      {
+        "name": "venue",
+        "widget": "text",
+        "labelKey": "activityTypes.night_out.fields.venue.label"
+      },
+      {
+        "name": "dressCode",
+        "widget": "text",
+        "labelKey": "activityTypes.night_out.fields.dressCode.label"
+      },
+      {
+        "name": "budgetHint",
+        "widget": "segmented",
+        "labelKey": "activityTypes.night_out.fields.budgetHint.label",
+        "optionsKeyPrefix": "activityTypes.night_out.fields.budgetHint.options"
+      },
+      {
+        "name": "plusOnesAllowed",
+        "widget": "switch",
+        "labelKey": "activityTypes.night_out.fields.plusOnesAllowed.label"
+      }
+    ]
+  }
+}

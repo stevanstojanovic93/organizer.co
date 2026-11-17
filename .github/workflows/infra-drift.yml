@@ -1,0 +1,47 @@
+name: Infrastructure drift check
+
+# Nightly: compares each environment with Terraform. Fails (and notifies) if anything
+# was changed by hand in the Supabase dashboard.
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [dev, stg, prod]
+    name: Drift (${{ matrix.environment }})
+    runs-on: ubuntu-latest
+    environment: ${{ matrix.environment }}
+    defaults:
+      run:
+        working-directory: infra/terraform
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.TF_STATE_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.TF_STATE_SECRET_ACCESS_KEY }}
+      TF_VAR_organization_id: ${{ secrets.SUPABASE_ORG_ID }}
+      TF_VAR_database_password: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      TF_VAR_google_client_id: ${{ secrets.GOOGLE_CLIENT_ID }}
+      TF_VAR_google_client_secret: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      TF_VAR_azure_client_id: ${{ secrets.AZURE_CLIENT_ID }}
+      TF_VAR_azure_client_secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - run: >
+          terraform init -input=false
+          -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+          -backend-config="region=${{ vars.TF_STATE_REGION }}"
+          -backend-config="endpoints={s3=\"${{ vars.TF_STATE_ENDPOINT }}\"}"
+      - run: terraform workspace select ${{ matrix.environment }}
+      - name: terraform plan (exit code 2 = drift)
+        run: terraform plan -input=false -detailed-exitcode -lock=false -var-file=envs/${{ matrix.environment }}.tfvars

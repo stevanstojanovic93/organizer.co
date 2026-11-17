@@ -1,0 +1,53 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Design tokens (shadcn-style), HSL without the hsl() wrapper.
+ * Brand: beige background + anthracite text in light mode, swapped in dark mode.
+ * Mirrored as hex in packages/ui/src/tokens.ts. Every text/background pair is >= 4.5:1.
+ */
+:root {
+  --background: 38 34% 86%;
+  --foreground: 210 4% 18%;
+  --card: 37 36% 91%;
+  --card-foreground: 210 4% 18%;
+  --popover: 37 36% 91%;
+  --popover-foreground: 210 4% 18%;
+  --primary: 210 4% 18%;
+  --primary-foreground: 38 34% 86%;
+  --secondary: 38 28% 81%;
+  --secondary-foreground: 210 4% 18%;
+  --muted: 38 28% 81%;
+  --muted-foreground: 38 6% 35%;
+  --accent: 38 28% 81%;
+  --accent-foreground: 210 4% 18%;
+  --destructive: 4 76% 40%;
+  --destructive-foreground: 38 34% 86%;
+  --border: 38 24% 75%;
+  --input: 38 24% 75%;
+  --ring: 210 4% 18%;
+  --radius: 12px;
+}
+
+.dark:root {
+  --background: 210 4% 18%;
+  --foreground: 38 34% 86%;
+  --card: 210 5% 22%;
+  --card-foreground: 38 34% 86%;
+  --popover: 210 5% 22%;
+  --popover-foreground: 38 34% 86%;
+  --primary: 38 34% 86%;
+  --primary-foreground: 210 4% 18%;
+  --secondary: 210 5% 25%;
+  --secondary-foreground: 38 34% 86%;
+  --muted: 210 5% 25%;
+  --muted-foreground: 37 13% 66%;
+  --accent: 210 5% 25%;
+  --accent-foreground: 38 34% 86%;
+  --destructive: 4 92% 69%;
+  --destructive-foreground: 210 4% 18%;
+  --border: 214 5% 30%;
+  --input: 214 5% 30%;
+  --ring: 38 34% 86%;
+}

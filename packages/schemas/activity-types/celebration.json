@@ -1,0 +1,74 @@
+{
+  "key": "celebration",
+  "icon": "cake",
+  "sortOrder": 70,
+  "schemaVersion": 1,
+  "modules": [
+    "checklist"
+  ],
+  "defaults": {
+    "min_participants": 5,
+    "max_participants": null
+  },
+  "detailsSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "occasion": {
+        "type": "string",
+        "enum": [
+          "housewarming",
+          "birthday",
+          "farewell",
+          "promotion",
+          "other"
+        ]
+      },
+      "bringList": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "maxItems": 30
+      },
+      "rsvpBy": {
+        "type": "string",
+        "format": "date-time"
+      }
+    },
+    "required": [
+      "occasion"
+    ]
+  },
+  "uiSchema": {
+    "nameKey": "activityTypes.celebration.name",
+    "descriptionKey": "activityTypes.celebration.description",
+    "fields": [
+      {
+        "name": "occasion",
+        "widget": "select",
+        "labelKey": "activityTypes.celebration.fields.occasion.label",
+        "optionsKeyPrefix": "activityTypes.celebration.fields.occasion.options",
+        "required": true
+      },
+      {
+        "name": "bringList",
+        "widget": "list",
+        "labelKey": "activityTypes.celebration.fields.bringList.label"
+      },
+      {
+        "name": "rsvpBy",
+        "widget": "datetime",
+        "labelKey": "activityTypes.celebration.fields.rsvpBy.label"
+      },
+      {
+        "name": "hostAddress",
+        "widget": "text",
+        "labelKey": "activityTypes.celebration.fields.hostAddress.label",
+        "private": true,
+        "hintKey": "activities.privateDetailsHint"
+      }
+    ]
+  }
+}

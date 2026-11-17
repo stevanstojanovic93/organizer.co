@@ -1,0 +1,11 @@
+{
+  "free": {
+    "name": "Free"
+  },
+  "pro": {
+    "name": "Pro"
+  },
+  "enterprise": {
+    "name": "Enterprise"
+  }
+}

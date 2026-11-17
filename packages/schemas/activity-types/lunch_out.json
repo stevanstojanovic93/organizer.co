@@ -1,0 +1,77 @@
+{
+  "key": "lunch_out",
+  "icon": "utensils",
+  "sortOrder": 30,
+  "schemaVersion": 1,
+  "modules": [],
+  "defaults": {
+    "min_participants": 2,
+    "max_participants": 12
+  },
+  "detailsSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "restaurant": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "cuisine": {
+        "type": "string",
+        "maxLength": 60
+      },
+      "priceRange": {
+        "type": "string",
+        "enum": [
+          "budget",
+          "mid",
+          "premium"
+        ]
+      },
+      "meetPoint": {
+        "type": "string",
+        "maxLength": 120
+      },
+      "reservationMade": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "restaurant"
+    ]
+  },
+  "uiSchema": {
+    "nameKey": "activityTypes.lunch_out.name",
+    "descriptionKey": "activityTypes.lunch_out.description",
+    "fields": [
+      {
+        "name": "restaurant",
+        "widget": "text",
+        "labelKey": "activityTypes.lunch_out.fields.restaurant.label",
+        "required": true
+      },
+      {
+        "name": "cuisine",
+        "widget": "text",
+        "labelKey": "activityTypes.lunch_out.fields.cuisine.label"
+      },
+      {
+        "name": "priceRange",
+        "widget": "segmented",
+        "labelKey": "activityTypes.lunch_out.fields.priceRange.label",
+        "optionsKeyPrefix": "activityTypes.lunch_out.fields.priceRange.options"
+      },
+      {
+        "name": "meetPoint",
+        "widget": "text",
+        "labelKey": "activityTypes.lunch_out.fields.meetPoint.label"
+      },
+      {
+        "name": "reservationMade",
+        "widget": "switch",
+        "labelKey": "activityTypes.lunch_out.fields.reservationMade.label"
+      }
+    ]
+  }
+}

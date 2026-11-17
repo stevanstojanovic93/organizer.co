@@ -1,0 +1,80 @@
+{
+  "key": "table_tennis",
+  "icon": "table-tennis",
+  "sortOrder": 20,
+  "schemaVersion": 1,
+  "modules": [
+    "teams"
+  ],
+  "defaults": {
+    "min_participants": 2,
+    "max_participants": 4
+  },
+  "detailsSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "format": {
+        "type": "string",
+        "enum": [
+          "singles",
+          "doubles",
+          "round_robin"
+        ]
+      },
+      "skillLevel": {
+        "type": "string",
+        "enum": [
+          "casual",
+          "intermediate",
+          "competitive"
+        ]
+      },
+      "bestOf": {
+        "type": "integer",
+        "enum": [
+          1,
+          3,
+          5
+        ]
+      },
+      "tableLocation": {
+        "type": "string",
+        "maxLength": 120
+      }
+    },
+    "required": [
+      "format"
+    ]
+  },
+  "uiSchema": {
+    "nameKey": "activityTypes.table_tennis.name",
+    "descriptionKey": "activityTypes.table_tennis.description",
+    "fields": [
+      {
+        "name": "format",
+        "widget": "segmented",
+        "labelKey": "activityTypes.table_tennis.fields.format.label",
+        "optionsKeyPrefix": "activityTypes.table_tennis.fields.format.options",
+        "required": true
+      },
+      {
+        "name": "skillLevel",
+        "widget": "select",
+        "labelKey": "activityTypes.table_tennis.fields.skillLevel.label",
+        "optionsKeyPrefix": "activityTypes.table_tennis.fields.skillLevel.options"
+      },
+      {
+        "name": "bestOf",
+        "widget": "segmented",
+        "labelKey": "activityTypes.table_tennis.fields.bestOf.label",
+        "optionsKeyPrefix": "activityTypes.table_tennis.fields.bestOf.options"
+      },
+      {
+        "name": "tableLocation",
+        "widget": "text",
+        "labelKey": "activityTypes.table_tennis.fields.tableLocation.label"
+      }
+    ]
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "appName": "Organizer.co",
+  "actions": {
+    "save": "Sačuvaj",
+    "cancel": "Otkaži",
+    "confirm": "Potvrdi",
+    "edit": "Izmeni",
+    "delete": "Obriši",
+    "back": "Nazad",
+    "retry": "Pokušaj ponovo",
+    "done": "Gotovo",
+    "join": "Ulazim",
+    "leave": "Napusti",
+    "create": "Napravi",
+    "report": "Prijavi"
+  },
+  "states": {
+    "loading": "Učitavanje…",
+    "offline": "Niste povezani. Izmene će se sinhronizovati kada se povežete."
+  },
+  "participants": "{count, plural, one {# učesnik} few {# učesnika} other {# učesnika}}",
+  "spotsLeft": "{count, plural, =0 {Nema slobodnih mesta} one {Još # mesto} few {Još # mesta} other {Još # mesta}}",
+  "theme": {
+    "label": "Tema",
+    "system": "Sistemska",
+    "light": "Svetla",
+    "dark": "Tamna"
+  },
+  "language": {
+    "label": "Jezik",
+    "en": "English",
+    "sr-Latn": "Srpski (latinica)"
+  }
+}

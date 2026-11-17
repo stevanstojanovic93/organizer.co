@@ -1,0 +1,91 @@
+{
+  "key": "gaming",
+  "icon": "gamepad-2",
+  "sortOrder": 60,
+  "schemaVersion": 1,
+  "modules": [
+    "teams"
+  ],
+  "defaults": {
+    "min_participants": 2,
+    "max_participants": null
+  },
+  "detailsSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "game": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+      },
+      "platform": {
+        "type": "string",
+        "enum": [
+          "pc",
+          "playstation",
+          "xbox",
+          "switch",
+          "mobile"
+        ]
+      },
+      "mode": {
+        "type": "string",
+        "enum": [
+          "raid",
+          "pvp",
+          "coop",
+          "casual"
+        ]
+      },
+      "voiceChannelUrl": {
+        "type": "string",
+        "format": "uri",
+        "maxLength": 500
+      },
+      "server": {
+        "type": "string",
+        "maxLength": 80
+      }
+    },
+    "required": [
+      "game",
+      "platform"
+    ]
+  },
+  "uiSchema": {
+    "nameKey": "activityTypes.gaming.name",
+    "descriptionKey": "activityTypes.gaming.description",
+    "fields": [
+      {
+        "name": "game",
+        "widget": "text",
+        "labelKey": "activityTypes.gaming.fields.game.label",
+        "required": true
+      },
+      {
+        "name": "platform",
+        "widget": "select",
+        "labelKey": "activityTypes.gaming.fields.platform.label",
+        "optionsKeyPrefix": "activityTypes.gaming.fields.platform.options",
+        "required": true
+      },
+      {
+        "name": "mode",
+        "widget": "segmented",
+        "labelKey": "activityTypes.gaming.fields.mode.label",
+        "optionsKeyPrefix": "activityTypes.gaming.fields.mode.options"
+      },
+      {
+        "name": "voiceChannelUrl",
+        "widget": "url",
+        "labelKey": "activityTypes.gaming.fields.voiceChannelUrl.label"
+      },
+      {
+        "name": "server",
+        "widget": "text",
+        "labelKey": "activityTypes.gaming.fields.server.label"
+      }
+    ]
+  }
+}

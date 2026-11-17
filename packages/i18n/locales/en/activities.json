@@ -1,0 +1,44 @@
+{
+  "status": {
+    "draft": "Draft",
+    "published": "Open",
+    "confirmed": "It's on",
+    "full": "Full",
+    "cancelled": "Cancelled",
+    "completed": "Done"
+  },
+  "participation": {
+    "requested": "Requested",
+    "going": "Going",
+    "waitlisted": "Waitlisted",
+    "declined": "Declined",
+    "left": "Left"
+  },
+  "joinPolicy": {
+    "open": "Anyone can join",
+    "approval": "Host approves",
+    "invite": "Invite only"
+  },
+  "visibility": {
+    "organization": "Everyone in the company",
+    "tribe": "Tribe members",
+    "invite": "Invited people"
+  },
+  "fields": {
+    "title": "Title",
+    "description": "Description",
+    "type": "Activity type",
+    "startsAt": "Starts",
+    "endsAt": "Ends",
+    "location": "Where",
+    "minParticipants": "Minimum people",
+    "maxParticipants": "Maximum people",
+    "joinPolicy": "Who can join",
+    "visibility": "Who can see it"
+  },
+  "privateDetailsHint": "Only people who are going can see this.",
+  "waitlisted": "You're on the waitlist. We'll let you know if a spot frees up.",
+  "requestSent": "Request sent. The host will decide.",
+  "confirmedBanner": "It's on: {going} of {max} going",
+  "cancelConfirm": "Cancel this activity? Everyone going will be notified."
+}

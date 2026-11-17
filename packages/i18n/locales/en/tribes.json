@@ -1,0 +1,17 @@
+{
+  "title": "Tribes",
+  "create": "Start a tribe",
+  "join": "Join",
+  "requestToJoin": "Ask to join",
+  "requested": "Request sent",
+  "leave": "Leave tribe",
+  "roles": {
+    "leader": "Leader",
+    "moderator": "Moderator",
+    "member": "Member"
+  },
+  "pendingRequests": "{count, plural, one {# request to join} other {# requests to join}}",
+  "accept": "Accept",
+  "decline": "Decline",
+  "transferLeadership": "Hand over leadership"
+}

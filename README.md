@@ -1,0 +1,129 @@
+# Organizer.co
+
+A mobile-first app (iOS, Android, web) where colleagues across a company post, find and join social activities: pikado, table tennis, lunches, food orders, nights out, gaming, celebrations. Built from the product and technical specification.
+
+This repository is the **foundation**: monorepo, database with row-level security, seed data, tests, design system, i18n (English and Serbian), theming, error reporting, and pipelines that create the dev, staging and production environments. Feature screens (feed, activity create and join, tribes, chat) are built on top of it next.
+
+## What's inside
+
+```
+apps/mobile            Expo (React Native) app for iOS, Android and web
+packages/ui            Design system: tokens (anthracite/beige), Tailwind preset, components
+packages/i18n          Translation catalogues (en, sr-Latn) + completeness check
+packages/schemas       Activity type definitions (single source of truth) + Zod schemas
+supabase/migrations    Postgres schema, RLS policies, RPC functions, cron, storage
+supabase/seed          Seed data per environment
+supabase/tests         pgTAP tests (tenant isolation, roles, capacity, chat, moderation)
+supabase/functions     Edge Functions: send-notification, verify-domain
+infra/terraform        Supabase projects for dev / stg / prod
+.github/workflows      CI, deploy-dev, deploy-stg, deploy-prod, nightly drift check
+scripts                Seed runner, demo users, reference seed generator
+```
+
+| Layer | Choice |
+| --- | --- |
+| App | Expo SDK 58, React Native 0.88, Expo Router, TypeScript (strict) |
+| Styling | NativeWind 4 (Tailwind) with shadcn-style tokens and React Native Reusables patterns |
+| Data | Supabase: Postgres + RLS, Auth, Realtime, Storage, Edge Functions, pg_cron |
+| State and forms | TanStack Query, Zustand, React Hook Form + Zod |
+| i18n | i18next + ICU messages; English and Serbian (Latin) |
+| Monitoring | Sentry (crashes, performance, in-app bug reports) |
+| Delivery | GitHub Actions, Terraform, EAS Build / Update / Hosting |
+
+## Local development
+
+Prerequisites: Node 22 (`nvm use`), pnpm 10, Docker, the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started), and `psql`.
+
+```bash
+pnpm install
+
+# 1. Start Supabase locally and build the database from the migrations.
+#    `db reset` also loads reference data (plans, activity types) and the TransPerfect pilot org.
+supabase start
+supabase db reset
+
+# 2. Demo users, tribes, activities and chat messages (local and dev only).
+pnpm seed local
+
+# 3. Point the app at local Supabase: copy .env.example to apps/mobile/.env.local and
+#    paste the anon key printed by `supabase status`.
+cp .env.example apps/mobile/.env.local
+
+# 4. Run the app (press i for iOS, a for Android, w for web).
+pnpm dev
+```
+
+Demo accounts (local): `ana@demo.organizer.test`, `marko@…`, `jelena@…`, `nikola@…`, `milica@…`, `stefan@…`; password `organizer-local-demo`. Sign-in links sent locally appear in Inbucket at http://localhost:54324.
+
+### Everyday commands
+
+| Command | What it does |
+| --- | --- |
+| `pnpm lint` / `pnpm typecheck` / `pnpm test` | All packages, via Turborepo |
+| `pnpm db:test` | pgTAP database tests against local Supabase |
+| `pnpm db:types` | Regenerate TypeScript types from the database |
+| `pnpm i18n:check` | Fails if any language misses a key or has broken ICU syntax |
+| `pnpm --filter @organizer/i18n sync` | Copy notification texts to the Edge Functions |
+| `node scripts/generate-reference-seed.mjs` | Rebuild `00_reference.sql` after editing an activity type |
+
+## Seed data
+
+`scripts/seed.sh <local|dev|stg|prod>` runs on every deploy; every step is idempotent.
+
+| File | Environments | Contents |
+| --- | --- | --- |
+| `00_reference.sql` | all | Plans (free active; pro and enterprise ready but inactive) and the 7 platform activity types. Generated from `packages/schemas/activity-types/*.json`. |
+| `10_pilot_transperfect.sql` | all | TransPerfect organization, verified domain `transperfect.com` (auto-join), offices PD, TSC, TMC, TMGRC, OLE, Production, DataForce |
+| `11_pilot_owner.sql` | all | Makes `PILOT_OWNER_EMAIL` the org owner (that person signs in once first) |
+| `90_dev_demo.sql` | local, dev | 6 demo users, 4 tribes, 6 activities, participants, food orders, chat history. Refused on stg/prod. |
+
+To add an activity type: add a JSON file in `packages/schemas/activity-types/`, add its texts to both languages in `packages/i18n/locales/*/activityTypes.json`, then run the generator. CI fails if any of these is missing.
+
+## Environments and pipelines
+
+Dev, staging and production are created and changed only by the pipelines.
+
+| Workflow | Trigger | What it does |
+| --- | --- | --- |
+| `ci.yml` | Every pull request and push to main | Lint, types, unit tests, i18n check, migrations from scratch, `supabase db lint`, pgTAP tests, seed twice, Terraform validate, dependency audit, CodeQL, EAS preview update |
+| `deploy-dev.yml` | Merge to main | Terraform apply, migrations, Edge Functions + secrets, Vault secrets, seed with demo data, web deploy, OTA update |
+| `deploy-stg.yml` | Tag `rc-*` | Same for staging (no demo data) |
+| `deploy-prod.yml` | Tag `v*` + manual approval | Same for production, with a database backup first, plus store builds and submission |
+| `infra-drift.yml` | Nightly | Terraform plan per environment; fails if anything was changed by hand |
+
+### One-time setup
+
+1. Create a Supabase organization, an Expo account (EAS project), a Sentry project, and an S3-compatible bucket for Terraform state.
+2. In GitHub, create the Environments `dev`, `stg` and `prod`. Set **required reviewers on `prod`**.
+3. Add these to each Environment:
+
+| Name | Type | Notes |
+| --- | --- | --- |
+| `SUPABASE_ACCESS_TOKEN`, `SUPABASE_ORG_ID` | secret | Supabase account token and organization id |
+| `SUPABASE_DB_PASSWORD` | secret | Generated, per environment |
+| `DATABASE_URL` | secret | Session pooler connection string (from the dashboard after the first Terraform run) |
+| `SUPABASE_SERVICE_ROLE_KEY` | secret | dev only (demo users) |
+| `DEMO_USER_PASSWORD` | secret | dev only |
+| `NOTIFICATION_WEBHOOK_SECRET` | secret | Random string; shared by the database and the Edge Function |
+| `EXPO_TOKEN`, `EXPO_PUSH_ACCESS_TOKEN` | secret | EAS builds and push sending |
+| `SENTRY_AUTH_TOKEN` | secret | Source map upload |
+| `TF_STATE_ACCESS_KEY_ID`, `TF_STATE_SECRET_ACCESS_KEY` | secret | Terraform state bucket |
+| `GOOGLE_CLIENT_ID/SECRET`, `AZURE_CLIENT_ID/SECRET` | secret | Optional; enables Google and Microsoft sign-in |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | variable | Public values used in app builds |
+| `SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT`, `EAS_PROJECT_ID` | variable | |
+| `TF_STATE_BUCKET`, `TF_STATE_REGION`, `TF_STATE_ENDPOINT` | variable | |
+| `PILOT_OWNER_EMAIL` | variable | Owner of the TransPerfect org |
+
+4. Replace the placeholder web domains (`organizer.co`, `dev.organizer.co`, `stg.organizer.co`) in `infra/terraform/envs/*.tfvars` once the domain is registered.
+
+The first `deploy-dev` run creates the dev Supabase project; copy its session pooler URL into `DATABASE_URL` and re-run.
+
+## Security model
+
+- **Tenant isolation in the database.** Every table has RLS; helper functions (`is_active_member`, `has_org_role`, `has_tribe_role`, `can_view_activity`, …) are the single source of truth. CI fails if any table lacks RLS or policies, or any `SECURITY DEFINER` function has no pinned `search_path`.
+- **State changes through RPC functions** (join with row locks so activities never overbook, decide requests, roles, cancel, moderation), each with explicit checks and audit logging.
+- **Open by default, no gatekeepers:** any member creates tribes and posts activities without approval. Moderators act only on reported content.
+- **Private details** (e.g. a home address) are visible only to hosts and people going, and are deleted after the event.
+- Sessions on mobile are stored in the Keychain/Keystore. Anonymous users have no table access. Invite tokens are stored only as hashes.
+
+Open follow-ups: HttpOnly cookie sessions for web (needs Expo Router API routes), certificate pinning, and the E2E suites (Maestro, Playwright) once feature screens exist.

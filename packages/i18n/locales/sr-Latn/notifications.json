@@ -1,0 +1,58 @@
+{
+  "tribe_join_request": {
+    "title": "Novi zahtev za pristup plemenu",
+    "body": "Neko želi da se pridruži. Otvorite pleme i odlučite."
+  },
+  "tribe_request_accepted": {
+    "title": "Primljeni ste!",
+    "body": "Vaš zahtev za pristup plemenu je prihvaćen."
+  },
+  "tribe_request_declined": {
+    "title": "Zahtev odbijen",
+    "body": "Vaš zahtev za pristup plemenu nije prihvaćen."
+  },
+  "tribe_leadership_received": {
+    "title": "Sada vodite pleme",
+    "body": "Vođstvo plemena je predato vama."
+  },
+  "activity_join_request": {
+    "title": "Novi zahtev za učešće",
+    "body": "Neko želi da se pridruži vašoj aktivnosti."
+  },
+  "activity_joined": {
+    "title": "Neko se pridružio",
+    "body": "Kolega se pridružio vašoj aktivnosti."
+  },
+  "activity_waitlist_promoted": {
+    "title": "Oslobodilo se mesto",
+    "body": "Prešli ste sa liste čekanja i dolazite."
+  },
+  "activity_request_accepted": {
+    "title": "Zahtev prihvaćen",
+    "body": "Domaćin vas je prihvatio. Vidimo se!"
+  },
+  "activity_request_declined": {
+    "title": "Zahtev odbijen",
+    "body": "Domaćin vas ovaj put nije mogao primiti."
+  },
+  "activity_cancelled": {
+    "title": "Aktivnost otkazana",
+    "body": "Aktivnost na koju ste se prijavili je otkazana."
+  },
+  "activity_removed_by_moderator": {
+    "title": "Aktivnost uklonjena",
+    "body": "Vaša aktivnost je uklonjena nakon prijave."
+  },
+  "activity_co_host_added": {
+    "title": "Vi ste suorganizator",
+    "body": "Dodati ste kao suorganizator."
+  },
+  "activity_type_approved": {
+    "title": "Vrsta aktivnosti odobrena",
+    "body": "Predložena vrsta aktivnosti je sada dostupna."
+  },
+  "activity_type_rejected": {
+    "title": "Vrsta aktivnosti nije odobrena",
+    "body": "Predložena vrsta aktivnosti nije odobrena."
+  }
+}

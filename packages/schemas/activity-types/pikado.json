@@ -1,0 +1,81 @@
+{
+  "key": "pikado",
+  "icon": "target",
+  "sortOrder": 10,
+  "schemaVersion": 1,
+  "modules": [
+    "teams"
+  ],
+  "defaults": {
+    "min_participants": 2,
+    "max_participants": 4
+  },
+  "detailsSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "gameMode": {
+        "type": "string",
+        "enum": [
+          "501",
+          "301",
+          "cricket",
+          "around_the_clock"
+        ]
+      },
+      "format": {
+        "type": "string",
+        "enum": [
+          "singles",
+          "doubles",
+          "free_for_all"
+        ]
+      },
+      "skillLevel": {
+        "type": "string",
+        "enum": [
+          "casual",
+          "intermediate",
+          "competitive"
+        ]
+      },
+      "boardLocation": {
+        "type": "string",
+        "maxLength": 120
+      }
+    },
+    "required": [
+      "format"
+    ]
+  },
+  "uiSchema": {
+    "nameKey": "activityTypes.pikado.name",
+    "descriptionKey": "activityTypes.pikado.description",
+    "fields": [
+      {
+        "name": "gameMode",
+        "widget": "segmented",
+        "labelKey": "activityTypes.pikado.fields.gameMode.label",
+        "optionsKeyPrefix": "activityTypes.pikado.fields.gameMode.options"
+      },
+      {
+        "name": "format",
+        "widget": "segmented",
+        "labelKey": "activityTypes.pikado.fields.format.label",
+        "optionsKeyPrefix": "activityTypes.pikado.fields.format.options",
+        "required": true
+      },
+      {
+        "name": "skillLevel",
+        "widget": "select",
+        "labelKey": "activityTypes.pikado.fields.skillLevel.label",
+        "optionsKeyPrefix": "activityTypes.pikado.fields.skillLevel.options"
+      },
+      {
+        "name": "boardLocation",
+        "widget": "text",
+        "labelKey": "activityTypes.pikado.fields.boardLocation.label"
+      }
+    ]
+  }
+}

@@ -1,0 +1,119 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: Lint, types, unit tests, i18n
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: i18n completeness (every key in every language, no broken ICU)
+        run: pnpm i18n:check
+      - name: Reference seed matches activity type definitions
+        run: node scripts/generate-reference-seed.mjs --check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+
+  database:
+    name: Migrations, RLS tests, seed
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start a throwaway local Supabase
+        run: supabase start -x studio,inbucket,imgproxy,vector,logflare
+      - name: Apply all migrations and reference seed from scratch
+        run: supabase db reset
+      - name: Lint the schema
+        run: supabase db lint --level warning --fail-on error
+      - name: pgTAP tests (tenant isolation, roles, capacity, chat, moderation)
+        run: supabase test db
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Full local seed (pilot org + demo data) runs twice cleanly
+        run: |
+          bash scripts/seed.sh local
+          bash scripts/seed.sh local
+
+  terraform:
+    name: Terraform format and validate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false
+      - run: terraform validate
+
+  security:
+    name: Dependency and code scanning
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Fail on high or critical advisories
+        run: pnpm audit --audit-level high --prod
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+      - uses: github/codeql-action/analyze@v3
+
+  preview:
+    name: EAS preview update
+    if: github.event_name == 'pull_request'
+    needs: [app, database]
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: pnpm install --frozen-lockfile
+      - name: Publish an over-the-air preview for this pull request
+        working-directory: apps/mobile
+        env:
+          EXPO_PUBLIC_APP_ENV: dev
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          EXPO_PUBLIC_SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+          EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+        run: eas update --branch pr-${{ github.event.number }} --message "PR #${{ github.event.number }}" --non-interactive

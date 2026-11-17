@@ -1,0 +1,9 @@
+{
+  "generic": "Something went wrong. Please try again.",
+  "network": "Can't reach the server. Check your connection.",
+  "forbidden": "You don't have permission to do that.",
+  "notFound": "This no longer exists.",
+  "full": "This activity is full.",
+  "rateLimit": "Slow down a little and try again.",
+  "invalidDetails": "Some details are missing or invalid."
+}

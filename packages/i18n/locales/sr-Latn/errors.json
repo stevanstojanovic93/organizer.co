@@ -1,0 +1,9 @@
+{
+  "generic": "Nešto nije u redu. Pokušajte ponovo.",
+  "network": "Server nije dostupan. Proverite vezu.",
+  "forbidden": "Nemate dozvolu za ovu radnju.",
+  "notFound": "Ovo više ne postoji.",
+  "full": "Ova aktivnost je popunjena.",
+  "rateLimit": "Malo usporite pa pokušajte ponovo.",
+  "invalidDetails": "Neki podaci nedostaju ili nisu ispravni."
+}

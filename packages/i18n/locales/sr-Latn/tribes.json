@@ -1,0 +1,17 @@
+{
+  "title": "Plemena",
+  "create": "Osnuj pleme",
+  "join": "Pridruži se",
+  "requestToJoin": "Zatraži pristup",
+  "requested": "Zahtev poslat",
+  "leave": "Napusti pleme",
+  "roles": {
+    "leader": "Vođa",
+    "moderator": "Moderator",
+    "member": "Član"
+  },
+  "pendingRequests": "{count, plural, one {# zahtev za pristup} few {# zahteva za pristup} other {# zahteva za pristup}}",
+  "accept": "Prihvati",
+  "decline": "Odbij",
+  "transferLeadership": "Predaj vođstvo"
+}
