@@ -11,7 +11,8 @@ const nameSuffix: Record<AppEnv, string> = { local: ' (Local)', dev: ' (Dev)', s
 
 // Expo (EAS) project in the organizerco organization. Not a secret; the env var can override it.
 const EAS_OWNER = 'organizerco';
-const EAS_PROJECT_ID = process.env.EAS_PROJECT_ID ?? '4362e85d-af07-4b24-89ae-bf0f3b073263';
+// `||`, not `??`: CI passes an empty string when the GitHub variable is unset.
+const EAS_PROJECT_ID = process.env.EAS_PROJECT_ID || '4362e85d-af07-4b24-89ae-bf0f3b073263';
 
 const BRAND_ANTHRACITE = '#2B2D2F';
 const BRAND_BEIGE = '#E8DFD0';
