@@ -7,7 +7,7 @@
 const env = process.env.APP_ENV ?? 'local';
 const url = process.env.SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const password = process.env.DEMO_USER_PASSWORD ?? (env === 'local' ? 'organizer-local-demo' : undefined);
+const password = process.env.DEMO_USER_PASSWORD ?? (env === 'local' ? 'Organizer-local-demo1' : undefined);
 
 if (!['local', 'dev'].includes(env)) {
   console.error(`Refusing to create demo users in "${env}".`);
@@ -45,10 +45,10 @@ for (const u of users) {
   });
   if (res.ok) {
     created += 1;
-  } else if (res.status === 422 || res.status === 409) {
-    // already exists
   } else {
-    console.error(`Failed to create ${u.email}: ${res.status} ${await res.text()}`);
+    const body = await res.text();
+    if ((res.status === 422 || res.status === 409) && body.includes('email_exists')) continue;
+    console.error(`Failed to create ${u.email}: ${res.status} ${body}`);
     process.exit(1);
   }
 }

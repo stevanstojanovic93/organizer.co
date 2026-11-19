@@ -53,7 +53,7 @@ cp .env.example apps/mobile/.env.local
 pnpm dev
 ```
 
-Demo accounts (local): `ana@demo.organizer.test`, `marko@…`, `jelena@…`, `nikola@…`, `milica@…`, `stefan@…`; password `organizer-local-demo`. Sign-in links sent locally appear in Inbucket at http://localhost:54324.
+Demo accounts (local): `ana@demo.organizer.test`, `marko@…`, `jelena@…`, `nikola@…`, `milica@…`, `stefan@…`; password `Organizer-local-demo1`. Sign-in links sent locally appear in Mailpit at http://localhost:54324.
 
 ### Everyday commands
 

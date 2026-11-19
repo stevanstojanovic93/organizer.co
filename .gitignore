@@ -21,3 +21,9 @@ supabase/.temp/
 infra/terraform/.terraform/
 infra/terraform/*.tfstate*
 infra/terraform/.terraform.lock.hcl.bak
+
+# Local login notes
+LOCAL_LOGIN.txt
+
+# Personal Claude Code settings
+.claude/settings.local.json
