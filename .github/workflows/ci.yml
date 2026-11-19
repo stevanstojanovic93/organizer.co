@@ -86,10 +86,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Fail on high or critical advisories
         run: pnpm audit --audit-level high --prod
-      - uses: github/codeql-action/init@v3
+      - uses: github/codeql-action/init@v4
         with:
           languages: javascript-typescript
-      - uses: github/codeql-action/analyze@v3
+      - uses: github/codeql-action/analyze@v4
 
   preview:
     name: EAS preview update
