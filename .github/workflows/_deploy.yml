@@ -93,7 +93,7 @@ jobs:
           supabase db dump --linked --data-only -f backup/data.sql
       - name: Keep the backup for 30 days
         if: inputs.environment == 'prod'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: prod-db-backup-${{ github.sha }}
           path: backup/
