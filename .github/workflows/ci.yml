@@ -89,7 +89,29 @@ jobs:
       - uses: github/codeql-action/init@v4
         with:
           languages: javascript-typescript
+      # The scan always runs. Results are uploaded to GitHub code scanning only when it is
+      # enabled for the repo (private repos need GitHub Code Security); set the repository
+      # variable CODE_SCANNING_ENABLED=true once it is. Until then the SARIF is kept as a
+      # build artifact and the job fails on any error-level finding.
       - uses: github/codeql-action/analyze@v4
+        with:
+          upload: ${{ vars.CODE_SCANNING_ENABLED == 'true' && 'always' || 'never' }}
+          output: codeql-results
+      - name: Keep CodeQL results
+        if: always() && vars.CODE_SCANNING_ENABLED != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: codeql-results
+          path: codeql-results/
+          retention-days: 14
+      - name: Fail on error-level CodeQL findings
+        if: vars.CODE_SCANNING_ENABLED != 'true'
+        run: |
+          errors=$(jq -s '[.[].runs[].results[]? | select((.level // "warning") == "error")] | length' codeql-results/*.sarif)
+          total=$(jq -s '[.[].runs[].results[]?] | length' codeql-results/*.sarif)
+          echo "CodeQL findings: $total total, $errors error-level"
+          jq -r '.runs[].results[]? | "\(.level // "warning"): \(.ruleId) \(.locations[0].physicalLocation.artifactLocation.uri):\(.locations[0].physicalLocation.region.startLine) \(.message.text)"' codeql-results/*.sarif
+          [ "$errors" -eq 0 ]
 
   preview:
     name: EAS preview update
