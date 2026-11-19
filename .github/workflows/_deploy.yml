@@ -53,6 +53,13 @@ jobs:
           -backend-config="region=${{ vars.TF_STATE_REGION }}"
           -backend-config="endpoints={s3=\"${{ vars.TF_STATE_ENDPOINT }}\"}"
       - run: terraform workspace select -or-create ${{ inputs.environment }}
+      - name: Adopt an existing Supabase project (first deploy only)
+        run: |
+          VARS=envs/${{ inputs.environment }}.tfvars
+          REF=$(sed -n 's/^existing_project_ref *= *"\(.*\)"/\1/p' "$VARS")
+          if [ -n "$REF" ] && ! terraform state list | grep -qx 'supabase_project.this'; then
+            terraform import -input=false -var-file="$VARS" supabase_project.this "$REF"
+          fi
       - run: terraform apply -input=false -auto-approve -var-file=envs/${{ inputs.environment }}.tfvars
       - id: tf
         run: |

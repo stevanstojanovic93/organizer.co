@@ -9,6 +9,10 @@ const APP_ENV = (process.env.EXPO_PUBLIC_APP_ENV ?? 'local') as AppEnv;
 const suffix: Record<AppEnv, string> = { local: '.local', dev: '.dev', stg: '.stg', prod: '' };
 const nameSuffix: Record<AppEnv, string> = { local: ' (Local)', dev: ' (Dev)', stg: ' (Staging)', prod: '' };
 
+// Expo (EAS) project in the organizerco organization. Not a secret; the env var can override it.
+const EAS_OWNER = 'organizerco';
+const EAS_PROJECT_ID = process.env.EAS_PROJECT_ID ?? '4362e85d-af07-4b24-89ae-bf0f3b073263';
+
 const BRAND_ANTHRACITE = '#2B2D2F';
 const BRAND_BEIGE = '#E8DFD0';
 
@@ -16,12 +20,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: `Organizer.co${nameSuffix[APP_ENV]}`,
   slug: 'organizer-co',
+  owner: EAS_OWNER,
   scheme: 'organizer',
   version: '0.1.0',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
   runtimeVersion: { policy: 'appVersion' },
-  updates: process.env.EAS_PROJECT_ID ? { url: `https://u.expo.dev/${process.env.EAS_PROJECT_ID}` } : undefined,
+  updates: { url: `https://u.expo.dev/${EAS_PROJECT_ID}` },
   ios: {
     bundleIdentifier: `co.organizer.app${suffix[APP_ENV]}`,
     supportsTablet: true,
@@ -65,6 +70,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   extra: {
     appEnv: APP_ENV,
-    eas: process.env.EAS_PROJECT_ID ? { projectId: process.env.EAS_PROJECT_ID } : undefined,
+    eas: { projectId: EAS_PROJECT_ID },
   },
 });

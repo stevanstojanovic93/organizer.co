@@ -3,7 +3,9 @@
 # (.github/workflows/infra-drift.yml) reports any difference.
 
 locals {
-  project_name = var.environment == "prod" ? "organizer-co" : "organizer-co-${var.environment}"
+  # An adopted project keeps its own name (see var.project_name); otherwise it follows the convention.
+  default_name = var.environment == "prod" ? "organizer-co" : "organizer-co-${var.environment}"
+  project_name = var.project_name != "" ? var.project_name : local.default_name
 }
 
 resource "supabase_project" "this" {

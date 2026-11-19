@@ -7,6 +7,18 @@ variable "environment" {
   }
 }
 
+variable "project_name" {
+  description = "Overrides the conventional project name. Set when adopting an existing project, so Terraform doesn't rename it."
+  type        = string
+  default     = ""
+}
+
+variable "existing_project_ref" {
+  description = "Ref of an existing Supabase project to adopt instead of creating one. The pipeline imports it into state on the first deploy; Terraform itself doesn't read this value."
+  type        = string
+  default     = ""
+}
+
 variable "organization_id" {
   description = "Supabase organization id (from the Supabase dashboard)."
   type        = string
