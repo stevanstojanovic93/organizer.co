@@ -74,6 +74,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read          # CodeQL reads the workflow run (required on private repos)
       security-events: write
     steps:
       - uses: actions/checkout@v4
@@ -116,4 +117,5 @@ jobs:
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
           EXPO_PUBLIC_SENTRY_DSN: ${{ vars.SENTRY_DSN }}
           EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
-        run: eas update --branch pr-${{ github.event.number }} --message "PR #${{ github.event.number }}" --non-interactive
+        # Quoted: an unquoted ' #' starts a YAML comment and truncates the command.
+        run: 'eas update --branch pr-${{ github.event.number }} --message "PR #${{ github.event.number }}" --non-interactive'
