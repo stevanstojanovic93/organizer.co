@@ -28,6 +28,16 @@ The domains in `infra/terraform/envs/*.tfvars` are placeholders until the domain
 - Sentry: org `organizerco`, project `organizer-mobile`
 - Local: Studio http://localhost:54323, Mailpit (magic-link inbox) http://localhost:54324
 
+## GitHub access for Claude (MCP)
+
+`.mcp.json` registers the GitHub MCP server (`https://api.githubcopilot.com/mcp/`). It authenticates with the `GITHUB_PERSONAL_ACCESS_TOKEN` environment variable; no token is committed.
+
+1. `gh auth login` (or create a fine-grained PAT for `stevanstojanovic93/organizer.co` with Contents, Pull requests, Issues, Actions: read/write).
+2. Add to `~/.zshrc`: `export GITHUB_PERSONAL_ACCESS_TOKEN="$(gh auth token)"`, then open a new terminal / restart VS Code.
+3. Start Claude Code in the repo and approve the project MCP server `github` when asked (or `/mcp`). `claude mcp list` should show it connected.
+
+Prefer the MCP tools (or `gh`) over browser automation for PRs, checks and workflow runs.
+
 ## Code ↔ infrastructure map
 
 | Path | Controls |
