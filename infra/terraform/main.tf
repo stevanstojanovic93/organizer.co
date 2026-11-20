@@ -31,8 +31,9 @@ resource "supabase_settings" "this" {
     max_rows             = 1000
   })
 
-  # Keys follow the Supabase Management API auth config.
-  auth = jsonencode({
+  # Keys follow the Supabase Management API auth config. Leaked-password
+  # protection can only be configured on Pro plans and above.
+  auth = jsonencode(merge({
     site_url                              = var.site_url
     uri_allow_list                        = join(",", var.redirect_urls)
     jwt_exp                               = 3600
@@ -42,7 +43,6 @@ resource "supabase_settings" "this" {
     mailer_autoconfirm                    = false
     password_min_length                   = 12
     password_required_characters          = "abcdefghijklmnopqrstuvwxyz:ABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789"
-    password_hibp_enabled                 = true
     mfa_totp_enroll_enabled               = true
     mfa_totp_verify_enabled               = true
     external_email_enabled                = true
@@ -53,6 +53,5 @@ resource "supabase_settings" "this" {
     external_azure_client_id              = var.azure_client_id
     external_azure_secret                 = var.azure_client_secret
     external_azure_url                    = "https://login.microsoftonline.com/common/v2.0"
-    rate_limit_email_sent                 = 30
-  })
+  }, var.configure_leaked_password_protection ? { password_hibp_enabled = true } : {}))
 }
