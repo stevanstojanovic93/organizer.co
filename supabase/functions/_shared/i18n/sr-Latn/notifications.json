@@ -54,5 +54,9 @@
   "activity_type_rejected": {
     "title": "Vrsta aktivnosti nije odobrena",
     "body": "Predložena vrsta aktivnosti nije odobrena."
+  },
+  "activity_invited": {
+    "title": "Pozvani ste",
+    "body": "Pozvani ste na privatnu aktivnost."
   }
 }

@@ -91,7 +91,7 @@ const sql = readdirSync(migrationsDir).map((f) => readFileSync(join(migrationsDi
 const used = new Set([...sql.matchAll(/'((?:tribe|activity|activity_type)_[a-z_]+)'/g)].map((m) => m[1]));
 const notificationTypes = Object.keys(catalogs[source].notifications);
 for (const type of used) {
-  if (/^(tribe|activity)_(join|request|leadership|joined|waitlist|cancelled|removed|co_host)/.test(type) || type.startsWith('activity_type_')) {
+  if (/^(tribe|activity)_(join|request|leadership|joined|waitlist|cancelled|removed|co_host|invited)/.test(type) || type.startsWith('activity_type_')) {
     if (!notificationTypes.includes(type)) errors.push(`notification type "${type}" is used in SQL but has no template`);
   }
 }
