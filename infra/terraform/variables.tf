@@ -52,6 +52,12 @@ variable "redirect_urls" {
   type        = list(string)
 }
 
+variable "configure_leaked_password_protection" {
+  description = "Manage leaked-password protection on projects with a Supabase Pro plan or higher."
+  type        = bool
+  default     = true
+}
+
 variable "google_client_id" {
   type      = string
   default   = ""
