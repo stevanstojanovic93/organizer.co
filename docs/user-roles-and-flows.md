@@ -307,7 +307,7 @@ Moderators never pre-approve content: they act only on reported items and on pen
 
 ## Edge cases and gaps
 
-Most edge cases are handled; 11 rows below marked **Gap** are behaviours the backend doesn't cover yet and need a product decision.
+Most edge cases are handled; 4 rows below marked **Gap** are behaviours the backend doesn't cover yet and need a product decision.
 
 | Case | What happens today | Status |
 | --- | --- | --- |
@@ -323,22 +323,22 @@ Most edge cases are handled; 11 rows below marked **Gap** are behaviours the bac
 | More than 20 messages a minute | Extra messages are refused | Handled |
 | Invitation opened with another email, expired or used | Refused with a clear message | Handled |
 | Person who left or was declined | Can still see the activity, and can join or request again | Handled |
-| Host raises max participants on a full activity | Status isn't recalculated and the waitlist isn't promoted until someone joins or leaves | **Gap** |
+| Host changes min or max participants | Status is recalculated and the earliest waitlisted people are promoted | Handled (2026-11-20) |
 | Activity never reaches its minimum | Stays published; nothing warns the host or cancels it | **Gap** |
 | Flexible or open schedule with no start time | Never marked completed, so private details are never auto-deleted | **Gap** |
-| Member removed from the org while hosting activities | Their activities stay live with a host who can no longer see them | **Gap** |
-| Member removed from the org while going to activities | Their participations and activity chat memberships stay, so they still take a spot | **Gap** |
+| Member removed from or suspended in the org while hosting activities | Their upcoming activities are cancelled and everyone involved is notified | Handled (2026-11-20) |
+| Member removed from or suspended in the org while going to activities | Their spots are freed (waitlist moves up), co-host roles, invites and chat memberships end | Handled (2026-11-20) |
 | Tribe with join policy "invite" | The leader or a tribe moderator adds colleagues directly (`add_tribe_members`); they're notified | Handled (2026-11-20) |
 | Admin invites someone as admin | Allowed, although admins can't grant the admin role by changing roles | **Gap** (inconsistent) |
-| Member status "suspended" | Exists in the database, but no flow sets or clears it | **Gap** |
-| Reports about a tribe or a user | Moderators can only mark them actioned or dismissed; no action tool (e.g. archive tribe, suspend user) | **Gap** |
+| Member status "suspended" | Admins suspend and restore members (owners for admins/owners); a suspended person sees a notice instead of the app | Handled (2026-11-20) |
+| Reports about a tribe or a user | Moderators archive a reported tribe; admins suspend a reported person | Handled (2026-11-20); there is no "report a person" button yet |
 | Pending member approvals queue | Pending sign-ups don't create rows in the approvals table, so a queue screen must read pending memberships directly | **Gap** |
-| Domain verified after colleagues already signed up | Auto-join runs only at account creation; existing accounts aren't added | **Gap** |
-| Person belongs to several organizations | Supported in the database; the app has no organization switcher | **Gap** |
+| Domain verified after colleagues already signed up | On verification, existing accounts with that domain join (or wait for approval) | Handled (2026-11-20) |
+| Person belongs to several organizations | Profile has an organization switcher; the choice is remembered on the device | Handled (2026-11-20) |
 
 ## Built vs. not yet built
 
-Every flow in this document now has a screen, except billing and creating a new organization.
+Every flow in this document now has a screen. Paid plans are shown but not purchasable yet.
 
 | Flow | Backend | App screen |
 | --- | --- | --- |
@@ -357,10 +357,13 @@ Every flow in this document now has a screen, except billing and creating a new 
 | Admin: members and roles, invitations (one-time link), offices, email domains + DNS verification, activity type proposals, audit log | Done | Done |
 | Accept an invitation link (`/invite/<token>`) | Done | Done |
 | Profile: name, department, office; settings | Done | Done |
-| Create organization, onboarding without a domain | Done | Not built |
-| Billing | Plans and subscriptions readable only | Not built |
-| Proposing a custom activity type (members) | Done | Not built |
+| Onboarding: create an organization, waiting for approval, suspended notice | Done | Done |
+| Invitation emails (Supabase Auth mailer via `send-invite`) | Done | Done |
+| Organization switcher | Done | Done |
+| Admin: suspend/restore members; moderators: archive a reported tribe | Done | Done |
+| Billing | Plans and subscriptions readable only | Plan view in Administration; buying a plan is not built (no payment provider chosen) |
+| Custom activity types: propose (members), add (admins), approve; only on plans with `custom_activity_types` (Pro and up) | Done | Done |
 
-Invitation emails are not sent automatically yet: the admin copies the one-time link and shares it.
+After creating an invitation the admin can email it (Supabase sends either its invite email or a sign-in link) or copy the one-time link.
 
 To try any flow locally, sign in with a demo account (`ana`, `marko`, `jelena`, `nikola`, `milica`, `stefan` @demo.organizer.test) and call the RPC functions, or use Supabase Studio at http://localhost:54323.

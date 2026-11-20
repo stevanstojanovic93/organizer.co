@@ -62,5 +62,9 @@
   "tribe_added": {
     "title": "Dodati ste u pleme",
     "body": "Dodati ste u pleme."
+  },
+  "tribe_archived_by_moderator": {
+    "title": "Pleme arhivirano",
+    "body": "Moderator je arhivirao vaše pleme nakon prijave."
   }
 }

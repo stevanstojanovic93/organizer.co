@@ -10,7 +10,7 @@ import { LoadingScreen } from '@/components/loading-screen';
 import { MainScreen } from '@/components/main-screen';
 import { useOffices } from '@/lib/admin';
 import { errorMessageKey } from '@/lib/errors';
-import { useMyOrg } from '@/lib/org';
+import { useMemberships, useMyOrg, useSwitchOrg } from '@/lib/org';
 import { useMyProfile, useUpdateProfile } from '@/lib/profile';
 import { useTheme } from '@/providers/theme-provider';
 
@@ -18,6 +18,9 @@ export default function Profile() {
   const { t } = useTranslation(['settings', 'common', 'errors']);
   const org = useMyOrg();
   const profile = useMyProfile(org.data?.id);
+  const memberships = useMemberships();
+  const switchOrg = useSwitchOrg();
+  const activeOrgs = (memberships.data ?? []).filter((m) => m.status === 'active');
 
   if (org.isLoading || profile.isLoading || !profile.data) return <LoadingScreen />;
 
@@ -39,6 +42,18 @@ export default function Profile() {
         <Text variant="muted">
           {t('settings:profile.role', { org: org.data.name })}: {t(`settings:profile.roles.${org.data.role}`)}
         </Text>
+      ) : null}
+      {activeOrgs.length > 1 && org.data ? (
+        <Card>
+          <Text variant="label">{t('settings:profile.organization')}</Text>
+          <ChoiceChips
+            label={t('settings:profile.organization')}
+            options={activeOrgs.map((m) => ({ value: m.id, label: m.name }))}
+            value={org.data.id}
+            onChange={(id) => id && id !== org.data?.id && switchOrg(id)}
+            required
+          />
+        </Card>
       ) : null}
       <View className="gap-2">
         <NavRow href="/(app)/settings" icon={Settings} label={t('settings:profile.settings')} />

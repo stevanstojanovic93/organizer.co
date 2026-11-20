@@ -80,7 +80,7 @@ export default function ActivityScreen() {
       <View className="gap-2">
         <View className="flex-row flex-wrap items-center gap-2">
           <Badge variant="outline">
-            <Text>{t(`activityTypes:${data.typeKey}.name`, { defaultValue: data.typeKey })}</Text>
+            <Text>{data.typeName ?? t(`activityTypes:${data.typeKey}.name`, { defaultValue: data.typeKey })}</Text>
           </Badge>
           <Badge variant={a.status === 'confirmed' ? 'default' : 'secondary'}>
             <Text>{t(`activities:status.${a.status}`)}</Text>
@@ -179,7 +179,7 @@ export default function ActivityScreen() {
 
       {!closed && (me.isHost || me.isInvited) ? <InviteMore data={data} /> : null}
 
-      {definition?.modules.includes('orders') ? <Orders data={data} /> : null}
+      {definition?.modules.includes('orders') || data.typeModules.includes('orders') ? <Orders data={data} /> : null}
 
       {me.isMainHost && !closed ? <CoHosts data={data} /> : null}
 

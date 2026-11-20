@@ -14,7 +14,30 @@ export type JoinPolicy = Enums<'join_policy'>;
 export interface ActivityType {
   id: string;
   key: string;
+  /** Display name for custom types (platform types are translated by key). */
+  name?: string;
+  isCustom: boolean;
   definition: ActivityTypeDefinition | undefined;
+}
+
+interface CustomUiSchema {
+  name?: string;
+  description?: string;
+}
+
+/** A custom type has no type-specific fields: just a name, modules and defaults. */
+function customDefinition(row: { key: string; modules: string[]; defaults: Json }): ActivityTypeDefinition {
+  const defaults = (row.defaults ?? {}) as { min_participants?: number; max_participants?: number | null };
+  return {
+    key: row.key,
+    icon: 'sparkles',
+    sortOrder: 100,
+    schemaVersion: 1,
+    modules: row.modules as ActivityTypeDefinition['modules'],
+    defaults: { min_participants: defaults.min_participants ?? 2, max_participants: defaults.max_participants ?? null },
+    detailsSchema: { type: 'object', properties: {}, additionalProperties: false },
+    uiSchema: { nameKey: '', descriptionKey: '', fields: [] },
+  };
 }
 
 /** Activity types available to the org: platform types (with their form definition) and approved custom ones. */
@@ -26,15 +49,54 @@ export function useActivityTypes(orgId: string | undefined) {
     queryFn: async (): Promise<ActivityType[]> => {
       const { data, error } = await supabase
         .from('activity_types')
-        .select('id, key, organization_id')
+        .select('id, key, organization_id, ui_schema, defaults, modules')
         .eq('status', 'active')
         .or(`organization_id.is.null,organization_id.eq.${orgId}`);
       if (error) throw error;
       const order = new Map(platformActivityTypes.map((t, i) => [t.key, i]));
       return data
-        .map((t) => ({ id: t.id, key: t.key, definition: platformActivityTypes.find((d) => d.key === t.key) }))
+        .map((t) => {
+          const platform = t.organization_id ? undefined : platformActivityTypes.find((d) => d.key === t.key);
+          if (platform) return { id: t.id, key: t.key, isCustom: false, definition: platform };
+          if (!t.organization_id) return { id: t.id, key: t.key, isCustom: false, definition: undefined };
+          return { id: t.id, key: t.key, isCustom: true, name: (t.ui_schema as CustomUiSchema)?.name ?? t.key, definition: customDefinition(t) };
+        })
         .filter((t) => t.definition)
-        .sort((a, b) => (order.get(a.key) ?? 99) - (order.get(b.key) ?? 99));
+        .sort((a, b) => (order.get(a.key) ?? 99) - (order.get(b.key) ?? 99) || (a.name ?? a.key).localeCompare(b.name ?? b.key));
+    },
+  });
+}
+
+/** Members propose a custom type (pending admin approval); admins create it directly. */
+export function useProposeActivityType(orgId: string | undefined, isAdmin: boolean) {
+  const qc = useQueryClient();
+  const { session } = useAuth();
+  return useMutation({
+    mutationFn: async (input: { name: string; description?: string; modules: ('orders' | 'teams' | 'checklist' | 'voting')[]; min: number; max: number | null }) => {
+      const key =
+        input.name
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/đ/gi, 'dj')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '_')
+          .replace(/^_+|_+$/g, '')
+          .slice(0, 40) || 'custom';
+      const { error } = await supabase.from('activity_types').insert({
+        organization_id: orgId!,
+        key: `${key}_${Math.random().toString(36).slice(2, 6)}`,
+        ui_schema: { name: input.name.trim(), description: input.description?.trim() || undefined },
+        details_schema: { type: 'object', properties: {}, additionalProperties: false },
+        defaults: { min_participants: input.min, max_participants: input.max },
+        modules: input.modules,
+        status: isAdmin ? 'active' : 'pending',
+        created_by: session!.user.id,
+      });
+      if (error) throw error;
+    },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['activity-types', orgId] });
+      void qc.invalidateQueries({ queryKey: ['pending-types', orgId] });
     },
   });
 }
@@ -43,6 +105,8 @@ export interface FeedItem {
   id: string;
   title: string;
   typeKey: string;
+  /** Name of a custom type; platform types are translated by key. */
+  typeName?: string;
   status: ActivityStatus;
   visibility: Visibility;
   startsAt: string | null;
@@ -66,7 +130,7 @@ export function useFeed(orgId: string | undefined) {
       const { data, error } = await supabase
         .from('activities')
         .select(
-          'id, title, status, visibility, starts_at, ends_at, location, max_participants, host_id, tribe_id, type:activity_types (key), participations (user_id, status)',
+          'id, title, status, visibility, starts_at, ends_at, location, max_participants, host_id, tribe_id, type:activity_types (key, ui_schema, organization_id), participations (user_id, status)',
         )
         .eq('organization_id', orgId!)
         .in('status', ['draft', 'published', 'confirmed', 'full'])
@@ -79,6 +143,7 @@ export function useFeed(orgId: string | undefined) {
           id: a.id,
           title: a.title,
           typeKey: a.type?.key ?? '',
+          typeName: a.type?.organization_id ? ((a.type.ui_schema as CustomUiSchema)?.name ?? a.type.key) : undefined,
           status: a.status,
           visibility: a.visibility,
           startsAt: a.starts_at,
@@ -102,6 +167,8 @@ export interface Person {
 export interface ActivityDetail {
   activity: Tables<'activities'>;
   typeKey: string;
+  typeName?: string;
+  typeModules: string[];
   hosts: (Person & { role: Enums<'activity_host_role'> })[];
   participants: (Person & { status: ParticipationStatus })[];
   invited: (Person & { invitedBy: string | null })[];
@@ -125,7 +192,7 @@ export function useActivity(id: string | undefined) {
     queryFn: async (): Promise<ActivityDetail | null> => {
       const { data: activity, error } = await supabase
         .from('activities')
-        .select('*, type:activity_types (key)')
+        .select('*, type:activity_types (key, ui_schema, modules, organization_id)')
         .eq('id', id!)
         .maybeSingle();
       if (error) throw error;
@@ -154,6 +221,8 @@ export function useActivity(id: string | undefined) {
       return {
         activity: row,
         typeKey: type?.key ?? '',
+        typeName: type?.organization_id ? ((type.ui_schema as CustomUiSchema)?.name ?? type.key) : undefined,
+        typeModules: type?.modules ?? [],
         hosts: (hosts.data ?? []).map((h) => ({ userId: h.user_id, role: h.role, displayName: name(h.user_id) })),
         participants: (participations.data ?? []).map((p) => ({ userId: p.user_id, status: p.status, displayName: name(p.user_id) })),
         invited: (invites.data ?? []).map((i) => ({ userId: i.user_id, invitedBy: i.invited_by, displayName: name(i.user_id) })),

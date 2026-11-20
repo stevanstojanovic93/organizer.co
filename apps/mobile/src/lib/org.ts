@@ -1,6 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { Enums } from '@organizer/schemas';
+import { preferences } from '@/lib/preferences';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 
@@ -10,26 +11,68 @@ export interface MyOrg {
   role: Enums<'org_role'>;
 }
 
-/** The organization the signed-in user is active in (the first one, until an org switcher exists). */
-export function useMyOrg() {
+export interface Membership extends MyOrg {
+  status: Enums<'member_status'>;
+}
+
+const ACTIVE_ORG_KEY = 'organizer.activeOrg';
+
+/** All of the user's memberships (active, pending, suspended). */
+export function useMemberships() {
   const { session } = useAuth();
   const userId = session?.user.id;
   return useQuery({
-    queryKey: ['my-org', userId],
+    queryKey: ['memberships', userId],
     enabled: !!userId,
-    queryFn: async (): Promise<MyOrg | null> => {
-      const { data, error } = await supabase
-        .from('organization_members')
-        .select('role, organization:organizations (id, name)')
-        .eq('user_id', userId!)
-        .eq('status', 'active')
-        .order('joined_at')
-        .limit(1)
-        .maybeSingle();
+    queryFn: async (): Promise<Membership[]> => {
+      // A function, not a join: pending and suspended members cannot read organizations.
+      const { data, error } = await supabase.rpc('my_memberships');
       if (error) throw error;
-      if (!data?.organization) return null;
-      return { id: data.organization.id, name: data.organization.name, role: data.role };
+      return (data ?? []).map((m) => ({ id: m.organization_id, name: m.name, role: m.role, status: m.status }));
     },
+  });
+}
+
+/** The organization the user is working in: the one they picked, else their first active one. */
+export function useMyOrg() {
+  const memberships = useMemberships();
+  const active = (memberships.data ?? []).filter((m) => m.status === 'active');
+  const picked = preferences.get(ACTIVE_ORG_KEY);
+  const org = active.find((m) => m.id === picked) ?? active[0] ?? null;
+  return {
+    data: org ? { id: org.id, name: org.name, role: org.role } : null,
+    isLoading: memberships.isLoading,
+    error: memberships.error,
+  };
+}
+
+export function useSwitchOrg() {
+  const qc = useQueryClient();
+  return (orgId: string) => {
+    preferences.set(ACTIVE_ORG_KEY, orgId);
+    void qc.invalidateQueries();
+  };
+}
+
+export function useCreateOrganization() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ name }: { name: string }) => {
+      const slug =
+        name
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/đ/gi, 'dj')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 50) || 'org';
+      const { data, error } = await supabase.rpc('create_organization', { p_name: name.trim(), p_slug: `${slug}-${Math.random().toString(36).slice(2, 6)}` });
+      if (error) throw error;
+      preferences.set(ACTIVE_ORG_KEY, data);
+      return data;
+    },
+    onSuccess: () => qc.invalidateQueries(),
   });
 }
 
@@ -66,4 +109,18 @@ export async function profileNames(userIds: string[]): Promise<Map<string, strin
   const { data, error } = await supabase.from('profiles').select('id, display_name').in('id', unique);
   if (error) throw error;
   return new Map(data.map((p) => [p.id, p.display_name]));
+}
+
+/** Whether the organization's plan includes a feature (e.g. 'custom_activity_types'). */
+export function useHasFeature(orgId: string | undefined, feature: string) {
+  return useQuery({
+    queryKey: ['feature', orgId, feature],
+    enabled: !!orgId,
+    staleTime: 10 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('has_feature', { org: orgId!, feature });
+      if (error) throw error;
+      return !!data;
+    },
+  });
 }
