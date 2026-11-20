@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Card, palette, Text } from '@organizer/ui';
-import { chatNotificationName, notificationTarget, type Notification } from '@/lib/notifications';
+import { notificationSubject, notificationTarget, type Notification } from '@/lib/notifications';
 import { useTheme } from '@/providers/theme-provider';
 
 export function ChatNotificationBanner({ notification, pathname }: { notification: Notification; pathname: string }) {
@@ -38,7 +38,7 @@ export function ChatNotificationBanner({ notification, pathname }: { notificatio
           <View className="flex-1" accessibilityLiveRegion="polite">
             <Text variant="small">{t('chat_message.title')}</Text>
             <Text variant="muted" className="font-normal text-muted-foreground" numberOfLines={1}>
-              {chatNotificationName(notification) ?? t('chat_message.body')}
+              {notificationSubject(notification) ?? t('chat_message.body')}
             </Text>
           </View>
         </Button>
