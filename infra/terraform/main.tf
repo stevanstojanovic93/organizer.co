@@ -53,6 +53,5 @@ resource "supabase_settings" "this" {
     external_azure_client_id              = var.azure_client_id
     external_azure_secret                 = var.azure_client_secret
     external_azure_url                    = "https://login.microsoftonline.com/common/v2.0"
-    rate_limit_email_sent                 = 30
   })
 }
