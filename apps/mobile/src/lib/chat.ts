@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { Tables } from '@organizer/schemas';
 import { profileNames } from '@/lib/org';
@@ -19,6 +19,65 @@ async function ok<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<T> {
   const { data, error } = await p;
   if (error) throw error;
   return data;
+}
+
+const conversationPageSize = 40;
+
+/** The signed-in user's chats across organizations, most recent first. */
+export function useMyConversations() {
+  const { session } = useAuth();
+  const me = session?.user.id;
+  const qc = useQueryClient();
+
+  useFocusEffect(useCallback(() => {
+    if (me) void qc.invalidateQueries({ queryKey: ['my-conversations', me] });
+  }, [me, qc]));
+
+  return useInfiniteQuery({
+    queryKey: ['my-conversations', me],
+    enabled: !!me,
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) => {
+      const conversations = await ok(supabase
+        .from('conversations')
+        .select('id, kind, subject_id, last_message_at, messages(body, deleted_at), conversation_members!inner(last_read_at)')
+        .eq('conversation_members.user_id', me!)
+        .order('last_message_at', { ascending: false, nullsFirst: false })
+        .order('id', { ascending: false })
+        .order('created_at', { referencedTable: 'messages', ascending: false })
+        .order('id', { referencedTable: 'messages', ascending: false })
+        .limit(1, { referencedTable: 'messages' })
+        .range(pageParam, pageParam + conversationPageSize - 1));
+
+      const rows = conversations ?? [];
+      const groupIds = rows.filter(({ kind }) => kind === 'tribe').map(({ subject_id }) => subject_id);
+      const activityIds = rows.filter(({ kind }) => kind === 'activity').map(({ subject_id }) => subject_id);
+      const [groups, activities] = await Promise.all([
+        groupIds.length ? ok(supabase.from('tribes').select('id, name').in('id', groupIds)) : [],
+        activityIds.length ? ok(supabase.from('activities').select('id, title').in('id', activityIds)) : [],
+      ]);
+      const groupNames = new Map((groups ?? []).map(({ id, name }) => [id, name]));
+      const activityNames = new Map((activities ?? []).map(({ id, title }) => [id, title]));
+
+      const items = rows.flatMap((row) => {
+        const title = (row.kind === 'tribe' ? groupNames : activityNames).get(row.subject_id);
+        if (!title) return [];
+        const lastReadAt = row.conversation_members[0]?.last_read_at;
+        const lastMessageAt = row.last_message_at;
+        return [{
+          id: row.id,
+          kind: row.kind,
+          subjectId: row.subject_id,
+          title,
+          lastMessage: row.messages[0],
+          lastMessageAt,
+          unread: !!lastMessageAt && (!lastReadAt || Date.parse(lastMessageAt) > Date.parse(lastReadAt)),
+        }];
+      });
+      return { items, nextOffset: rows.length === conversationPageSize ? pageParam + conversationPageSize : undefined };
+    },
+    getNextPageParam: (page) => page.nextOffset,
+  });
 }
 
 /** The conversation of a tribe or activity, if the user is a member of it. */
@@ -154,7 +213,10 @@ function useChatMutation<TVars>(conversationId: string | undefined, fn: (vars: T
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
-    onSettled: () => qc.invalidateQueries({ queryKey: ['messages', conversationId] }),
+    onSettled: () => Promise.all([
+      qc.invalidateQueries({ queryKey: ['messages', conversationId] }),
+      qc.invalidateQueries({ queryKey: ['my-conversations'] }),
+    ]),
   });
 }
 

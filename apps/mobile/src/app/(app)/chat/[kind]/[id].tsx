@@ -88,7 +88,7 @@ export default function ChatScreen() {
     <SafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-background">
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View className="w-full max-w-2xl self-center px-5 pt-4">
-          <SubHeader title={title ?? t('chat:title')} />
+          <SubHeader title={title ?? t('chat:title')} fallback="/chats" />
         </View>
         {conversation.isLoading ? <LoadingScreen /> : !conversationId ? (
           <View className="w-full max-w-2xl flex-1 self-center px-5 py-6">

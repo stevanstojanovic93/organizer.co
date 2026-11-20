@@ -1,4 +1,12 @@
 {
+  "list": {
+    "empty": "Ovde ćeš videti četove svojih grupa i aktivnosti.",
+    "noMessages": "Još nema poruka",
+    "showMore": "Prikaži još četova",
+    "group": "Čet grupe",
+    "activity": "Čet aktivnosti",
+    "unread": "Nepročitano"
+  },
   "placeholder": "Poruka",
   "send": "Pošalji",
   "edited": "izmenjeno",

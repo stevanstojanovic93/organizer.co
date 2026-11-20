@@ -1,9 +1,8 @@
-import { View } from 'react-native';
-import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { supportedLocales, type Locale } from '@organizer/i18n';
 import { Button, Card, CardContent, Text } from '@organizer/ui';
+import { SubHeader } from '@/components/main-screen';
 import { Screen } from '@/components/screen';
 import { SegmentedControl } from '@/components/segmented-control';
 import { setLocale } from '@/lib/i18n';
@@ -17,12 +16,7 @@ export default function SettingsScreen() {
 
   return (
     <Screen>
-      <View className="flex-row items-center gap-2">
-        <Button variant="ghost" size="sm" onPress={() => router.back()}>
-          <Text>{t('common:actions.back')}</Text>
-        </Button>
-        <Text variant="h2">{t('settings:title')}</Text>
-      </View>
+      <SubHeader title={t('settings:title')} fallback="/profile" showProfile={false} />
 
       <Card>
         <CardContent className="gap-3">
