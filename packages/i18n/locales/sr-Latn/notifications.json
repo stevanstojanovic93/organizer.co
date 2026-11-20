@@ -19,6 +19,10 @@
     "title": "Sada vodite pleme",
     "body": "Vođstvo plemena je predato vama."
   },
+  "tribe_activity_published": {
+    "title": "Nova aktivnost u tvom plemenu",
+    "body": "Otvori aktivnost da vidiš detalje i da se pridružiš."
+  },
   "activity_join_request": {
     "title": "Novi zahtev za učešće",
     "body": "Neko želi da se pridruži vašoj aktivnosti."

@@ -93,7 +93,9 @@ export function notificationTarget(n: Notification): { pathname: string; params:
   return null;
 }
 
-export function chatNotificationName(n: Notification): string | null {
+export function notificationSubject(n: Notification): string | null {
   const payload = (n.payload ?? {}) as Record<string, unknown>;
-  return n.type === 'chat_message' && typeof payload.conversation_name === 'string' ? payload.conversation_name : null;
+  if (n.type === 'chat_message' && typeof payload.conversation_name === 'string') return payload.conversation_name;
+  if (n.type === 'tribe_activity_published' && typeof payload.activity_title === 'string') return payload.activity_title;
+  return null;
 }

@@ -19,6 +19,10 @@
     "title": "You now lead a tribe",
     "body": "Leadership of the tribe was handed to you."
   },
+  "tribe_activity_published": {
+    "title": "New activity in your tribe",
+    "body": "Open the activity to see the details and join."
+  },
   "activity_join_request": {
     "title": "New join request",
     "body": "Someone asked to join your activity."

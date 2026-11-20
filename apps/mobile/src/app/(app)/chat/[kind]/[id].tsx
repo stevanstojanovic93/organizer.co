@@ -130,7 +130,16 @@ export default function ChatScreen() {
                     ) : null}
                     {menu === m.id ? (
                       <View className="flex-row flex-wrap gap-1">
-                        <Button size="sm" variant="ghost" onPress={() => { setReplyTo(m); setEditing(null); setMenu(null); }}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onPress={() => {
+                            setReplyTo(m);
+                            setEditing(null);
+                            setMenu(null);
+                            composer.current?.focus();
+                          }}
+                        >
                           <Text>{t('chat:reply')}</Text>
                         </Button>
                         {mine ? (
