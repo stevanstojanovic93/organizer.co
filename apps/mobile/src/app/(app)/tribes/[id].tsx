@@ -10,7 +10,7 @@ import { ConfirmButton } from '@/components/confirm-button';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SubHeader } from '@/components/main-screen';
 import { MemberPicker } from '@/components/member-picker';
-import { ReportForm } from '@/components/report-form';
+import { ReportForm, ReportablePerson } from '@/components/report-form';
 import { Screen } from '@/components/screen';
 import { TribeForm } from '@/components/tribe-form';
 import { useFeed } from '@/lib/activities';
@@ -43,8 +43,10 @@ export default function TribeScreen() {
   const leave = useLeaveTribe(id);
   const update = useUpdateTribe(id);
   const report = useReport();
+  const userReport = useReport();
   const [editing, setEditing] = useState(false);
   const [message, setMessage] = useState('');
+  const [reportingUserId, setReportingUserId] = useState<string | null>(null);
 
   if (query.isLoading) return <LoadingScreen />;
   const data = query.data;
@@ -169,7 +171,22 @@ export default function TribeScreen() {
         </Card>
       ) : null}
 
-      <Members data={data} members={active} />
+      <Members
+        data={data}
+        members={active}
+        reportPerson={{
+          currentUserId: me.userId,
+          selectedUserId: reportingUserId,
+          onSelect: (userId) => {
+            userReport.reset();
+            setReportingUserId(userId);
+          },
+          onSubmit: (reason) => userReport.mutate({ orgId: tribe.organization_id, subjectType: 'user', subjectId: reportingUserId!, reason }),
+          loading: userReport.isPending,
+          error: userReport.error,
+          done: userReport.isSuccess,
+        }}
+      />
 
       {(isLeader || isMod) && org.data ? <AddMembers data={data} orgId={org.data.id} /> : null}
 
@@ -217,7 +234,15 @@ function Requests({ tribeId, requests }: { tribeId: string; requests: TribeMembe
   );
 }
 
-function Members({ data, members }: { data: TribeDetail; members: TribeMember[] }) {
+function Members({
+  data,
+  members,
+  reportPerson,
+}: {
+  data: TribeDetail;
+  members: TribeMember[];
+  reportPerson: Omit<Parameters<typeof ReportablePerson>[0], 'userId' | 'displayName'>;
+}) {
   const { t } = useTranslation(['tribes', 'errors']);
   const setRole = useSetTribeRole(data.tribe.id);
   const remove = useRemoveTribeMember(data.tribe.id);
@@ -235,7 +260,7 @@ function Members({ data, members }: { data: TribeDetail; members: TribeMember[] 
         return (
           <View key={m.userId} className="gap-2 border-b border-border pb-2">
             <View className="flex-row items-center gap-2">
-              <Text className="flex-1">{m.displayName}</Text>
+              <ReportablePerson userId={m.userId} displayName={m.displayName} {...reportPerson} />
               {m.role !== 'member' ? (
                 <Badge variant="secondary">
                   <Text>{t(`tribes:roles.${m.role}`)}</Text>

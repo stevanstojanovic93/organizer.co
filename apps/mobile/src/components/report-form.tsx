@@ -5,22 +5,74 @@ import { useTranslation } from 'react-i18next';
 import { Button, Input, Text } from '@organizer/ui';
 import { errorMessageKey } from '@/lib/errors';
 
+export function ReportablePerson({
+  userId,
+  displayName,
+  currentUserId,
+  selectedUserId,
+  onSelect,
+  onSubmit,
+  onCancel,
+  loading,
+  error,
+  done,
+}: {
+  userId: string;
+  displayName: string;
+  currentUserId?: string;
+  selectedUserId?: string | null;
+  onSelect?: (userId: string) => void;
+  onSubmit?: (userId: string, reason: string) => void;
+  onCancel?: () => void;
+  loading?: boolean;
+  error?: unknown;
+  done?: boolean;
+}) {
+  const { t } = useTranslation(['common']);
+  const reportable = userId !== currentUserId && onSelect && onSubmit && onCancel;
+
+  return (
+    <View className="flex-1 gap-1">
+      <View className="flex-row items-center gap-2">
+        <Text className="flex-1">{displayName}</Text>
+        {reportable && selectedUserId !== userId ? (
+          <Button size="sm" variant="ghost" onPress={() => onSelect(userId)}>
+            <Text className="text-muted-foreground">{t('common:report.person')}</Text>
+          </Button>
+        ) : null}
+      </View>
+      {reportable && selectedUserId === userId ? (
+        <ReportForm
+          label={t('common:report.person')}
+          loading={loading}
+          error={error}
+          done={done}
+          onSubmit={(reason) => onSubmit(userId, reason)}
+          onCancel={onCancel}
+        />
+      ) : null}
+    </View>
+  );
+}
+
 /** Collapsed "Report" link that expands into a short reason form. */
 export function ReportForm({
   label,
   onSubmit,
+  onCancel,
   loading,
   error,
   done,
 }: {
   label: string;
   onSubmit: (reason: string) => void;
+  onCancel?: () => void;
   loading?: boolean;
   error?: unknown;
   done?: boolean;
 }) {
   const { t } = useTranslation(['common', 'errors']);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(onCancel));
   const [reason, setReason] = useState('');
 
   if (done) return <Text variant="muted">{t('common:report.sent')}</Text>;
@@ -44,7 +96,7 @@ export function ReportForm({
         <Button className="flex-1" disabled={!reason.trim()} loading={loading} onPress={() => onSubmit(reason)}>
           <Text>{t('common:report.send')}</Text>
         </Button>
-        <Button className="flex-1" variant="outline" onPress={() => setOpen(false)}>
+        <Button className="flex-1" variant="outline" onPress={onCancel ?? (() => setOpen(false))}>
           <Text>{t('common:actions.cancel')}</Text>
         </Button>
       </View>

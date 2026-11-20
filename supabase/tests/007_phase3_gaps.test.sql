@@ -2,7 +2,7 @@
 begin;
 \ir helpers/fixtures.psql
 
-select plan(16);
+select plan(20);
 
 -- 1. Raising capacity promotes the waitlist ---------------------------------------------
 select tests.login('mem1@acme.test');
@@ -71,6 +71,25 @@ values ('00000000-0000-7000-8000-0000000a0804', '00000000-0000-7000-8000-0000000
 update public.organization_domains set verified_at = now() where id = '00000000-0000-7000-8000-0000000a0804';
 select ok(exists (select 1 from public.organization_members where organization_id = '00000000-0000-7000-8000-00000000a001' and user_id = tests.uid('early@newco.test')),
   'a colleague who signed up before verification joins the organization');
+
+-- 6. Report a person and invite an administrator -----------------------------------------
+select tests.login('mem1@acme.test');
+select lives_ok(format(
+  'insert into public.reports (organization_id, subject_type, subject_id, reporter_id, reason) values (%L, %L, %L, %L, %L)',
+  '00000000-0000-7000-8000-00000000a001', 'user', tests.uid('mem2@acme.test'), tests.uid('mem1@acme.test'), 'Inappropriate conduct'
+), 'a member can report another member');
+select tests.login('mod@acme.test');
+select ok(exists (
+  select 1 from public.reports
+  where organization_id = '00000000-0000-7000-8000-00000000a001'
+    and subject_type = 'user' and subject_id = tests.uid('mem2@acme.test') and status = 'open'
+), 'the moderator can see the open report');
+select tests.login('admin@acme.test');
+select lives_ok($$select public.create_invitation('00000000-0000-7000-8000-00000000a001', 'new-admin@invite.test', 'admin')$$,
+  'an admin can create an admin invitation');
+select is((select role::text from public.invitations
+  where organization_id = '00000000-0000-7000-8000-00000000a001' and email = 'new-admin@invite.test'),
+  'admin', 'the invitation stores the admin role');
 
 select * from finish();
 rollback;

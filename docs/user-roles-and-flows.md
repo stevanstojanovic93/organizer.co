@@ -307,7 +307,7 @@ Moderators never pre-approve content: they act only on reported items and on pen
 
 ## Edge cases and gaps
 
-Most edge cases are handled; 4 rows below marked **Gap** are behaviours the backend doesn't cover yet and need a product decision.
+Most edge cases are handled; 3 rows below marked **Gap** are behaviours the backend doesn't cover yet and need a product decision.
 
 | Case | What happens today | Status |
 | --- | --- | --- |
@@ -331,8 +331,8 @@ Most edge cases are handled; 4 rows below marked **Gap** are behaviours the back
 | Tribe with join policy "invite" | The leader or a tribe moderator adds colleagues directly (`add_tribe_members`); they're notified | Handled (2026-11-20) |
 | Admin invites someone as admin | Allowed, although admins can't grant the admin role by changing roles | **Gap** (inconsistent) |
 | Member status "suspended" | Admins suspend and restore members (owners for admins/owners); a suspended person sees a notice instead of the app | Handled (2026-11-20) |
-| Reports about a tribe or a user | Moderators archive a reported tribe; admins suspend a reported person | Handled (2026-11-20); there is no "report a person" button yet |
-| Pending member approvals queue | Pending sign-ups don't create rows in the approvals table, so a queue screen must read pending memberships directly | **Gap** |
+| Reports about a tribe or a user | Moderators archive a reported tribe; admins suspend a reported person | Handled (2026-11-20) |
+| Pending member approvals queue | Pending sign-ups don't create rows in the approvals table, so the moderation screen reads pending memberships directly | Handled (2026-11-20) |
 | Domain verified after colleagues already signed up | On verification, existing accounts with that domain join (or wait for approval) | Handled (2026-11-20) |
 | Person belongs to several organizations | Profile has an organization switcher; the choice is remembered on the device | Handled (2026-11-20) |
 
@@ -352,7 +352,7 @@ Every flow in this document now has a screen. Paid plans are shown but not purch
 | Tribes: list, create, edit, join/request, leave, accept/decline, roles, remove/ban, hand over leadership, add members | Done | Done |
 | Chat for tribes and activities: send, reply, edit, delete, report; live updates | Done | Done |
 | Notifications inbox with unread badge; live updates | Done | Done |
-| Report an activity, tribe or message | Done | Done |
+| Report an activity, tribe, person or message | Done | Done |
 | Moderation: open reports (handle, dismiss, remove activity, delete message), approve pending members | Done | Done |
 | Admin: members and roles, invitations (one-time link), offices, email domains + DNS verification, activity type proposals, audit log | Done | Done |
 | Accept an invitation link (`/invite/<token>`) | Done | Done |
