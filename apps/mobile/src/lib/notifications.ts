@@ -7,34 +7,32 @@ import { useAuth } from '@/providers/auth-provider';
 
 export type Notification = Tables<'notifications'>;
 
-/** The user's latest notifications, kept live with Realtime. */
-export function useNotifications() {
+/**
+ * Keeps the notification list live. Call once, in the signed-in layout: Supabase returns the
+ * same channel for the same topic, so subscribing from several components fails.
+ */
+export function useNotificationsRealtime() {
   const { session } = useAuth();
   const me = session?.user.id;
   const qc = useQueryClient();
-
   useEffect(() => {
     if (!me) return;
     const channel = supabase
       .channel(`notifications:${me}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'notifications',
-          filter: `user_id=eq.${me}`,
-        },
-        () => {
-          void qc.invalidateQueries({ queryKey: ['notifications', me] });
-        },
-      )
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${me}` }, () => {
+        void qc.invalidateQueries({ queryKey: ['notifications', me] });
+      })
       .subscribe();
     return () => {
       void supabase.removeChannel(channel);
     };
   }, [me, qc]);
+}
 
+/** The user's latest notifications. */
+export function useNotifications() {
+  const { session } = useAuth();
+  const me = session?.user.id;
   return useQuery({
     queryKey: ['notifications', me],
     enabled: !!me,

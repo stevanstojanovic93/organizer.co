@@ -34,5 +34,20 @@
   "search": "Search",
   "noResults": "No one found",
   "yes": "Yes",
-  "no": "No"
+  "no": "No",
+  "nav": {
+    "activities": "Activities",
+    "tribes": "Tribes",
+    "inbox": "Inbox",
+    "profile": "Profile"
+  },
+  "report": {
+    "title": "Report",
+    "reason": "What is wrong?",
+    "send": "Send report",
+    "sent": "Thanks, moderators will take a look."
+  },
+  "confirmDelete": "Are you sure? This cannot be undone.",
+  "save": "Save",
+  "saved": "Saved"
 }

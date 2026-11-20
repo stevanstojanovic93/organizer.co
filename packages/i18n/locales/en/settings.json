@@ -4,5 +4,89 @@
   "reportProblem": "Report a problem",
   "reportProblemHint": "Describe what happened. We'll attach technical details to help fix it.",
   "privacy": "Privacy",
-  "deleteAccount": "Delete my account"
+  "deleteAccount": "Delete my account",
+  "inbox": {
+    "title": "Inbox",
+    "empty": "Nothing new.",
+    "markAllRead": "Mark all as read"
+  },
+  "profile": {
+    "title": "Profile",
+    "displayName": "Name",
+    "department": "Department",
+    "office": "Office",
+    "noOffice": "No office",
+    "role": "Role in {org}",
+    "email": "Email",
+    "settings": "Settings",
+    "moderation": "Moderation",
+    "admin": "Administration",
+    "roles": {
+      "owner": "Owner",
+      "admin": "Admin",
+      "moderator": "Moderator",
+      "member": "Member",
+      "guest": "Guest"
+    }
+  },
+  "moderation": {
+    "title": "Moderation",
+    "reports": "Open reports",
+    "noReports": "No open reports.",
+    "pending": "Waiting for approval",
+    "noPending": "No one is waiting.",
+    "approve": "Approve",
+    "reject": "Reject",
+    "dismiss": "Dismiss",
+    "actioned": "Mark handled",
+    "deleteMessage": "Delete message",
+    "removeActivity": "Remove activity",
+    "open": "Open",
+    "reportedBy": "Reported by {name}",
+    "subject": {
+      "activity": "Activity",
+      "tribe": "Tribe",
+      "user": "Person",
+      "message": "Message"
+    }
+  },
+  "admin": {
+    "title": "Administration",
+    "sections": {
+      "members": "Members",
+      "invites": "Invitations",
+      "offices": "Offices",
+      "domains": "Domains",
+      "types": "Activity types",
+      "audit": "Audit log"
+    },
+    "changeRole": "Role",
+    "removeMember": "Remove from organization",
+    "inviteEmail": "Email address",
+    "inviteRole": "Role",
+    "createInvite": "Create invitation",
+    "inviteLink": "Share this link with {email}. It works once and expires in 7 days:",
+    "pendingInvites": "Open invitations",
+    "expires": "expires {date}",
+    "revoke": "Revoke",
+    "officeName": "Office name",
+    "city": "City",
+    "addOffice": "Add office",
+    "domain": "Domain (e.g. company.com)",
+    "addDomain": "Add domain",
+    "verify": "Verify",
+    "verified": "Verified",
+    "unverified": "Not verified",
+    "dnsHint": "Add a DNS TXT record: {record}",
+    "noPendingTypes": "No activity types waiting for approval.",
+    "proposedBy": "Proposed by {name}",
+    "pending": "pending approval",
+    "suspended": "suspended"
+  },
+  "invite": {
+    "title": "Invitation",
+    "accept": "Accept invitation",
+    "accepted": "Welcome! You joined the organization.",
+    "signInFirst": "Sign in with the invited email address, then open the link again."
+  }
 }

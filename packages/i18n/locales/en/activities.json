@@ -100,5 +100,17 @@
     "noDate": "No fixed time",
     "private": "Private",
     "host": "Host"
-  }
+  },
+  "edit": {
+    "title": "Edit activity",
+    "saved": "Changes saved",
+    "delete": "Delete activity",
+    "coHosts": "Co-hosts",
+    "addCoHost": "Add co-host",
+    "removeCoHost": "Remove"
+  },
+  "chat": "Chat",
+  "tribe": "Tribe",
+  "noTribe": "No tribe (whole company)",
+  "report": "Report activity"
 }

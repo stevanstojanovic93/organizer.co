@@ -4,5 +4,89 @@
   "reportProblem": "Prijavi problem",
   "reportProblemHint": "Opišite šta se desilo. Priložićemo tehničke detalje da bismo lakše rešili problem.",
   "privacy": "Privatnost",
-  "deleteAccount": "Obriši moj nalog"
+  "deleteAccount": "Obriši moj nalog",
+  "inbox": {
+    "title": "Obaveštenja",
+    "empty": "Ništa novo.",
+    "markAllRead": "Označi sve kao pročitano"
+  },
+  "profile": {
+    "title": "Profil",
+    "displayName": "Ime",
+    "department": "Odeljenje",
+    "office": "Kancelarija",
+    "noOffice": "Bez kancelarije",
+    "role": "Uloga u {org}",
+    "email": "Email",
+    "settings": "Podešavanja",
+    "moderation": "Moderacija",
+    "admin": "Administracija",
+    "roles": {
+      "owner": "Vlasnik",
+      "admin": "Admin",
+      "moderator": "Moderator",
+      "member": "Član",
+      "guest": "Gost"
+    }
+  },
+  "moderation": {
+    "title": "Moderacija",
+    "reports": "Otvorene prijave",
+    "noReports": "Nema otvorenih prijava.",
+    "pending": "Čekaju odobrenje",
+    "noPending": "Niko ne čeka.",
+    "approve": "Odobri",
+    "reject": "Odbij",
+    "dismiss": "Odbaci",
+    "actioned": "Označi rešenim",
+    "deleteMessage": "Obriši poruku",
+    "removeActivity": "Ukloni aktivnost",
+    "open": "Otvori",
+    "reportedBy": "Prijavio/la {name}",
+    "subject": {
+      "activity": "Aktivnost",
+      "tribe": "Pleme",
+      "user": "Osoba",
+      "message": "Poruka"
+    }
+  },
+  "admin": {
+    "title": "Administracija",
+    "sections": {
+      "members": "Članovi",
+      "invites": "Pozivnice",
+      "offices": "Kancelarije",
+      "domains": "Domeni",
+      "types": "Vrste aktivnosti",
+      "audit": "Dnevnik izmena"
+    },
+    "changeRole": "Uloga",
+    "removeMember": "Ukloni iz organizacije",
+    "inviteEmail": "Email adresa",
+    "inviteRole": "Uloga",
+    "createInvite": "Napravi pozivnicu",
+    "inviteLink": "Pošalji ovaj link osobi {email}. Radi jednom i ističe za 7 dana:",
+    "pendingInvites": "Otvorene pozivnice",
+    "expires": "ističe {date}",
+    "revoke": "Opozovi",
+    "officeName": "Naziv kancelarije",
+    "city": "Grad",
+    "addOffice": "Dodaj kancelariju",
+    "domain": "Domen (npr. kompanija.com)",
+    "addDomain": "Dodaj domen",
+    "verify": "Proveri",
+    "verified": "Potvrđen",
+    "unverified": "Nije potvrđen",
+    "dnsHint": "Dodaj DNS TXT zapis: {record}",
+    "noPendingTypes": "Nema vrsta aktivnosti koje čekaju odobrenje.",
+    "proposedBy": "Predložio/la {name}",
+    "pending": "čeka odobrenje",
+    "suspended": "suspendovan"
+  },
+  "invite": {
+    "title": "Pozivnica",
+    "accept": "Prihvati pozivnicu",
+    "accepted": "Dobrodošli! Pridružili ste se organizaciji.",
+    "signInFirst": "Prijavi se sa pozvanom email adresom, pa ponovo otvori link."
+  }
 }

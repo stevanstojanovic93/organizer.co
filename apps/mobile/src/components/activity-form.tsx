@@ -1,0 +1,326 @@
+import { useMemo, useState } from 'react';
+import { View } from 'react-native';
+import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+
+import { detailsSchemaToZod, type Json } from '@organizer/schemas';
+import { Button, Card, Input, Text } from '@organizer/ui';
+import { ChoiceChips } from '@/components/choice-chips';
+import { DateTimeField } from '@/components/date-time-field';
+import { DetailsFields, type DetailsValues } from '@/components/details-fields';
+import { LoadingScreen } from '@/components/loading-screen';
+import { MemberPicker } from '@/components/member-picker';
+import {
+  useActivityTypes,
+  useCreateActivity,
+  useUpdateActivity,
+  type ActivityDetail,
+  type JoinPolicy,
+} from '@/lib/activities';
+import { errorMessageKey } from '@/lib/errors';
+import { useMyOrg, useOrgMembers } from '@/lib/org';
+import { useTribe } from '@/lib/tribes';
+import { useAuth } from '@/providers/auth-provider';
+
+type LocationKind = 'office' | 'venue' | 'online' | 'tbd';
+
+/**
+ * Create or edit an activity. Creating: pick a type, optionally private with invites, or
+ * inside a tribe (`tribeId`). Editing (`existing`): type, visibility and tribe stay fixed.
+ */
+export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail; tribeId?: string }) {
+  const { t } = useTranslation(['activities', 'activityTypes', 'common', 'errors', 'tribes']);
+  const { session } = useAuth();
+  const org = useMyOrg();
+  const types = useActivityTypes(org.data?.id);
+  const members = useOrgMembers(org.data?.id);
+  const tribe = useTribe(tribeId);
+  const create = useCreateActivity();
+  const update = useUpdateActivity(existing?.activity.id ?? '');
+  const a = existing?.activity;
+  const loc = (a?.location ?? { kind: 'tbd' }) as { kind: LocationKind; name?: string };
+
+  const [typeId, setTypeId] = useState<string | undefined>(a?.type_id);
+  const [title, setTitle] = useState(a?.title ?? '');
+  const [description, setDescription] = useState(a?.description ?? '');
+  const [startsAt, setStartsAt] = useState<Date | null>(a?.starts_at ? new Date(a.starts_at) : null);
+  const [startsValid, setStartsValid] = useState(true);
+  const [locationKind, setLocationKind] = useState<LocationKind>(loc.kind);
+  const [locationName, setLocationName] = useState(loc.name ?? '');
+  const [min, setMin] = useState(String(a?.min_participants ?? 2));
+  const [max, setMax] = useState(a?.max_participants ? String(a.max_participants) : '');
+  const [joinPolicy, setJoinPolicy] = useState<JoinPolicy>(a?.join_policy ?? 'open');
+  const [waitlist, setWaitlist] = useState(a?.waitlist_enabled ?? true);
+  const [isPrivate, setIsPrivate] = useState(false);
+  const [invitees, setInvitees] = useState<string[]>([]);
+  const [details, setDetails] = useState<DetailsValues>({
+    ...((a?.details ?? {}) as DetailsValues),
+    ...((existing?.privateDetails ?? {}) as DetailsValues),
+  });
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+
+  const type = types.data?.find((x) => x.id === typeId);
+  const definition = type?.definition;
+  const privateFields = useMemo(() => new Set(definition?.uiSchema.fields.filter((f) => f.private).map((f) => f.name)), [definition]);
+
+  if (org.isLoading || types.isLoading) return <LoadingScreen />;
+
+  const chooseType = (id: string | undefined) => {
+    setTypeId(id);
+    setDetails({});
+    setErrors({});
+    const def = types.data?.find((x) => x.id === id)?.definition;
+    if (def) {
+      setMin(String(def.defaults.min_participants));
+      setMax(def.defaults.max_participants ? String(def.defaults.max_participants) : '');
+    }
+  };
+
+  const submit = () => {
+    if (!definition || !typeId || !org.data) return;
+    const next: Record<string, string | undefined> = {};
+    const required = t('activities:create.required');
+
+    if (title.trim().length < 2) next.title = required;
+    if (!startsValid) next.startsAt = t('activities:create.invalidDate');
+    const minN = Number(min);
+    const maxN = max.trim() === '' ? null : Number(max);
+    if (!Number.isInteger(minN) || minN < 1) next.min = t('errors:invalidDetails');
+    if (maxN !== null && (!Number.isInteger(maxN) || maxN < minN)) next.max = t('errors:invalidDetails');
+    if (!existing && isPrivate && invitees.length === 0) next.invitees = t('activities:create.mustInvite');
+
+    const publicDetails: Record<string, Json> = {};
+    const privateDetails: Record<string, Json> = {};
+    for (const [k, v] of Object.entries(details)) {
+      if (v === undefined) continue;
+      const cleaned = Array.isArray(v) ? v.filter((s) => typeof s === 'string' && s.trim() !== '') : v;
+      (privateFields.has(k) ? privateDetails : publicDetails)[k] = cleaned;
+    }
+    const parsed = detailsSchemaToZod(definition.detailsSchema).safeParse(publicDetails);
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        const field = String(issue.path[0] ?? '');
+        next[field] = publicDetails[field] === undefined ? required : t('errors:invalidDetails');
+      }
+    }
+
+    setErrors(next);
+    if (Object.values(next).some(Boolean)) return;
+
+    const common = {
+      title,
+      description,
+      startsAt,
+      location: { kind: locationKind, name: locationName.trim() || undefined },
+      minParticipants: minN,
+      maxParticipants: maxN,
+      waitlistEnabled: waitlist,
+      details: publicDetails,
+      privateDetails,
+    };
+
+    if (existing) {
+      const id = existing.activity.id;
+      update.mutate(
+        { ...common, joinPolicy },
+        { onSuccess: () => (router.canGoBack() ? router.back() : router.replace({ pathname: '/(app)/activities/[id]', params: { id } })) },
+      );
+      return;
+    }
+    create.mutate(
+      {
+        ...common,
+        organizationId: org.data.id,
+        typeId,
+        endsAt: null,
+        visibility: tribeId ? 'tribe' : isPrivate ? 'invite' : 'organization',
+        joinPolicy: isPrivate && joinPolicy === 'open' ? 'invite' : joinPolicy,
+        invitees: isPrivate && !tribeId ? invitees : [],
+        tribeId: tribeId ?? null,
+      },
+      { onSuccess: (id) => router.replace({ pathname: '/(app)/activities/[id]', params: { id } }) },
+    );
+  };
+
+  const fieldError = (key: string) =>
+    errors[key] ? (
+      <Text role="alert" className="text-sm text-destructive">
+        {errors[key]}
+      </Text>
+    ) : null;
+
+  const mutation = existing ? update : create;
+
+  return (
+    <>
+      {tribeId && tribe.data ? (
+        <Text variant="muted">
+          {t('activities:tribe')}: {tribe.data.tribe.name}
+        </Text>
+      ) : null}
+
+      {!existing ? (
+        <Card>
+          <Text variant="label">{t('activities:create.chooseType')}</Text>
+          <ChoiceChips
+            label={t('activities:create.chooseType')}
+            options={(types.data ?? []).map((x) => ({ value: x.id, label: t(`activityTypes:${x.key}.name`, { defaultValue: x.key }) }))}
+            value={typeId}
+            onChange={chooseType}
+            required
+          />
+        </Card>
+      ) : null}
+
+      {definition ? (
+        <>
+          <Card>
+            <View className="gap-2">
+              <Text variant="label">{t('activities:fields.title')} *</Text>
+              <Input value={title} onChangeText={setTitle} invalid={!!errors.title} aria-label={t('activities:fields.title')} maxLength={120} />
+              {fieldError('title')}
+            </View>
+            <View className="gap-2">
+              <Text variant="label">{t('activities:fields.description')}</Text>
+              <Input
+                value={description}
+                onChangeText={setDescription}
+                multiline
+                className="h-24 py-2"
+                textAlignVertical="top"
+                aria-label={t('activities:fields.description')}
+                maxLength={2000}
+              />
+            </View>
+          </Card>
+
+          <Card>
+            <Text variant="h3">{t('activities:create.typeSpecific', { type: t(`activityTypes:${type.key}.name`) })}</Text>
+            <DetailsFields
+              definition={definition}
+              values={details}
+              onChange={(name, value) => setDetails((d) => ({ ...d, [name]: value }))}
+              errors={errors}
+            />
+          </Card>
+
+          <Card>
+            <Text variant="h3">{t('activities:create.when')}</Text>
+            <DateTimeField
+              label={t('activities:fields.startsAt')}
+              value={startsAt}
+              invalid={!!errors.startsAt}
+              onChange={(d, valid) => {
+                setStartsAt(d);
+                setStartsValid(valid);
+              }}
+            />
+            {!startsAt ? <Text variant="muted">{t('activities:create.noTime')}</Text> : null}
+            {fieldError('startsAt')}
+
+            <Text variant="h3">{t('activities:create.where')}</Text>
+            <ChoiceChips
+              label={t('activities:create.where')}
+              options={(['office', 'venue', 'online', 'tbd'] as const).map((k) => ({ value: k, label: t(`activities:create.locationKind.${k}`) }))}
+              value={locationKind}
+              onChange={(v) => setLocationKind(v ?? 'tbd')}
+              required
+            />
+            {locationKind !== 'tbd' ? (
+              <Input
+                value={locationName}
+                onChangeText={setLocationName}
+                placeholder={t('activities:create.locationName')}
+                aria-label={t('activities:create.locationName')}
+                maxLength={120}
+              />
+            ) : null}
+          </Card>
+
+          <Card>
+            <Text variant="h3">{t('activities:create.people')}</Text>
+            <View className="flex-row gap-3">
+              <View className="flex-1 gap-2">
+                <Text variant="label">{t('activities:fields.minParticipants')}</Text>
+                <Input value={min} onChangeText={setMin} keyboardType="number-pad" invalid={!!errors.min} aria-label={t('activities:fields.minParticipants')} />
+              </View>
+              <View className="flex-1 gap-2">
+                <Text variant="label">{t('activities:fields.maxParticipants')}</Text>
+                <Input
+                  value={max}
+                  onChangeText={setMax}
+                  keyboardType="number-pad"
+                  placeholder={t('activities:create.unlimited')}
+                  invalid={!!errors.max}
+                  aria-label={t('activities:fields.maxParticipants')}
+                />
+              </View>
+            </View>
+            {fieldError('min')}
+            {fieldError('max')}
+            <Text variant="label">{t('activities:fields.joinPolicy')}</Text>
+            <ChoiceChips
+              label={t('activities:fields.joinPolicy')}
+              options={(['open', 'approval'] as const).map((k) => ({ value: k, label: t(`activities:joinPolicy.${k}`) }))}
+              value={joinPolicy === 'invite' ? 'open' : joinPolicy}
+              onChange={(v) => setJoinPolicy(v ?? 'open')}
+              required
+            />
+            <Text variant="label">{t('activities:create.waitlist')}</Text>
+            <ChoiceChips
+              label={t('activities:create.waitlist')}
+              options={[
+                { value: true, label: t('common:yes') },
+                { value: false, label: t('common:no') },
+              ]}
+              value={waitlist}
+              onChange={(v) => setWaitlist(v ?? true)}
+              required
+            />
+          </Card>
+
+          {!existing && !tribeId ? (
+            <Card>
+              <Text variant="h3">{t('activities:create.privacy')}</Text>
+              <ChoiceChips
+                label={t('activities:create.privacy')}
+                options={[
+                  { value: false, label: t('activities:create.public') },
+                  { value: true, label: t('activities:create.private') },
+                ]}
+                value={isPrivate}
+                onChange={(v) => setIsPrivate(v ?? false)}
+                required
+              />
+              {isPrivate ? (
+                <>
+                  <Text variant="muted">{t('activities:create.privateHint')}</Text>
+                  <Text variant="label">
+                    {t('activities:create.inviteTitle')} ({invitees.length})
+                  </Text>
+                  <MemberPicker members={members.data ?? []} selected={invitees} onChange={setInvitees} exclude={session ? [session.user.id] : []} />
+                  {fieldError('invitees')}
+                </>
+              ) : null}
+            </Card>
+          ) : null}
+
+          {mutation.error ? (
+            <Text role="alert" className="text-destructive">
+              {t(errorMessageKey(mutation.error))}
+            </Text>
+          ) : null}
+          {Object.values(errors).some(Boolean) ? (
+            <Text role="alert" className="text-destructive">
+              {t('errors:invalidDetails')}
+            </Text>
+          ) : null}
+
+          <Button onPress={submit} loading={mutation.isPending}>
+            <Text>{existing ? t('common:save') : t('activities:create.publish')}</Text>
+          </Button>
+        </>
+      ) : null}
+    </>
+  );
+}

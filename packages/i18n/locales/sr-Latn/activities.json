@@ -100,5 +100,17 @@
     "noDate": "Bez tačnog vremena",
     "private": "Privatno",
     "host": "Organizator"
-  }
+  },
+  "edit": {
+    "title": "Izmeni aktivnost",
+    "saved": "Izmene sačuvane",
+    "delete": "Obriši aktivnost",
+    "coHosts": "Suorganizatori",
+    "addCoHost": "Dodaj suorganizatora",
+    "removeCoHost": "Ukloni"
+  },
+  "chat": "Chat",
+  "tribe": "Pleme",
+  "noTribe": "Bez plemena (cela kompanija)",
+  "report": "Prijavi aktivnost"
 }

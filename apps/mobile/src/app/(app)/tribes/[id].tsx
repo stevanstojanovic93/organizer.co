@@ -1,0 +1,323 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+import { Link, useLocalSearchParams } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { MessageCircle, Plus } from 'lucide-react-native';
+
+import { Badge, Button, Card, Input, palette, Text } from '@organizer/ui';
+import { ActivityCard } from '@/components/activity-card';
+import { ConfirmButton } from '@/components/confirm-button';
+import { LoadingScreen } from '@/components/loading-screen';
+import { SubHeader } from '@/components/main-screen';
+import { MemberPicker } from '@/components/member-picker';
+import { ReportForm } from '@/components/report-form';
+import { Screen } from '@/components/screen';
+import { TribeForm } from '@/components/tribe-form';
+import { useFeed } from '@/lib/activities';
+import { useReport } from '@/lib/admin';
+import { errorMessageKey } from '@/lib/errors';
+import { useMyOrg, useOrgMembers } from '@/lib/org';
+import {
+  useAddTribeMembers,
+  useDecideTribeRequest,
+  useJoinTribe,
+  useLeaveTribe,
+  useRemoveTribeMember,
+  useSetTribeRole,
+  useTransferLeadership,
+  useTribe,
+  useUpdateTribe,
+  type TribeDetail,
+  type TribeMember,
+} from '@/lib/tribes';
+import { useTheme } from '@/providers/theme-provider';
+
+export default function TribeScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { t } = useTranslation(['tribes', 'common', 'errors']);
+  const { scheme } = useTheme();
+  const org = useMyOrg();
+  const query = useTribe(id);
+  const feed = useFeed(org.data?.id);
+  const join = useJoinTribe(id);
+  const leave = useLeaveTribe(id);
+  const update = useUpdateTribe(id);
+  const report = useReport();
+  const [editing, setEditing] = useState(false);
+  const [message, setMessage] = useState('');
+
+  if (query.isLoading) return <LoadingScreen />;
+  const data = query.data;
+  if (!data) {
+    return (
+      <Screen>
+        <SubHeader fallback="/tribes" />
+        <Text>{query.error ? t(errorMessageKey(query.error)) : t('tribes:notFound')}</Text>
+      </Screen>
+    );
+  }
+
+  const { tribe, me } = data;
+  const isLeader = me.role === 'leader';
+  const isMod = me.role === 'moderator';
+  const isMember = !!me.role;
+  const active = data.members.filter((m) => m.status === 'active');
+  const requests = data.members.filter((m) => m.status === 'requested');
+  const activities = (feed.data ?? []).filter((a) => a.tribeId === tribe.id);
+  const canPost = isMember && org.data?.role !== 'guest';
+  const error = join.error ?? leave.error;
+
+  return (
+    <Screen>
+      <SubHeader fallback="/tribes" />
+      {editing ? (
+        <TribeForm
+          initial={{ name: tribe.name, description: tribe.description ?? '', joinPolicy: tribe.join_policy, isListed: tribe.is_listed }}
+          submitLabel={t('common:save')}
+          loading={update.isPending}
+          error={update.error}
+          onSubmit={(input) => update.mutate(input, { onSuccess: () => setEditing(false) })}
+        />
+      ) : (
+        <View className="gap-2">
+          <View className="flex-row flex-wrap items-center gap-2">
+            <Badge variant="outline">
+              <Text>{t(`tribes:joinPolicy.${tribe.join_policy}`)}</Text>
+            </Badge>
+            {!tribe.is_listed ? (
+              <Badge variant="outline">
+                <Text>{t('tribes:unlisted')}</Text>
+              </Badge>
+            ) : null}
+            {me.role ? (
+              <Badge variant="secondary">
+                <Text>{t(`tribes:roles.${me.role}`)}</Text>
+              </Badge>
+            ) : null}
+          </View>
+          <Text variant="h1">{tribe.name}</Text>
+          {tribe.description ? <Text>{tribe.description}</Text> : null}
+          <Text variant="small">{t('tribes:members', { count: active.length })}</Text>
+          {isLeader ? (
+            <Button variant="outline" size="sm" className="self-start" onPress={() => setEditing(true)}>
+              <Text>{t('tribes:edit')}</Text>
+            </Button>
+          ) : null}
+        </View>
+      )}
+
+      <View className="gap-2">
+        {isMember && data.conversationId ? (
+          <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'tribe', id: tribe.id } }} asChild>
+            <Button>
+              <MessageCircle size={18} color={palette[scheme].primaryForeground} />
+              <Text>{t('tribes:chat')}</Text>
+            </Button>
+          </Link>
+        ) : null}
+        {!isMember && me.status !== 'requested' && me.status !== 'banned' && tribe.join_policy !== 'invite' ? (
+          <View className="gap-2">
+            {tribe.join_policy === 'approval' ? (
+              <Input value={message} onChangeText={setMessage} placeholder={t('tribes:requestMessage')} aria-label={t('tribes:requestMessage')} maxLength={500} />
+            ) : null}
+            <Button loading={join.isPending} onPress={() => join.mutate(message.trim() || undefined)}>
+              <Text>{tribe.join_policy === 'approval' ? t('tribes:requestToJoin') : t('tribes:join')}</Text>
+            </Button>
+          </View>
+        ) : null}
+        {!isMember && tribe.join_policy === 'invite' && me.status !== 'banned' ? <Text variant="muted">{t('tribes:inviteOnlyHint')}</Text> : null}
+        {me.status === 'banned' ? <Text variant="muted">{t('tribes:banned')}</Text> : null}
+        {me.status === 'requested' ? (
+          <View className="gap-2">
+            <Text>{t('tribes:requested')}</Text>
+            <Button variant="outline" onPress={() => leave.mutate(undefined)} loading={leave.isPending}>
+              <Text>{t('common:actions.cancel')}</Text>
+            </Button>
+          </View>
+        ) : null}
+        {isMember && !isLeader ? (
+          <ConfirmButton variant="outline" onConfirm={() => leave.mutate(undefined)} loading={leave.isPending}>
+            <Text>{t('tribes:leave')}</Text>
+          </ConfirmButton>
+        ) : null}
+        {error ? (
+          <Text role="alert" className="text-destructive">
+            {t(errorMessageKey(error))}
+          </Text>
+        ) : null}
+      </View>
+
+      {(isLeader || isMod) && requests.length ? <Requests tribeId={tribe.id} requests={requests} /> : null}
+
+      {isMember ? (
+        <Card>
+          <View className="flex-row items-center justify-between">
+            <Text variant="h3">{t('tribes:activities')}</Text>
+          </View>
+          {canPost ? (
+            <Link href={{ pathname: '/(app)/activities/new', params: { tribeId: tribe.id } }} asChild>
+              <Button variant="outline">
+                <Plus size={18} color={palette[scheme].foreground} />
+                <Text>{t('tribes:postActivity')}</Text>
+              </Button>
+            </Link>
+          ) : null}
+          {activities.length === 0 ? <Text variant="muted">{t('tribes:noActivities')}</Text> : null}
+          {activities.map((a) => (
+            <ActivityCard key={a.id} item={a} />
+          ))}
+        </Card>
+      ) : null}
+
+      <Members data={data} members={active} />
+
+      {(isLeader || isMod) && org.data ? <AddMembers data={data} orgId={org.data.id} /> : null}
+
+      {org.data ? (
+        <ReportForm
+          label={t('tribes:report')}
+          loading={report.isPending}
+          error={report.error}
+          done={report.isSuccess}
+          onSubmit={(reason) => report.mutate({ orgId: org.data!.id, subjectType: 'tribe', subjectId: tribe.id, reason })}
+        />
+      ) : null}
+    </Screen>
+  );
+}
+
+function Requests({ tribeId, requests }: { tribeId: string; requests: TribeMember[] }) {
+  const { t } = useTranslation(['tribes', 'errors']);
+  const decide = useDecideTribeRequest(tribeId);
+  return (
+    <Card>
+      <Text variant="h3">
+        {t('tribes:requestsTitle')} ({requests.length})
+      </Text>
+      {requests.map((r) => (
+        <View key={r.userId} className="gap-1 border-b border-border pb-2">
+          <View className="flex-row items-center gap-2">
+            <Text className="flex-1">{r.displayName}</Text>
+            <Button size="sm" onPress={() => decide.mutate({ userId: r.userId, accept: true })}>
+              <Text>{t('tribes:accept')}</Text>
+            </Button>
+            <Button size="sm" variant="outline" onPress={() => decide.mutate({ userId: r.userId, accept: false })}>
+              <Text>{t('tribes:decline')}</Text>
+            </Button>
+          </View>
+          {r.message ? <Text variant="muted">“{r.message}”</Text> : null}
+        </View>
+      ))}
+      {decide.error ? (
+        <Text role="alert" className="text-destructive">
+          {t(errorMessageKey(decide.error))}
+        </Text>
+      ) : null}
+    </Card>
+  );
+}
+
+function Members({ data, members }: { data: TribeDetail; members: TribeMember[] }) {
+  const { t } = useTranslation(['tribes', 'errors']);
+  const setRole = useSetTribeRole(data.tribe.id);
+  const remove = useRemoveTribeMember(data.tribe.id);
+  const transfer = useTransferLeadership(data.tribe.id);
+  const [selected, setSelected] = useState<string | null>(null);
+  const isLeader = data.me.role === 'leader';
+  const isMod = data.me.role === 'moderator';
+  const error = setRole.error ?? remove.error ?? transfer.error;
+
+  return (
+    <Card>
+      <Text variant="h3">{t('tribes:membersTitle')}</Text>
+      {members.map((m) => {
+        const canManage = m.userId !== data.me.userId && m.role !== 'leader' && (isLeader || (isMod && m.role === 'member'));
+        return (
+          <View key={m.userId} className="gap-2 border-b border-border pb-2">
+            <View className="flex-row items-center gap-2">
+              <Text className="flex-1">{m.displayName}</Text>
+              {m.role !== 'member' ? (
+                <Badge variant="secondary">
+                  <Text>{t(`tribes:roles.${m.role}`)}</Text>
+                </Badge>
+              ) : null}
+              {canManage ? (
+                <Button size="sm" variant="ghost" onPress={() => setSelected(selected === m.userId ? null : m.userId)}>
+                  <Text>…</Text>
+                </Button>
+              ) : null}
+            </View>
+            {selected === m.userId ? (
+              <View className="flex-row flex-wrap gap-2">
+                {isLeader ? (
+                  <Button size="sm" variant="outline" onPress={() => setRole.mutate({ userId: m.userId, role: m.role === 'moderator' ? 'member' : 'moderator' })}>
+                    <Text>{m.role === 'moderator' ? t('tribes:makeMember') : t('tribes:makeModerator')}</Text>
+                  </Button>
+                ) : null}
+                {isLeader ? (
+                  <ConfirmButton size="sm" variant="outline" onConfirm={() => transfer.mutate(m.userId)}>
+                    <Text>{t('tribes:makeLeader')}</Text>
+                  </ConfirmButton>
+                ) : null}
+                <ConfirmButton size="sm" onConfirm={() => remove.mutate({ userId: m.userId, ban: false })}>
+                  <Text>{t('tribes:remove')}</Text>
+                </ConfirmButton>
+                <ConfirmButton size="sm" onConfirm={() => remove.mutate({ userId: m.userId, ban: true })}>
+                  <Text>{t('tribes:ban')}</Text>
+                </ConfirmButton>
+              </View>
+            ) : null}
+          </View>
+        );
+      })}
+      {error ? (
+        <Text role="alert" className="text-destructive">
+          {t(errorMessageKey(error))}
+        </Text>
+      ) : null}
+    </Card>
+  );
+}
+
+function AddMembers({ data, orgId }: { data: TribeDetail; orgId: string }) {
+  const { t } = useTranslation(['tribes', 'errors']);
+  const members = useOrgMembers(orgId);
+  const add = useAddTribeMembers(data.tribe.id);
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const exclude = data.members.filter((m) => m.status === 'active').map((m) => m.userId);
+
+  return (
+    <Card>
+      {!open ? (
+        <Button variant="outline" onPress={() => setOpen(true)}>
+          <Text>{t('tribes:addMembers')}</Text>
+        </Button>
+      ) : (
+        <>
+          <Text variant="h3">{t('tribes:addMembers')}</Text>
+          <MemberPicker members={members.data ?? []} selected={selected} onChange={setSelected} exclude={exclude} />
+          {add.error ? (
+            <Text role="alert" className="text-destructive">
+              {t(errorMessageKey(add.error))}
+            </Text>
+          ) : null}
+          <Button
+            disabled={!selected.length}
+            loading={add.isPending}
+            onPress={() =>
+              add.mutate(selected, {
+                onSuccess: () => {
+                  setSelected([]);
+                  setOpen(false);
+                },
+              })
+            }
+          >
+            <Text>{t('tribes:addSelected', { count: selected.length })}</Text>
+          </Button>
+        </>
+      )}
+    </Card>
+  );
+}
