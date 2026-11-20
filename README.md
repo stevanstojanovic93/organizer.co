@@ -32,7 +32,7 @@ scripts                Seed runner, demo users, reference seed generator
 
 ## Local development
 
-Prerequisites: Node 22 (`nvm use`), pnpm 10, Docker, the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started), and `psql`.
+Prerequisites: Node 26 LTS (`nvm install` and `nvm use`), the pnpm version pinned in `package.json`, Docker, the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started), and `psql`.
 
 ```bash
 pnpm install
@@ -88,11 +88,13 @@ Dev, staging and production are created and changed only by the pipelines.
 
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
-| `ci.yml` | Every pull request and push to main | Lint, types, unit tests, i18n check, migrations from scratch, `supabase db lint`, pgTAP tests, seed twice, Terraform validate, dependency audit, CodeQL, EAS preview update |
+| `ci.yml` | Every pull request and push to main | Lint, types, unit tests, i18n check, Expo dependency compatibility, production bundle exports, migrations from scratch, `supabase db lint`, pgTAP tests, seed twice, Terraform validate, dependency audit, CodeQL, EAS preview update |
 | `deploy-dev.yml` | Merge to main | Terraform apply, migrations, Edge Functions + secrets, Vault secrets, seed with demo accounts, web deploy, OTA update |
 | `deploy-stg.yml` | Tag `rc-*` | Same for staging (no demo accounts) |
 | `deploy-prod.yml` | Tag `v*` + manual approval | Same for production, with a database backup first, plus store builds and submission |
 | `infra-drift.yml` | Nightly | Terraform plan per environment; fails if anything was changed by hand |
+
+Expo uses the native fingerprint as its OTA runtime version. When the fingerprint changes, build and distribute fresh Android and iOS binaries before expecting those devices to receive updates for the new runtime. This also applies to the first release after switching from app-version runtimes.
 
 ### One-time setup
 

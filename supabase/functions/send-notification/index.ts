@@ -5,8 +5,8 @@
 // Text is rendered from the recipient's locale using the shared i18n catalogue
 // (supabase/functions/_shared/i18n, synced from packages/i18n by `pnpm i18n:sync`).
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
-import * as Sentry from 'npm:@sentry/deno@9';
+import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
+import * as Sentry from 'npm:@sentry/deno@9.46.0';
 import en from '../_shared/i18n/en/notifications.json' with { type: 'json' };
 import srLatn from '../_shared/i18n/sr-Latn/notifications.json' with { type: 'json' };
 

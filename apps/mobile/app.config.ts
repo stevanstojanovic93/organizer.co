@@ -27,7 +27,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   orientation: 'portrait',
   icon: './assets/branding/app-icon-ios-1024.png',
   userInterfaceStyle: 'automatic',
-  runtimeVersion: { policy: 'appVersion' },
+  runtimeVersion: { policy: 'fingerprint' },
   updates: { url: `https://u.expo.dev/${EAS_PROJECT_ID}` },
   ios: {
     bundleIdentifier: `co.organizer.app${suffix[APP_ENV]}`,

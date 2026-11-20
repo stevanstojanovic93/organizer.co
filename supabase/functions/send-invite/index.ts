@@ -8,8 +8,8 @@
 //   to URLs on the project's allow list, so a wrong value cannot send people elsewhere.
 // Only admins of the invitation's organization may call it (checked through RLS).
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
-import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
+import { corsHeaders } from 'npm:@supabase/supabase-js@2.119.2/cors';
 
 const url = Deno.env.get('SUPABASE_URL')!;
 const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;

@@ -2,7 +2,7 @@
 //   organizer-verification=<verification_token>
 // Only org admins may call it; the caller's JWT is used to check that through RLS.
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 
 const url = Deno.env.get('SUPABASE_URL')!;
 const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
