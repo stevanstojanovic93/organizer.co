@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { Tables } from '@organizer/schemas';
@@ -11,7 +12,7 @@ export type Notification = Tables<'notifications'>;
  * Keeps the notification list live. Call once, in the signed-in layout: Supabase returns the
  * same channel for the same topic, so subscribing from several components fails.
  */
-export function useNotificationsRealtime() {
+export function useNotificationsRealtime(onChatMessage: (notification: Notification) => void) {
   const { session } = useAuth();
   const me = session?.user.id;
   const qc = useQueryClient();
@@ -19,14 +20,19 @@ export function useNotificationsRealtime() {
     if (!me) return;
     const channel = supabase
       .channel(`notifications:${me}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${me}` }, () => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${me}` }, (event) => {
         void qc.invalidateQueries({ queryKey: ['notifications', me] });
+        if (event.eventType === 'INSERT' && event.new.type === 'chat_message' && AppState.currentState === 'active') {
+          onChatMessage(event.new as Notification);
+        }
       })
-      .subscribe();
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') void qc.invalidateQueries({ queryKey: ['notifications', me] });
+      });
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [me, qc]);
+  }, [me, qc, onChatMessage]);
 }
 
 /** The user's latest notifications. */
@@ -75,6 +81,9 @@ export function useMarkNotificationsRead() {
 /** Where a notification leads in the app. */
 export function notificationTarget(n: Notification): { pathname: string; params: Record<string, string> } | null {
   const payload = (n.payload ?? {}) as Record<string, unknown>;
+  if (n.type === 'chat_message' && (payload.kind === 'tribe' || payload.kind === 'activity') && typeof payload.subject_id === 'string') {
+    return { pathname: '/(app)/chat/[kind]/[id]', params: { kind: payload.kind, id: payload.subject_id } };
+  }
   if (typeof payload.activity_id === 'string')
     return {
       pathname: '/(app)/activities/[id]',
@@ -82,4 +91,9 @@ export function notificationTarget(n: Notification): { pathname: string; params:
     };
   if (typeof payload.tribe_id === 'string') return { pathname: '/(app)/tribes/[id]', params: { id: payload.tribe_id } };
   return null;
+}
+
+export function chatNotificationName(n: Notification): string | null {
+  const payload = (n.payload ?? {}) as Record<string, unknown>;
+  return n.type === 'chat_message' && typeof payload.conversation_name === 'string' ? payload.conversation_name : null;
 }

@@ -1,4 +1,8 @@
 {
+  "chat_message": {
+    "title": "Nova poruka u četu",
+    "body": "Otvori čet da je pročitaš."
+  },
   "tribe_join_request": {
     "title": "Novi zahtev za pristup plemenu",
     "body": "Neko želi da se pridruži. Otvorite pleme i odlučite."

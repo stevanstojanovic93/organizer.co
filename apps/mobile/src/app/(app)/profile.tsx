@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Image, View } from 'react-native';
 import { Link } from 'expo-router';
+import { launchImageLibraryAsync } from 'expo-image-picker';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight, Settings, Shield, Wrench } from 'lucide-react-native';
 
@@ -11,7 +12,7 @@ import { MainScreen } from '@/components/main-screen';
 import { useOffices } from '@/lib/admin';
 import { errorMessageKey } from '@/lib/errors';
 import { useMemberships, useMyOrg, useSwitchOrg } from '@/lib/org';
-import { useMyProfile, useUpdateProfile } from '@/lib/profile';
+import { useAvatarUrl, useMyProfile, useUpdateAvatar, useUpdateProfile } from '@/lib/profile';
 import { useTheme } from '@/providers/theme-provider';
 
 export default function Profile() {
@@ -22,7 +23,7 @@ export default function Profile() {
   const switchOrg = useSwitchOrg();
   const activeOrgs = (memberships.data ?? []).filter((m) => m.status === 'active');
 
-  if (org.isLoading || profile.isLoading || !profile.data) return <LoadingScreen />;
+  if (org.isLoading || profile.isLoading || !profile.data?.profile) return <LoadingScreen />;
 
   const role = org.data?.role;
   const isModerator = role === 'owner' || role === 'admin' || role === 'moderator';
@@ -30,6 +31,7 @@ export default function Profile() {
 
   return (
     <MainScreen title={t('settings:profile.title')}>
+      <ProfilePhoto name={profile.data.profile.display_name} path={profile.data.profile.avatar_path} />
       <ProfileForm
         key={profile.dataUpdatedAt}
         orgId={org.data?.id}
@@ -61,6 +63,67 @@ export default function Profile() {
         {isAdmin ? <NavRow href="/(app)/admin" icon={Wrench} label={t('settings:profile.admin')} /> : null}
       </View>
     </MainScreen>
+  );
+}
+
+function ProfilePhoto({ name, path }: { name: string; path: string | null }) {
+  const { t } = useTranslation(['settings', 'errors']);
+  const avatar = useAvatarUrl(path);
+  const update = useUpdateAvatar();
+  const [pickerError, setPickerError] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0]).join('').toUpperCase();
+  const error = update.error instanceof Error ? update.error.message : '';
+
+  const choosePhoto = async () => {
+    update.reset();
+    setPickerError(false);
+    setSelecting(true);
+    try {
+      const result = await launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+      if (!result.canceled && result.assets[0]) update.mutate(result.assets[0]);
+    } catch {
+      setPickerError(true);
+    } finally {
+      setSelecting(false);
+    }
+  };
+
+  return (
+    <Card>
+      <View className="flex-row flex-wrap items-center gap-4">
+        <View className="h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-accent">
+          {avatar.data ? (
+            <Image source={{ uri: avatar.data }} className="h-full w-full" resizeMode="cover" accessibilityLabel={t('settings:profile.photo')} />
+          ) : (
+            <Text className="text-xl font-semibold text-accent-foreground">{initials}</Text>
+          )}
+        </View>
+        <View className="min-w-40 flex-1 gap-2">
+          <Text variant="label">{t('settings:profile.photo')}</Text>
+          <View className="flex-row flex-wrap gap-2">
+            <Button size="sm" variant="outline" loading={selecting || update.isPending} onPress={() => void choosePhoto()}>
+              <Text>{t(path ? 'settings:profile.changePhoto' : 'settings:profile.addPhoto')}</Text>
+            </Button>
+            {path ? (
+              <Button size="sm" variant="ghost" disabled={selecting || update.isPending} onPress={() => {
+                setPickerError(false);
+                update.mutate(null);
+              }}>
+                <Text>{t('settings:profile.removePhoto')}</Text>
+              </Button>
+            ) : null}
+          </View>
+        </View>
+      </View>
+      {pickerError || update.error ? (
+        <Text role="alert" className="text-sm text-destructive">
+          {error === 'avatar_size' ? t('settings:profile.photoSizeError')
+            : error === 'avatar_format' ? t('settings:profile.photoFormatError')
+              : t('settings:profile.photoError')}
+        </Text>
+      ) : null}
+    </Card>
   );
 }
 

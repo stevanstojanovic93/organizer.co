@@ -9,8 +9,8 @@ import { useUnreadCount } from '@/lib/notifications';
 import { useTheme } from '@/providers/theme-provider';
 
 const items = [
-  { href: '/', match: (p: string) => p === '/' || p.startsWith('/activities'), icon: CalendarDays, label: 'common:nav.activities' },
-  { href: '/tribes', match: (p: string) => p.startsWith('/tribes'), icon: Users, label: 'common:nav.tribes' },
+  { href: '/', match: (p: string) => p === '/' || p.startsWith('/activities') || p.startsWith('/chat/activity/'), icon: CalendarDays, label: 'common:nav.activities' },
+  { href: '/tribes', match: (p: string) => p.startsWith('/tribes') || p.startsWith('/chat/tribe/'), icon: Users, label: 'common:nav.tribes' },
   { href: '/notifications', match: (p: string) => p.startsWith('/notifications'), icon: Bell, label: 'common:nav.inbox' },
   { href: '/profile', match: (p: string) => ['/profile', '/settings', '/moderation', '/admin'].some((x) => p.startsWith(x)), icon: User, label: 'common:nav.profile' },
 ] as const;

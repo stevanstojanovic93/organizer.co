@@ -11,6 +11,13 @@
     "markAllRead": "Mark all as read"
   },
   "profile": {
+    "photo": "Profile photo",
+    "addPhoto": "Add photo",
+    "changePhoto": "Change photo",
+    "removePhoto": "Remove photo",
+    "photoError": "We couldn't update your profile photo. Try again.",
+    "photoSizeError": "Choose a photo up to 2 MB.",
+    "photoFormatError": "Choose a JPEG, PNG, or WebP image.",
     "title": "Profile",
     "displayName": "Name",
     "department": "Department",

@@ -11,6 +11,13 @@
     "markAllRead": "Označi sve kao pročitano"
   },
   "profile": {
+    "photo": "Profilna slika",
+    "addPhoto": "Dodaj sliku",
+    "changePhoto": "Promeni sliku",
+    "removePhoto": "Ukloni sliku",
+    "photoError": "Profilna slika nije sačuvana. Pokušaj ponovo.",
+    "photoSizeError": "Izaberi sliku veličine do 2 MB.",
+    "photoFormatError": "Izaberi sliku u formatu JPEG, PNG ili WebP.",
     "title": "Profil",
     "displayName": "Ime",
     "department": "Odeljenje",

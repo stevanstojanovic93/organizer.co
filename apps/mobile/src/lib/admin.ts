@@ -128,7 +128,9 @@ export const useDismissMessageReport = (orgId: string | undefined) =>
   );
 
 export const useModeratorDeleteMessage = (orgId: string | undefined) =>
-  useOrgMutation([['reports', orgId!]], (messageId: string) => ok(supabase.rpc('delete_message', { p_message: messageId })));
+  useOrgMutation([['reports', orgId!], ['messages']], (messageId: string) =>
+    ok(supabase.rpc('remove_reported_message', { p_message: messageId })),
+  );
 
 export const useModeratorRemoveActivity = (orgId: string | undefined) =>
   useOrgMutation([['reports', orgId!], ['feed']], ({ activityId, reason }: { activityId: string; reason?: string }) =>
