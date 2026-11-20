@@ -6,6 +6,15 @@ locals {
   # An adopted project keeps its own name (see var.project_name); otherwise it follows the convention.
   default_name = var.environment == "prod" ? "organizer-co" : "organizer-co-${var.environment}"
   project_name = var.project_name != "" ? var.project_name : local.default_name
+
+  auth_email_subjects = {
+    invite           = "You're invited to join organizer.co"
+    magic_link       = "Your organizer.co sign-in link"
+    confirmation     = "Verify your email for organizer.co"
+    recovery         = "Reset your organizer.co password"
+    email_change     = "Confirm your organizer.co email change"
+    reauthentication = "Your organizer.co verification code"
+  }
 }
 
 resource "supabase_project" "this" {
@@ -33,25 +42,30 @@ resource "supabase_settings" "this" {
 
   # Keys follow the Supabase Management API auth config. Leaked-password
   # protection can only be configured on Pro plans and above.
-  auth = jsonencode(merge({
-    site_url                              = var.site_url
-    uri_allow_list                        = join(",", var.redirect_urls)
-    jwt_exp                               = 3600
-    refresh_token_rotation_enabled        = true
-    security_refresh_token_reuse_interval = 10
-    disable_signup                        = false
-    mailer_autoconfirm                    = false
-    password_min_length                   = 12
-    password_required_characters          = "abcdefghijklmnopqrstuvwxyz:ABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789"
-    mfa_totp_enroll_enabled               = true
-    mfa_totp_verify_enabled               = true
-    external_email_enabled                = true
-    external_google_enabled               = var.google_client_id != ""
-    external_google_client_id             = var.google_client_id
-    external_google_secret                = var.google_client_secret
-    external_azure_enabled                = var.azure_client_id != ""
-    external_azure_client_id              = var.azure_client_id
-    external_azure_secret                 = var.azure_client_secret
-    external_azure_url                    = "https://login.microsoftonline.com/common/v2.0"
-  }, var.configure_leaked_password_protection ? { password_hibp_enabled = true } : {}))
+  auth = jsonencode(merge(
+    {
+      site_url                              = var.site_url
+      uri_allow_list                        = join(",", var.redirect_urls)
+      jwt_exp                               = 3600
+      refresh_token_rotation_enabled        = true
+      security_refresh_token_reuse_interval = 10
+      disable_signup                        = false
+      mailer_autoconfirm                    = false
+      password_min_length                   = 12
+      password_required_characters          = "abcdefghijklmnopqrstuvwxyz:ABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789"
+      mfa_totp_enroll_enabled               = true
+      mfa_totp_verify_enabled               = true
+      external_email_enabled                = true
+      external_google_enabled               = var.google_client_id != ""
+      external_google_client_id             = var.google_client_id
+      external_google_secret                = var.google_client_secret
+      external_azure_enabled                = var.azure_client_id != ""
+      external_azure_client_id              = var.azure_client_id
+      external_azure_secret                 = var.azure_client_secret
+      external_azure_url                    = "https://login.microsoftonline.com/common/v2.0"
+    },
+    var.configure_leaked_password_protection ? { password_hibp_enabled = true } : {},
+    { for name, subject in local.auth_email_subjects : "mailer_subjects_${name}" => subject },
+    { for name in keys(local.auth_email_subjects) : "mailer_templates_${name}_content" => file("${path.module}/../../supabase/templates/${name}.html") },
+  ))
 }

@@ -62,6 +62,30 @@ enable_confirmations = true
 secure_password_change = true
 max_frequency = "60s"
 
+[auth.email.template.invite]
+subject = "You're invited to join organizer.co"
+content_path = "./supabase/templates/invite.html"
+
+[auth.email.template.magic_link]
+subject = "Your organizer.co sign-in link"
+content_path = "./supabase/templates/magic_link.html"
+
+[auth.email.template.confirmation]
+subject = "Verify your email for organizer.co"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Reset your organizer.co password"
+content_path = "./supabase/templates/recovery.html"
+
+[auth.email.template.email_change]
+subject = "Confirm your organizer.co email change"
+content_path = "./supabase/templates/email_change.html"
+
+[auth.email.template.reauthentication]
+subject = "Your organizer.co verification code"
+content_path = "./supabase/templates/reauthentication.html"
+
 [auth.mfa]
 max_enrolled_factors = 10
 
