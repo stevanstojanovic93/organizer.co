@@ -60,6 +60,7 @@ export default function TribeScreen() {
   }
 
   const { tribe, me } = data;
+  const orgId = tribe.organization_id;
   const isLeader = me.role === 'leader';
   const isMod = me.role === 'moderator';
   const isMember = !!me.role;
@@ -151,7 +152,7 @@ export default function TribeScreen() {
 
       {(isLeader || isMod) && requests.length ? <Requests tribeId={tribe.id} requests={requests} /> : null}
 
-      {isMember ? (
+      {isMember && orgId ? (
         <Card>
           <View className="flex-row items-center justify-between">
             <Text variant="h3">{t('tribes:activities')}</Text>
@@ -171,32 +172,34 @@ export default function TribeScreen() {
         </Card>
       ) : null}
 
-      <Members
-        data={data}
-        members={active}
-        reportPerson={{
-          currentUserId: me.userId,
-          selectedUserId: reportingUserId,
-          onSelect: (userId) => {
-            userReport.reset();
-            setReportingUserId(userId);
-          },
-          onSubmit: (reason) => userReport.mutate({ orgId: tribe.organization_id, subjectType: 'user', subjectId: reportingUserId!, reason }),
-          loading: userReport.isPending,
-          error: userReport.error,
-          done: userReport.isSuccess,
-        }}
-      />
+      {orgId || isMember ? (
+        <Members
+          data={data}
+          members={active}
+          reportPerson={orgId ? {
+            currentUserId: me.userId,
+            selectedUserId: reportingUserId,
+            onSelect: (userId) => {
+              userReport.reset();
+              setReportingUserId(userId);
+            },
+            onSubmit: (reason) => userReport.mutate({ orgId, subjectType: 'user', subjectId: reportingUserId!, reason }),
+            loading: userReport.isPending,
+            error: userReport.error,
+            done: userReport.isSuccess,
+          } : undefined}
+        />
+      ) : null}
 
-      {(isLeader || isMod) && org.data ? <AddMembers data={data} orgId={org.data.id} /> : null}
+      {(isLeader || isMod) && orgId ? <AddMembers data={data} orgId={orgId} /> : null}
 
-      {org.data ? (
+      {orgId ? (
         <ReportForm
           label={t('tribes:report')}
           loading={report.isPending}
           error={report.error}
           done={report.isSuccess}
-          onSubmit={(reason) => report.mutate({ orgId: org.data!.id, subjectType: 'tribe', subjectId: tribe.id, reason })}
+          onSubmit={(reason) => report.mutate({ orgId, subjectType: 'tribe', subjectId: tribe.id, reason })}
         />
       ) : null}
     </Screen>
@@ -241,7 +244,7 @@ function Members({
 }: {
   data: TribeDetail;
   members: TribeMember[];
-  reportPerson: Omit<Parameters<typeof ReportablePerson>[0], 'userId' | 'displayName'>;
+  reportPerson?: Omit<Parameters<typeof ReportablePerson>[0], 'userId' | 'displayName'>;
 }) {
   const { t } = useTranslation(['tribes', 'errors']);
   const setRole = useSetTribeRole(data.tribe.id);

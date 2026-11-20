@@ -17,9 +17,9 @@ major_version = 17
 
 [db.seed]
 enabled = true
-# Reference data and the pilot org load on every `supabase db reset`.
-# Demo users and data: `pnpm seed local` (needs the Auth admin API).
-sql_paths = ["./seed/00_reference.sql", "./seed/10_pilot_transperfect.sql"]
+# Reference data loads on every `supabase db reset`. Standalone groups are created by migration.
+# Demo users: `pnpm seed local` (needs the Auth admin API).
+sql_paths = ["./seed/00_reference.sql"]
 
 [realtime]
 enabled = true

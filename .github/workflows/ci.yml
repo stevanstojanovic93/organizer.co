@@ -51,7 +51,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      - name: Full local seed (pilot org + demo data) runs twice cleanly
+      - name: Full local seed (reference data + demo accounts) runs twice cleanly
         run: |
           bash scripts/seed.sh local
           bash scripts/seed.sh local

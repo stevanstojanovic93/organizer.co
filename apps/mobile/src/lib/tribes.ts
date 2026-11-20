@@ -15,7 +15,7 @@ export interface TribeListItem {
   description: string | null;
   joinPolicy: Enums<'join_policy'>;
   isListed: boolean;
-  members: number;
+  members: number | null;
   myRole: TribeRole | null;
   myStatus: TribeMemberStatus | null;
 }
@@ -30,18 +30,17 @@ export function useTribes(orgId: string | undefined) {
   const { session } = useAuth();
   const me = session?.user.id;
   return useQuery({
-    queryKey: ['tribes', orgId],
-    enabled: !!orgId && !!me,
+    queryKey: ['tribes', orgId, me],
+    enabled: !!me,
     queryFn: async (): Promise<TribeListItem[]> => {
-      const data =
-        (await ok(
-          supabase
-            .from('tribes')
-            .select('id, name, description, join_policy, is_listed, tribe_members (user_id, role, status)')
-            .eq('organization_id', orgId!)
-            .eq('status', 'active')
-            .order('name'),
-        )) ?? [];
+      const query = supabase
+        .from('tribes')
+        .select('id, organization_id, name, description, join_policy, is_listed, tribe_members (user_id, role, status)')
+        .eq('status', 'active')
+        .order('name');
+      const data = (await ok(orgId
+        ? query.or(`organization_id.is.null,organization_id.eq.${orgId}`)
+        : query.is('organization_id', null))) ?? [];
       return data.map((t) => {
         const mine = t.tribe_members.find((m) => m.user_id === me);
         return {
@@ -50,7 +49,9 @@ export function useTribes(orgId: string | undefined) {
           description: t.description,
           joinPolicy: t.join_policy,
           isListed: t.is_listed,
-          members: t.tribe_members.filter((m) => m.status === 'active').length,
+          members: t.organization_id || mine?.status === 'active'
+            ? t.tribe_members.filter((m) => m.status === 'active').length
+            : null,
           myRole: mine?.status === 'active' ? mine.role : null,
           myStatus: mine?.status ?? null,
         };
@@ -82,7 +83,7 @@ export function useTribe(id: string | undefined) {
   const { session } = useAuth();
   const me = session?.user.id;
   return useQuery({
-    queryKey: ['tribe', id],
+    queryKey: ['tribe', id, me],
     enabled: !!id && !!me,
     queryFn: async (): Promise<TribeDetail | null> => {
       const tribe = await ok(supabase.from('tribes').select('*').eq('id', id!).maybeSingle());

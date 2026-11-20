@@ -12,6 +12,10 @@ on:
         description: dev, stg or prod
         type: string
         required: true
+      reset_dev_database:
+        description: Rebuild the dev database on an explicit main-branch dispatch
+        type: boolean
+        default: false
       build_native:
         description: Build and submit new store binaries (otherwise only an over-the-air update)
         type: boolean
@@ -97,7 +101,24 @@ jobs:
           path: backup/
           retention-days: 30
 
+      - name: Reset dev database and replay migrations
+        if: inputs.reset_dev_database
+        run: |
+          if [ "${{ inputs.environment }}" != dev ] || [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] || [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Database reset requires a manual dev deployment from main."
+            exit 1
+          fi
+
+          DEV_PROJECT_REF=$(sed -n 's/^existing_project_ref *= *"\([^"]*\)"$/\1/p' infra/terraform/envs/dev.tfvars)
+          if [ -z "$DEV_PROJECT_REF" ] || [ "$PROJECT_REF" != "$DEV_PROJECT_REF" ]; then
+            echo "::error::The database target does not match the configured dev project."
+            exit 1
+          fi
+
+          supabase db reset --remote="$PROJECT_REF" --no-seed --yes
+
       - name: Apply migrations
+        if: '!inputs.reset_dev_database'
         run: supabase db push --remote="$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --include-all --yes
 
       - name: Deploy Edge Functions
@@ -139,10 +160,9 @@ jobs:
           $$;
           SQL
 
-      - name: Seed (reference data, pilot org; demo data on dev only)
+      - name: Seed (reference data; demo accounts on dev only)
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          PILOT_OWNER_EMAIL: ${{ vars.PILOT_OWNER_EMAIL }}
           SUPABASE_URL: ${{ needs.infrastructure.outputs.api_url }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           DEMO_USER_PASSWORD: ${{ secrets.DEMO_USER_PASSWORD }}
