@@ -22,8 +22,9 @@ export function useNotificationsRealtime(onChatMessage: (notification: Notificat
       .channel(`notifications:${me}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${me}` }, (event) => {
         void qc.invalidateQueries({ queryKey: ['notifications', me] });
-        if (event.eventType === 'INSERT' && event.new.type === 'chat_message' && AppState.currentState === 'active') {
-          onChatMessage(event.new as Notification);
+        if (event.eventType === 'INSERT' && event.new.type === 'chat_message') {
+          void qc.invalidateQueries({ queryKey: ['my-conversations', me] });
+          if (AppState.currentState === 'active') onChatMessage(event.new as Notification);
         }
       })
       .subscribe((status) => {

@@ -9,6 +9,7 @@ import { Badge, Button, Card, Input, palette, Text } from '@organizer/ui';
 import { ConfirmButton } from '@/components/confirm-button';
 import { nsKey } from '@/components/details-fields';
 import { LoadingScreen } from '@/components/loading-screen';
+import { SubHeader } from '@/components/main-screen';
 import { MemberPicker } from '@/components/member-picker';
 import { ReportForm, ReportablePerson } from '@/components/report-form';
 import { Screen } from '@/components/screen';
@@ -47,16 +48,12 @@ export default function ActivityScreen() {
   const org = useMyOrg();
   const [reportingUserId, setReportingUserId] = useState<string | null>(null);
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/(app)'));
-
   if (query.isLoading) return <LoadingScreen />;
   const data = query.data;
   if (!data) {
     return (
       <Screen>
-        <Button variant="ghost" size="sm" className="self-start" onPress={back}>
-          <Text>{t('common:actions.back')}</Text>
-        </Button>
+        <SubHeader />
         <Text>{query.error ? t(errorMessageKey(query.error)) : t('activities:detail.notFound')}</Text>
       </Screen>
     );
@@ -90,9 +87,7 @@ export default function ActivityScreen() {
 
   return (
     <Screen>
-      <Button variant="ghost" size="sm" className="self-start" onPress={back}>
-        <Text>{t('common:actions.back')}</Text>
-      </Button>
+      <SubHeader />
 
       <View className="gap-2">
         <View className="flex-row flex-wrap items-center gap-2">

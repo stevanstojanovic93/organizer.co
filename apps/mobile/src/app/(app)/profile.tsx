@@ -30,7 +30,7 @@ export default function Profile() {
   const isAdmin = role === 'owner' || role === 'admin';
 
   return (
-    <MainScreen title={t('settings:profile.title')}>
+    <MainScreen title={t('settings:profile.title')} back>
       <ProfilePhoto name={profile.data.profile.display_name} path={profile.data.profile.avatar_path} />
       <ProfileForm
         key={profile.dataUpdatedAt}

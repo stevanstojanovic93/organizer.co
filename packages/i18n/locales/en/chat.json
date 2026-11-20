@@ -1,4 +1,12 @@
 {
+  "list": {
+    "empty": "Your group and activity chats will appear here.",
+    "noMessages": "No messages yet",
+    "showMore": "Show more chats",
+    "group": "Group chat",
+    "activity": "Activity chat",
+    "unread": "Unread"
+  },
   "placeholder": "Message",
   "send": "Send",
   "edited": "edited",

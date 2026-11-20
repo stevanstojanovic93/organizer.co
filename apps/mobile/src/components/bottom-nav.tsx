@@ -2,17 +2,17 @@ import { Pressable, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Bell, CalendarDays, User, Users } from 'lucide-react-native';
+import { Bell, CalendarDays, MessageCircle, Users } from 'lucide-react-native';
 
 import { cn, palette, Text } from '@organizer/ui';
 import { useUnreadCount } from '@/lib/notifications';
 import { useTheme } from '@/providers/theme-provider';
 
 const items = [
-  { href: '/', match: (p: string) => p === '/' || p.startsWith('/activities') || p.startsWith('/chat/activity/'), icon: CalendarDays, label: 'common:nav.activities' },
-  { href: '/tribes', match: (p: string) => p.startsWith('/tribes') || p.startsWith('/chat/tribe/'), icon: Users, label: 'common:nav.tribes' },
+  { href: '/', match: (p: string) => p === '/' || p.startsWith('/activities'), icon: CalendarDays, label: 'common:nav.activities' },
+  { href: '/tribes', match: (p: string) => p.startsWith('/tribes'), icon: Users, label: 'common:nav.tribes' },
   { href: '/notifications', match: (p: string) => p.startsWith('/notifications'), icon: Bell, label: 'common:nav.inbox' },
-  { href: '/profile', match: (p: string) => ['/profile', '/settings', '/moderation', '/admin'].some((x) => p.startsWith(x)), icon: User, label: 'common:nav.profile' },
+  { href: '/chats', match: (p: string) => p === '/chats' || p.startsWith('/chat/'), icon: MessageCircle, label: 'common:nav.chats' },
 ] as const;
 
 /** Bottom navigation shown on the four main screens. */
