@@ -53,11 +53,11 @@
     "reportedBy": "Reported by {name}",
     "subject": {
       "activity": "Activity",
-      "tribe": "Tribe",
+      "tribe": "Group",
       "user": "Person",
       "message": "Message"
     },
-    "archiveTribe": "Archive tribe"
+    "archiveTribe": "Archive group"
   },
   "admin": {
     "title": "Administration",
@@ -103,7 +103,7 @@
     "planHint": "Paid plans are not available yet.",
     "features": {
       "chat": "Chat",
-      "tribes": "Tribes",
+      "tribes": "Groups",
       "activities": "Activities",
       "custom_activity_types": "Custom activity types",
       "analytics": "Analytics",

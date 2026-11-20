@@ -4,23 +4,23 @@
     "body": "Open the chat to read it."
   },
   "tribe_join_request": {
-    "title": "New request to join your tribe",
-    "body": "Someone wants to join. Open the tribe to decide."
+    "title": "New request to join your group",
+    "body": "Someone wants to join. Open the group to decide."
   },
   "tribe_request_accepted": {
     "title": "You're in!",
-    "body": "Your request to join the tribe was accepted."
+    "body": "Your request to join the group was accepted."
   },
   "tribe_request_declined": {
     "title": "Request declined",
-    "body": "Your request to join the tribe wasn't accepted."
+    "body": "Your request to join the group wasn't accepted."
   },
   "tribe_leadership_received": {
-    "title": "You now lead a tribe",
-    "body": "Leadership of the tribe was handed to you."
+    "title": "You now lead a group",
+    "body": "Leadership of the group was handed to you."
   },
   "tribe_activity_published": {
-    "title": "New activity in your tribe",
+    "title": "New activity in your group",
     "body": "Open the activity to see the details and join."
   },
   "activity_join_request": {
@@ -68,11 +68,11 @@
     "body": "You were invited to a private activity."
   },
   "tribe_added": {
-    "title": "Added to a tribe",
-    "body": "You were added to a tribe."
+    "title": "Added to a group",
+    "body": "You were added to a group."
   },
   "tribe_archived_by_moderator": {
-    "title": "Tribe archived",
-    "body": "A moderator archived your tribe after a report."
+    "title": "Group archived",
+    "body": "A moderator archived your group after a report."
   }
 }

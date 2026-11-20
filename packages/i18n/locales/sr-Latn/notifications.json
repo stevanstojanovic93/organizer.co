@@ -4,23 +4,23 @@
     "body": "Otvori čet da je pročitaš."
   },
   "tribe_join_request": {
-    "title": "Novi zahtev za pristup plemenu",
-    "body": "Neko želi da se pridruži. Otvorite pleme i odlučite."
+    "title": "Novi zahtev za pridruživanje grupi",
+    "body": "Neko želi da se pridruži. Otvorite grupu i odlučite."
   },
   "tribe_request_accepted": {
     "title": "Primljeni ste!",
-    "body": "Vaš zahtev za pristup plemenu je prihvaćen."
+    "body": "Vaš zahtev za pridruživanje grupi je prihvaćen."
   },
   "tribe_request_declined": {
     "title": "Zahtev odbijen",
-    "body": "Vaš zahtev za pristup plemenu nije prihvaćen."
+    "body": "Vaš zahtev za pridruživanje grupi nije prihvaćen."
   },
   "tribe_leadership_received": {
-    "title": "Sada vodite pleme",
-    "body": "Vođstvo plemena je predato vama."
+    "title": "Sada vodite grupu",
+    "body": "Vođstvo grupe je predato vama."
   },
   "tribe_activity_published": {
-    "title": "Nova aktivnost u tvom plemenu",
+    "title": "Nova aktivnost u tvojoj grupi",
     "body": "Otvori aktivnost da vidiš detalje i da se pridružiš."
   },
   "activity_join_request": {
@@ -68,11 +68,11 @@
     "body": "Pozvani ste na privatnu aktivnost."
   },
   "tribe_added": {
-    "title": "Dodati ste u pleme",
-    "body": "Dodati ste u pleme."
+    "title": "Dodati ste u grupu",
+    "body": "Dodati ste u grupu."
   },
   "tribe_archived_by_moderator": {
-    "title": "Pleme arhivirano",
-    "body": "Moderator je arhivirao vaše pleme nakon prijave."
+    "title": "Grupa je arhivirana",
+    "body": "Moderator je arhivirao vašu grupu nakon prijave."
   }
 }
