@@ -29,7 +29,9 @@ Each organization role includes everything to its left, except where a cell says
 | --- | --- | --- | --- | --- | --- |
 | See org, offices, colleagues' profiles | yes | yes | yes | yes | yes |
 | See org-wide activities and listed tribes | yes | yes | yes | yes | yes |
-| See drafts, invite-only activities, unlisted tribes | no | no | yes | yes | yes |
+| See drafts and unlisted tribes | no | no | yes | yes | yes |
+| See private (invite-only) activities they aren't invited to | no | no | only while reported | only while reported | only while reported |
+| Invite colleagues to a private activity they're invited to | yes | yes | yes | yes | yes |
 | Join a tribe | yes | yes | yes | yes | yes |
 | Create a tribe (becomes leader) | no | yes | yes | yes | yes |
 | Post an activity (becomes host) | no | yes | yes | yes | yes |
@@ -120,7 +122,7 @@ Full members post and join without anyone's approval. Guests can browse, chat wh
 - visibility `tribe` and they are an active member of that tribe;
 - visibility `invite` and they were invited;
 - they already have a participation row (even `left` or `declined`);
-- they are an org moderator, admin or owner (sees everything, drafts included).
+- they are an org moderator, admin or owner: sees every non-private activity (drafts included), and a private one only while it has an open report.
 
 **Post an activity.**
 
@@ -189,6 +191,30 @@ An optional note goes with the join. Every host is notified ("joined" or "join r
 
 **Notifications.** In-app notifications for every event in this doc; push and email go out through the `send-notification` Edge Function. Each person can turn off types per channel, and never gets notified about their own actions.
 
+## Private activities
+
+A private activity (visibility `invite`) is seen only by the people the host invites, and by the people they invite in turn. Decided 2026-11-20.
+
+| Who | Sees it | Can invite others | Can revoke invites |
+| --- | --- | --- | --- |
+| Main host, co-hosts | yes | yes | any invite |
+| Invited colleague | yes | yes | only the invites they sent |
+| Someone who already joined or left it | yes | no (unless invited) | no |
+| Org moderator / admin / owner, not invited | only while it has an open report | no | no |
+| Anyone else in the org | no | no | no |
+
+**Create a private activity**
+
+1. Post an activity and set visibility to **Private**.
+2. Pick colleagues from a checkbox list of all active members of the organization (search, select several at once).
+3. Each invited person gets an `activity_invited` notification and sees the activity in their feed.
+
+**Invite more people.** Anyone already invited sees the same checkbox list and can add colleagues; people already invited are skipped. Only active members of the same organization can be invited.
+
+**Joining.** Invited people join like any other activity: capacity, waitlist, approval and deadline rules apply. With join policy `invite`, only invited people can join even if someone else can see the activity (for example a moderator reviewing a report).
+
+**Moderation.** Any participant can report a private activity. While the report is open, org moderators can see it and remove it; once handled, it is private again.
+
 ## Host flows
 
 The main host owns the activity's lifecycle; co-hosts help run it but can't cancel, delete or change the host team.
@@ -202,7 +228,7 @@ The main host owns the activity's lifecycle; co-hosts help run it but can't canc
 
 **Edit the activity** (host or co-host). Anything except organization, main host and type. Status can't be edited directly, except publishing your own draft. Moving it into a tribe requires being a member of that tribe; changed details are re-checked against the type's schema.
 
-**Invite colleagues** (host or co-host). Add any active member of the org to the invite list; remove invites. Invitees can see an `invite` activity and join an invite-only one.
+**Invite colleagues** (host or co-host). Pick any active members of the org from a checkbox list (`invite_to_activity`); people already invited are skipped. Hosts can revoke any invite. See [Private activities](#private-activities).
 
 **Private details** (host or co-host). Store things like a home address. Only hosts and people **going** can read them. They are deleted automatically when the activity completes, is cancelled or removed.
 
@@ -259,7 +285,7 @@ Moderators never pre-approve content: they act only on reported items and on pen
 - **Reports queue.** Sees every report in the org. Marks each `actioned` or `dismissed`; reopening isn't allowed. Audited.
 - **Reported messages.** Can delete a message only while it has an open report. Deleting marks its reports actioned and is audited. A message with no report can't be touched by an org moderator unless they also host the activity or lead/moderate the tribe.
 - **Reported activities.** Can delete an activity only while it has an open report. Its reports become actioned, the host is notified, and the audit log records it.
-- **Full visibility.** Sees every activity (drafts and invite-only included) and every tribe (unlisted included), so they can review reports.
+- **Visibility.** Sees every non-private activity (drafts included) and every tribe (unlisted included). A private activity becomes visible to them only while it has an open report.
 
 **Org admin (owner or admin)**
 
@@ -312,17 +338,19 @@ Most edge cases are handled; 12 rows below marked **Gap** are behaviours the bac
 
 ## Built vs. not yet built
 
-Only sign-in, sign-out and settings work in the app today; every other flow above exists in the database and API but has no screen yet.
+Sign-in, settings, the activity feed, posting (including private activities), activity details, joining and food orders work in the app. Everything else exists in the database and API but has no screen yet.
 
 | Flow | Backend | App screen |
 | --- | --- | --- |
 | Magic-link sign-in, sign-out | Done | Done |
 | Settings: theme, language, report a problem | Done | Done |
-| Home feed (happening now, today, this week, invitations) | Done | Static placeholder; "Post an activity" is disabled |
-| Post, edit, publish, cancel, delete activity | Done | Not built |
-| Join, leave, waitlist, requests | Done | Not built |
-| Co-hosts, invites, private details | Done | Not built |
-| Food orders | Done | Not built |
+| Home feed (happening now, today, this week, later, no date) | Done | Done |
+| Post and cancel activity (incl. private with invites) | Done | Done |
+| Edit, delete activity, drafts | Done | Not built |
+| Join, leave, waitlist, host accepts/declines requests | Done | Done |
+| Invites ("invite more") and private details | Done | Done |
+| Co-hosts | Done | Not built |
+| Food orders (add, delete, total) | Done | Done |
 | Tribes: create, join, requests, roles, leadership | Done | Not built |
 | Chat (tribe and activity) | Done, live updates | Not built |
 | Notifications inbox and push | Done (Edge Function) | Not built |

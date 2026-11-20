@@ -1,0 +1,56 @@
+import { Pressable, View } from 'react-native';
+import { Link } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { Lock } from 'lucide-react-native';
+
+import { Badge, Card, palette, Text } from '@organizer/ui';
+import type { FeedItem } from '@/lib/activities';
+import { formatDateTime } from '@/lib/format';
+import { useTheme } from '@/providers/theme-provider';
+
+export function ActivityCard({ item }: { item: FeedItem }) {
+  const { t } = useTranslation(['activities', 'activityTypes', 'common']);
+  const { scheme } = useTheme();
+  const spotsLeft = item.maxParticipants === null ? null : Math.max(0, item.maxParticipants - item.going);
+  const where = item.location.name || t(`activities:create.locationKind.${item.location.kind}`, { defaultValue: '' });
+
+  return (
+    <Link href={{ pathname: '/(app)/activities/[id]', params: { id: item.id } }} asChild>
+      <Pressable role="link" aria-label={item.title} className="active:opacity-80">
+        <Card>
+          <View className="flex-row flex-wrap items-center gap-2">
+            <Badge variant="outline">
+              <Text>{t(`activityTypes:${item.typeKey}.name`, { defaultValue: item.typeKey })}</Text>
+            </Badge>
+            <Badge variant={item.status === 'confirmed' ? 'default' : 'secondary'}>
+              <Text>{t(`activities:status.${item.status}`)}</Text>
+            </Badge>
+            {item.visibility === 'invite' ? (
+              <View className="flex-row items-center gap-1">
+                <Lock size={14} color={palette[scheme].mutedForeground} />
+                <Text variant="muted">{t('activities:feed.private')}</Text>
+              </View>
+            ) : null}
+          </View>
+          <Text variant="h3">{item.title}</Text>
+          <Text variant="muted">
+            {[item.startsAt ? formatDateTime(item.startsAt) : t('activities:feed.noDate'), where].filter(Boolean).join(' · ')}
+          </Text>
+          <View className="flex-row flex-wrap items-center gap-2">
+            <Text variant="small">{t('common:participants', { count: item.going })}</Text>
+            {spotsLeft !== null ? <Text variant="muted">· {t('common:spotsLeft', { count: spotsLeft })}</Text> : null}
+            {item.isHost ? (
+              <Badge variant="secondary">
+                <Text>{t('activities:feed.host')}</Text>
+              </Badge>
+            ) : item.myStatus && item.myStatus !== 'left' && item.myStatus !== 'declined' ? (
+              <Badge variant="secondary">
+                <Text>{t(`activities:participation.${item.myStatus}`)}</Text>
+              </Badge>
+            ) : null}
+          </View>
+        </Card>
+      </Pressable>
+    </Link>
+  );
+}

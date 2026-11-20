@@ -30,5 +30,9 @@
     "label": "Language",
     "en": "English",
     "sr-Latn": "Srpski (latinica)"
-  }
+  },
+  "search": "Search",
+  "noResults": "No one found",
+  "yes": "Yes",
+  "no": "No"
 }

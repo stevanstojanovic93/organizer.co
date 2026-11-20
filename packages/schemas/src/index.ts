@@ -73,3 +73,5 @@ export const activityCoreSchema = z
   .refine((a) => a.visibility !== 'tribe' || a.tribeId, { path: ['tribeId'], message: 'required' });
 
 export type ActivityCore = z.infer<typeof activityCoreSchema>;
+
+export type { Database, Json, Tables, TablesInsert, Enums } from './database.types';

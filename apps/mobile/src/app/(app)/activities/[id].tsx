@@ -1,0 +1,325 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { Lock, Trash2 } from 'lucide-react-native';
+
+import { platformActivityTypes, type Json } from '@organizer/schemas';
+import { Badge, Button, Card, Input, palette, Text } from '@organizer/ui';
+import { nsKey } from '@/components/details-fields';
+import { LoadingScreen } from '@/components/loading-screen';
+import { MemberPicker } from '@/components/member-picker';
+import { Screen } from '@/components/screen';
+import {
+  useActivity,
+  useAddOrder,
+  useCancelActivity,
+  useDecideParticipation,
+  useDeleteOrder,
+  useInvite,
+  useJoinActivity,
+  useLeaveActivity,
+  type ActivityDetail,
+} from '@/lib/activities';
+import { errorMessageKey } from '@/lib/errors';
+import { formatDateTime } from '@/lib/format';
+import { useMyOrg, useOrgMembers } from '@/lib/org';
+import { useTheme } from '@/providers/theme-provider';
+
+export default function ActivityScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { t } = useTranslation(['activities', 'activityTypes', 'common', 'errors']);
+  const { scheme } = useTheme();
+  const query = useActivity(id);
+  const join = useJoinActivity(id);
+  const leave = useLeaveActivity(id);
+  const cancel = useCancelActivity(id);
+  const decide = useDecideParticipation(id);
+
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/(app)'));
+
+  if (query.isLoading) return <LoadingScreen />;
+  const data = query.data;
+  if (!data) {
+    return (
+      <Screen>
+        <Button variant="ghost" size="sm" className="self-start" onPress={back}>
+          <Text>{t('common:actions.back')}</Text>
+        </Button>
+        <Text>{query.error ? t(errorMessageKey(query.error)) : t('activities:detail.notFound')}</Text>
+      </Screen>
+    );
+  }
+
+  const { activity: a, me } = data;
+  const definition = platformActivityTypes.find((d) => d.key === data.typeKey);
+  const going = data.participants.filter((p) => p.status === 'going');
+  const waitlisted = data.participants.filter((p) => p.status === 'waitlisted');
+  const requested = data.participants.filter((p) => p.status === 'requested');
+  const mainHost = data.hosts.find((h) => h.role === 'host');
+  const closed = a.status === 'cancelled' || a.status === 'completed';
+  const active = me.status === 'going' || me.status === 'waitlisted' || me.status === 'requested';
+  const location = a.location as { kind?: string; name?: string } | null;
+  const mutationError = join.error ?? leave.error ?? cancel.error ?? decide.error;
+
+  return (
+    <Screen>
+      <Button variant="ghost" size="sm" className="self-start" onPress={back}>
+        <Text>{t('common:actions.back')}</Text>
+      </Button>
+
+      <View className="gap-2">
+        <View className="flex-row flex-wrap items-center gap-2">
+          <Badge variant="outline">
+            <Text>{t(`activityTypes:${data.typeKey}.name`, { defaultValue: data.typeKey })}</Text>
+          </Badge>
+          <Badge variant={a.status === 'confirmed' ? 'default' : 'secondary'}>
+            <Text>{t(`activities:status.${a.status}`)}</Text>
+          </Badge>
+          {a.visibility === 'invite' ? (
+            <View className="flex-row items-center gap-1">
+              <Lock size={14} color={palette[scheme].mutedForeground} />
+              <Text variant="muted">{t('activities:detail.private')}</Text>
+            </View>
+          ) : null}
+        </View>
+        <Text variant="h1">{a.title}</Text>
+        <Text variant="muted">
+          {[
+            a.starts_at ? formatDateTime(a.starts_at) : t('activities:detail.noTime'),
+            location?.name || (location?.kind ? t(`activities:create.locationKind.${location.kind}`, { defaultValue: '' }) : ''),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </Text>
+        {mainHost ? <Text variant="small">{me.isMainHost ? t('activities:detail.youAreHost') : t('activities:detail.hostedBy', { name: mainHost.displayName })}</Text> : null}
+        {a.description ? <Text>{a.description}</Text> : null}
+      </View>
+
+      {!closed ? (
+        <View className="gap-2">
+          {!me.isMainHost && !active ? (
+            <Button onPress={() => join.mutate(undefined)} loading={join.isPending}>
+              <Text>{t('common:actions.join')}</Text>
+            </Button>
+          ) : null}
+          {!me.isMainHost && active ? (
+            <View className="gap-2">
+              {me.status === 'waitlisted' ? <Text>{t('activities:waitlisted')}</Text> : null}
+              {me.status === 'requested' ? <Text>{t('activities:requestSent')}</Text> : null}
+              <Button variant="outline" onPress={() => leave.mutate(undefined)} loading={leave.isPending}>
+                <Text>{t('common:actions.leave')}</Text>
+              </Button>
+            </View>
+          ) : null}
+          {me.isMainHost ? (
+            <Button variant="destructive" onPress={() => cancel.mutate(undefined)} loading={cancel.isPending}>
+              <Text>{t('activities:detail.cancel')}</Text>
+            </Button>
+          ) : null}
+          {mutationError ? (
+            <Text role="alert" className="text-destructive">
+              {t(errorMessageKey(mutationError))}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+
+      <DetailsCard data={data} />
+
+      <Card>
+        <PeopleList title={`${t('activities:detail.going')} (${going.length}${a.max_participants ? `/${a.max_participants}` : ''})`} people={going} />
+        {waitlisted.length ? <PeopleList title={`${t('activities:detail.waitlist')} (${waitlisted.length})`} people={waitlisted} /> : null}
+        {me.isHost && requested.length ? (
+          <View className="gap-2">
+            <Text variant="label">
+              {t('activities:detail.requests')} ({requested.length})
+            </Text>
+            {requested.map((p) => (
+              <View key={p.userId} className="flex-row items-center gap-2">
+                <Text className="flex-1">{p.displayName}</Text>
+                <Button size="sm" onPress={() => decide.mutate({ userId: p.userId, accept: true })}>
+                  <Text>{t('activities:detail.accept')}</Text>
+                </Button>
+                <Button size="sm" variant="outline" onPress={() => decide.mutate({ userId: p.userId, accept: false })}>
+                  <Text>{t('activities:detail.decline')}</Text>
+                </Button>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        {a.visibility === 'invite' ? <PeopleList title={`${t('activities:detail.invited')} (${data.invited.length})`} people={data.invited} /> : null}
+      </Card>
+
+      {!closed && (me.isHost || me.isInvited) ? <InviteMore data={data} /> : null}
+
+      {definition?.modules.includes('orders') ? <Orders data={data} /> : null}
+    </Screen>
+  );
+}
+
+function PeopleList({ title, people }: { title: string; people: { userId: string; displayName: string }[] }) {
+  return (
+    <View className="gap-1">
+      <Text variant="label">{title}</Text>
+      {people.length ? <Text>{people.map((p) => p.displayName).join(', ')}</Text> : <Text variant="muted">-</Text>}
+    </View>
+  );
+}
+
+function formatValue(value: Json, optionsPrefix: string | undefined, tr: (key: string, defaultValue?: string) => string): string {
+  if (Array.isArray(value)) return value.join(', ');
+  if (typeof value === 'boolean') return tr(value ? 'common:yes' : 'common:no');
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value)) return formatDateTime(value);
+  if (optionsPrefix) return tr(`${nsKey(optionsPrefix)}.${String(value)}`, String(value));
+  return String(value);
+}
+
+function DetailsCard({ data }: { data: ActivityDetail }) {
+  const { t } = useTranslation(['activities', 'activityTypes', 'common']);
+  const definition = platformActivityTypes.find((d) => d.key === data.typeKey);
+  if (!definition) return null;
+  const details = (data.activity.details ?? {}) as Record<string, Json>;
+  const rows = definition.uiSchema.fields
+    .map((f) => {
+      const value = f.private ? data.privateDetails?.[f.name] : details[f.name];
+      return value === undefined || value === null || value === '' ? null : { field: f, value };
+    })
+    .filter((r) => r !== null);
+  if (!rows.length) return null;
+  return (
+    <Card>
+      <Text variant="h3">{t('activities:detail.details')}</Text>
+      {rows.map(({ field, value }) => (
+        <View key={field.name} className="gap-0.5">
+          <Text variant="muted">
+            {t(nsKey(field.labelKey))}
+            {field.private ? ` · ${t('activities:detail.privateDetails')}` : ''}
+          </Text>
+          <Text>{formatValue(value, field.optionsKeyPrefix, (k, d) => String(t(k, { defaultValue: d ?? k })))}</Text>
+        </View>
+      ))}
+    </Card>
+  );
+}
+
+function InviteMore({ data }: { data: ActivityDetail }) {
+  const { t } = useTranslation(['activities', 'errors']);
+  const org = useMyOrg();
+  const members = useOrgMembers(org.data?.id);
+  const invite = useInvite(data.activity.id);
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  if (data.activity.visibility !== 'invite' && !data.me.isHost) return null;
+
+  const exclude = [data.me.userId, ...data.invited.map((i) => i.userId), ...data.hosts.map((h) => h.userId)];
+
+  return (
+    <Card>
+      {!open ? (
+        <Button variant="outline" onPress={() => setOpen(true)}>
+          <Text>{t('activities:detail.inviteMore')}</Text>
+        </Button>
+      ) : (
+        <>
+          <Text variant="h3">{t('activities:create.inviteTitle')}</Text>
+          <MemberPicker members={members.data ?? []} selected={selected} onChange={setSelected} exclude={exclude} />
+          {invite.error ? (
+            <Text role="alert" className="text-destructive">
+              {t(errorMessageKey(invite.error))}
+            </Text>
+          ) : null}
+          <Button
+            disabled={selected.length === 0}
+            loading={invite.isPending}
+            onPress={() =>
+              invite.mutate(selected, {
+                onSuccess: () => {
+                  setSelected([]);
+                  setOpen(false);
+                },
+              })
+            }
+          >
+            <Text>{t('activities:detail.sendInvites', { count: selected.length })}</Text>
+          </Button>
+        </>
+      )}
+    </Card>
+  );
+}
+
+function Orders({ data }: { data: ActivityDetail }) {
+  const { t } = useTranslation(['activities', 'common', 'errors']);
+  const { scheme } = useTheme();
+  const add = useAddOrder(data.activity.id);
+  const remove = useDeleteOrder(data.activity.id);
+  const [item, setItem] = useState('');
+  const [note, setNote] = useState('');
+  const [price, setPrice] = useState('');
+  const canOrder = data.me.status === 'going' && data.activity.status !== 'cancelled' && data.activity.status !== 'completed';
+
+  const total = data.orders.reduce((sum, o) => sum + (o.price_cents ?? 0), 0);
+
+  return (
+    <Card>
+      <Text variant="h3">
+        {t('activities:detail.orders')} ({data.orders.length})
+      </Text>
+      {data.orders.length === 0 ? <Text variant="muted">{t('activities:detail.noOrders')}</Text> : null}
+      {data.orders.map((o) => (
+        <View key={o.id} className="flex-row items-center gap-2 border-b border-border pb-2">
+          <View className="flex-1">
+            <Text variant="small">
+              {o.displayName}: {o.item}
+            </Text>
+            {o.note ? <Text variant="muted">{o.note}</Text> : null}
+          </View>
+          {o.price_cents !== null ? <Text variant="small">{(o.price_cents / 100).toFixed(0)} {o.currency}</Text> : null}
+          {o.user_id === data.me.userId || data.me.isHost ? (
+            <Button variant="ghost" size="icon" aria-label={t('common:actions.delete')} onPress={() => remove.mutate(o.id)}>
+              <Trash2 size={18} color={palette[scheme].mutedForeground} />
+            </Button>
+          ) : null}
+        </View>
+      ))}
+      {total > 0 ? <Text variant="small">Σ {(total / 100).toFixed(0)} {data.orders[0]?.currency ?? 'RSD'}</Text> : null}
+
+      {canOrder ? (
+        <View className="gap-2">
+          <Input value={item} onChangeText={setItem} placeholder={t('activities:detail.orderItem')} aria-label={t('activities:detail.orderItem')} maxLength={200} />
+          <View className="flex-row gap-2">
+            <Input className="flex-1" value={note} onChangeText={setNote} placeholder={t('activities:detail.orderNote')} aria-label={t('activities:detail.orderNote')} maxLength={300} />
+            <Input className="w-32" value={price} onChangeText={setPrice} keyboardType="number-pad" placeholder={t('activities:detail.orderPrice')} aria-label={t('activities:detail.orderPrice')} />
+          </View>
+          {add.error ? (
+            <Text role="alert" className="text-destructive">
+              {t(errorMessageKey(add.error))}
+            </Text>
+          ) : null}
+          <Button
+            disabled={item.trim() === ''}
+            loading={add.isPending}
+            onPress={() => {
+              const p = Number(price);
+              add.mutate(
+                { item, note, priceCents: price.trim() && Number.isFinite(p) && p >= 0 ? Math.round(p * 100) : undefined },
+                {
+                  onSuccess: () => {
+                    setItem('');
+                    setNote('');
+                    setPrice('');
+                  },
+                },
+              );
+            }}
+          >
+            <Text>{t('activities:detail.addOrder')}</Text>
+          </Button>
+        </View>
+      ) : (
+        <Text variant="muted">{t('activities:detail.ordersJoinFirst')}</Text>
+      )}
+    </Card>
+  );
+}
