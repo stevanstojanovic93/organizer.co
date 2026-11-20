@@ -1,17 +1,20 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Lock, Trash2 } from 'lucide-react-native';
+import { Lock, MessageCircle, Pencil, Trash2 } from 'lucide-react-native';
 
 import { platformActivityTypes, type Json } from '@organizer/schemas';
 import { Badge, Button, Card, Input, palette, Text } from '@organizer/ui';
+import { ConfirmButton } from '@/components/confirm-button';
 import { nsKey } from '@/components/details-fields';
 import { LoadingScreen } from '@/components/loading-screen';
 import { MemberPicker } from '@/components/member-picker';
+import { ReportForm } from '@/components/report-form';
 import { Screen } from '@/components/screen';
 import {
   useActivity,
+  useAddCoHost,
   useAddOrder,
   useCancelActivity,
   useDecideParticipation,
@@ -19,8 +22,11 @@ import {
   useInvite,
   useJoinActivity,
   useLeaveActivity,
+  useRemoveActivity,
+  useRemoveCoHost,
   type ActivityDetail,
 } from '@/lib/activities';
+import { useReport } from '@/lib/admin';
 import { errorMessageKey } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
 import { useMyOrg, useOrgMembers } from '@/lib/org';
@@ -35,6 +41,9 @@ export default function ActivityScreen() {
   const leave = useLeaveActivity(id);
   const cancel = useCancelActivity(id);
   const decide = useDecideParticipation(id);
+  const remove = useRemoveActivity(id);
+  const report = useReport();
+  const org = useMyOrg();
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/(app)'));
 
@@ -60,7 +69,7 @@ export default function ActivityScreen() {
   const closed = a.status === 'cancelled' || a.status === 'completed';
   const active = me.status === 'going' || me.status === 'waitlisted' || me.status === 'requested';
   const location = a.location as { kind?: string; name?: string } | null;
-  const mutationError = join.error ?? leave.error ?? cancel.error ?? decide.error;
+  const mutationError = join.error ?? leave.error ?? cancel.error ?? decide.error ?? remove.error;
 
   return (
     <Screen>
@@ -112,10 +121,18 @@ export default function ActivityScreen() {
               </Button>
             </View>
           ) : null}
+          {me.isHost ? (
+            <Link href={{ pathname: '/(app)/activities/[id]/edit', params: { id: a.id } }} asChild>
+              <Button variant="outline">
+                <Pencil size={18} color={palette[scheme].foreground} />
+                <Text>{t('activities:edit.title')}</Text>
+              </Button>
+            </Link>
+          ) : null}
           {me.isMainHost ? (
-            <Button variant="destructive" onPress={() => cancel.mutate(undefined)} loading={cancel.isPending}>
+            <ConfirmButton onConfirm={() => cancel.mutate(undefined)} loading={cancel.isPending} message={t('activities:cancelConfirm')}>
               <Text>{t('activities:detail.cancel')}</Text>
-            </Button>
+            </ConfirmButton>
           ) : null}
           {mutationError ? (
             <Text role="alert" className="text-destructive">
@@ -123,6 +140,15 @@ export default function ActivityScreen() {
             </Text>
           ) : null}
         </View>
+      ) : null}
+
+      {me.isHost || me.status === 'going' ? (
+        <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'activity', id: a.id } }} asChild>
+          <Button variant="secondary">
+            <MessageCircle size={18} color={palette[scheme].foreground} />
+            <Text>{t('activities:chat')}</Text>
+          </Button>
+        </Link>
       ) : null}
 
       <DetailsCard data={data} />
@@ -154,6 +180,24 @@ export default function ActivityScreen() {
       {!closed && (me.isHost || me.isInvited) ? <InviteMore data={data} /> : null}
 
       {definition?.modules.includes('orders') ? <Orders data={data} /> : null}
+
+      {me.isMainHost && !closed ? <CoHosts data={data} /> : null}
+
+      {me.isMainHost ? (
+        <ConfirmButton onConfirm={() => remove.mutate(undefined, { onSuccess: () => router.replace('/') })} loading={remove.isPending}>
+          <Text>{t('activities:edit.delete')}</Text>
+        </ConfirmButton>
+      ) : null}
+
+      {!me.isHost && org.data ? (
+        <ReportForm
+          label={t('activities:report')}
+          loading={report.isPending}
+          error={report.error}
+          done={report.isSuccess}
+          onSubmit={(reason) => report.mutate({ orgId: org.data!.id, subjectType: 'activity', subjectId: a.id, reason })}
+        />
+      ) : null}
     </Screen>
   );
 }
@@ -320,6 +364,56 @@ function Orders({ data }: { data: ActivityDetail }) {
       ) : (
         <Text variant="muted">{t('activities:detail.ordersJoinFirst')}</Text>
       )}
+    </Card>
+  );
+}
+
+function CoHosts({ data }: { data: ActivityDetail }) {
+  const { t } = useTranslation(['activities', 'errors']);
+  const org = useMyOrg();
+  const members = useOrgMembers(org.data?.id);
+  const add = useAddCoHost(data.activity.id);
+  const removeCoHost = useRemoveCoHost(data.activity.id);
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const coHosts = data.hosts.filter((h) => h.role === 'co_host');
+
+  return (
+    <Card>
+      <Text variant="h3">{t('activities:edit.coHosts')}</Text>
+      {coHosts.map((h) => (
+        <View key={h.userId} className="flex-row items-center gap-2">
+          <Text className="flex-1">{h.displayName}</Text>
+          <Button size="sm" variant="ghost" onPress={() => removeCoHost.mutate(h.userId)}>
+            <Text>{t('activities:edit.removeCoHost')}</Text>
+          </Button>
+        </View>
+      ))}
+      {open ? (
+        <>
+          <MemberPicker members={members.data ?? []} selected={selected} onChange={setSelected} exclude={data.hosts.map((h) => h.userId)} />
+          <Button
+            disabled={!selected.length}
+            loading={add.isPending}
+            onPress={async () => {
+              for (const userId of selected) await add.mutateAsync(userId);
+              setSelected([]);
+              setOpen(false);
+            }}
+          >
+            <Text>{t('activities:edit.addCoHost')}</Text>
+          </Button>
+        </>
+      ) : (
+        <Button variant="outline" onPress={() => setOpen(true)}>
+          <Text>{t('activities:edit.addCoHost')}</Text>
+        </Button>
+      )}
+      {add.error ?? removeCoHost.error ? (
+        <Text role="alert" className="text-destructive">
+          {t(errorMessageKey(add.error ?? removeCoHost.error))}
+        </Text>
+      ) : null}
     </Card>
   );
 }

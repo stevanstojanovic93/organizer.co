@@ -34,5 +34,20 @@
   "search": "Pretraga",
   "noResults": "Nema rezultata",
   "yes": "Da",
-  "no": "Ne"
+  "no": "Ne",
+  "nav": {
+    "activities": "Aktivnosti",
+    "tribes": "Plemena",
+    "inbox": "Obaveštenja",
+    "profile": "Profil"
+  },
+  "report": {
+    "title": "Prijavi",
+    "reason": "Šta nije u redu?",
+    "send": "Pošalji prijavu",
+    "sent": "Hvala, moderatori će pogledati."
+  },
+  "confirmDelete": "Da li si siguran/na? Ovo ne može da se poništi.",
+  "save": "Sačuvaj",
+  "saved": "Sačuvano"
 }

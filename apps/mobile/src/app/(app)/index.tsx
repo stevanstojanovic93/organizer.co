@@ -1,13 +1,13 @@
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { Link } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Plus, Settings } from 'lucide-react-native';
+import { Plus } from 'lucide-react-native';
 
 import { platformActivityTypes } from '@organizer/schemas';
 import { Badge, Button, Card, CardDescription, CardHeader, CardTitle, palette, Text } from '@organizer/ui';
 import { ActivityCard } from '@/components/activity-card';
 import { LoadingScreen } from '@/components/loading-screen';
+import { MainScreen } from '@/components/main-screen';
 import { useFeed, type FeedItem } from '@/lib/activities';
 import { errorMessageKey } from '@/lib/errors';
 import { useMyOrg } from '@/lib/org';
@@ -52,21 +52,7 @@ export default function Home() {
   const order: SectionKey[] = ['happeningNow', 'today', 'thisWeek', 'later', 'noDate'];
 
   return (
-    <SafeAreaView className="flex-1 bg-background">
-      <ScrollView
-        contentContainerClassName="grow"
-        refreshControl={<RefreshControl refreshing={feed.isRefetching} onRefresh={() => void feed.refetch()} />}
-      >
-        <View className="w-full max-w-2xl self-center gap-6 px-5 py-6">
-          <View className="flex-row items-center justify-between">
-            <Text variant="h1">{t('home:title')}</Text>
-            <Link href="/(app)/settings" asChild>
-              <Button variant="ghost" size="icon" aria-label={t('settings:title')}>
-                <Settings color={palette[scheme].foreground} size={22} />
-              </Button>
-            </Link>
-          </View>
-
+    <MainScreen title={t('home:title')} refreshing={feed.isRefetching} onRefresh={() => void feed.refetch()}>
           {org.data ? (
             <Link href="/(app)/activities/new" asChild>
               <Button>
@@ -113,8 +99,6 @@ export default function Home() {
               </View>
             );
           })}
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+    </MainScreen>
   );
 }

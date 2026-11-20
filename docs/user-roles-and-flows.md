@@ -307,7 +307,7 @@ Moderators never pre-approve content: they act only on reported items and on pen
 
 ## Edge cases and gaps
 
-Most edge cases are handled; 12 rows below marked **Gap** are behaviours the backend doesn't cover yet and need a product decision.
+Most edge cases are handled; 11 rows below marked **Gap** are behaviours the backend doesn't cover yet and need a product decision.
 
 | Case | What happens today | Status |
 | --- | --- | --- |
@@ -328,7 +328,7 @@ Most edge cases are handled; 12 rows below marked **Gap** are behaviours the bac
 | Flexible or open schedule with no start time | Never marked completed, so private details are never auto-deleted | **Gap** |
 | Member removed from the org while hosting activities | Their activities stay live with a host who can no longer see them | **Gap** |
 | Member removed from the org while going to activities | Their participations and activity chat memberships stay, so they still take a spot | **Gap** |
-| Tribe with join policy "invite" | Nobody can join: there is no way to invite people to a tribe | **Gap** |
+| Tribe with join policy "invite" | The leader or a tribe moderator adds colleagues directly (`add_tribe_members`); they're notified | Handled (2026-11-20) |
 | Admin invites someone as admin | Allowed, although admins can't grant the admin role by changing roles | **Gap** (inconsistent) |
 | Member status "suspended" | Exists in the database, but no flow sets or clears it | **Gap** |
 | Reports about a tribe or a user | Moderators can only mark them actioned or dismissed; no action tool (e.g. archive tribe, suspend user) | **Gap** |
@@ -338,25 +338,29 @@ Most edge cases are handled; 12 rows below marked **Gap** are behaviours the bac
 
 ## Built vs. not yet built
 
-Sign-in, settings, the activity feed, posting (including private activities), activity details, joining and food orders work in the app. Everything else exists in the database and API but has no screen yet.
+Every flow in this document now has a screen, except billing and creating a new organization.
 
 | Flow | Backend | App screen |
 | --- | --- | --- |
 | Magic-link sign-in, sign-out | Done | Done |
-| Settings: theme, language, report a problem | Done | Done |
+| Bottom navigation: Activities, Tribes, Inbox, Profile | n/a | Done |
 | Home feed (happening now, today, this week, later, no date) | Done | Done |
-| Post and cancel activity (incl. private with invites) | Done | Done |
-| Edit, delete activity, drafts | Done | Not built |
+| Post, edit, cancel, delete activity (incl. private with invites, tribe activities) | Done | Done |
 | Join, leave, waitlist, host accepts/declines requests | Done | Done |
-| Invites ("invite more") and private details | Done | Done |
-| Co-hosts | Done | Not built |
+| Invites ("invite more"), co-hosts, private details | Done | Done |
 | Food orders (add, delete, total) | Done | Done |
-| Tribes: create, join, requests, roles, leadership | Done | Not built |
-| Chat (tribe and activity) | Done, live updates | Not built |
-| Notifications inbox and push | Done (Edge Function) | Not built |
-| Reports and moderation queue | Done (see gaps) | Not built |
-| Admin: roles, invites, offices, domains, activity types, audit log | Done | Not built |
+| Tribes: list, create, edit, join/request, leave, accept/decline, roles, remove/ban, hand over leadership, add members | Done | Done |
+| Chat for tribes and activities: send, reply, edit, delete, report; live updates | Done | Done |
+| Notifications inbox with unread badge; live updates | Done | Done |
+| Report an activity, tribe or message | Done | Done |
+| Moderation: open reports (handle, dismiss, remove activity, delete message), approve pending members | Done | Done |
+| Admin: members and roles, invitations (one-time link), offices, email domains + DNS verification, activity type proposals, audit log | Done | Done |
+| Accept an invitation link (`/invite/<token>`) | Done | Done |
+| Profile: name, department, office; settings | Done | Done |
 | Create organization, onboarding without a domain | Done | Not built |
 | Billing | Plans and subscriptions readable only | Not built |
+| Proposing a custom activity type (members) | Done | Not built |
+
+Invitation emails are not sent automatically yet: the admin copies the one-time link and shares it.
 
 To try any flow locally, sign in with a demo account (`ana`, `marko`, `jelena`, `nikola`, `milica`, `stefan` @demo.organizer.test) and call the RPC functions, or use Supabase Studio at http://localhost:54323.

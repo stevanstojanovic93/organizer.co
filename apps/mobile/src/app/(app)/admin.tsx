@@ -1,0 +1,340 @@
+import { useState } from 'react';
+import { ScrollView, View } from 'react-native';
+import * as Linking from 'expo-linking';
+import { useTranslation } from 'react-i18next';
+
+import { Badge, Button, Card, Input, Text } from '@organizer/ui';
+import { ChoiceChips } from '@/components/choice-chips';
+import { ConfirmButton } from '@/components/confirm-button';
+import { LoadingScreen } from '@/components/loading-screen';
+import { SubHeader } from '@/components/main-screen';
+import { Screen } from '@/components/screen';
+import {
+  useAddDomain,
+  useAddOffice,
+  useAdminMembers,
+  useAuditLog,
+  useCreateInvitation,
+  useDecideActivityType,
+  useDeleteDomain,
+  useDeleteInvitation,
+  useDeleteOffice,
+  useDomains,
+  useInvitations,
+  useOffices,
+  usePendingActivityTypes,
+  useRemoveMember,
+  useSetMemberRole,
+  useVerifyDomain,
+  type AdminMember,
+  type OrgRole,
+} from '@/lib/admin';
+import { errorMessageKey } from '@/lib/errors';
+import { formatDateTime } from '@/lib/format';
+import { useMyOrg } from '@/lib/org';
+import { useAuth } from '@/providers/auth-provider';
+
+type Section = 'members' | 'invites' | 'offices' | 'domains' | 'types' | 'audit';
+const sections: Section[] = ['members', 'invites', 'offices', 'domains', 'types', 'audit'];
+
+function ErrorText({ error }: { error: unknown }) {
+  const { t } = useTranslation(['errors']);
+  if (!error) return null;
+  return (
+    <Text role="alert" className="text-destructive">
+      {t(errorMessageKey(error))}
+    </Text>
+  );
+}
+
+export default function Admin() {
+  const { t } = useTranslation(['settings']);
+  const org = useMyOrg();
+  const [section, setSection] = useState<Section>('members');
+
+  if (org.isLoading) return <LoadingScreen />;
+  if (!org.data) return null;
+  const orgId = org.data.id;
+  const isOwner = org.data.role === 'owner';
+
+  return (
+    <Screen>
+      <SubHeader title={t('settings:admin.title')} fallback="/profile" />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <ChoiceChips
+          label={t('settings:admin.title')}
+          options={sections.map((s) => ({ value: s, label: t(`settings:admin.sections.${s}`) }))}
+          value={section}
+          onChange={(v) => setSection(v ?? 'members')}
+          required
+        />
+      </ScrollView>
+      {section === 'members' ? <Members orgId={orgId} isOwner={isOwner} /> : null}
+      {section === 'invites' ? <Invites orgId={orgId} isOwner={isOwner} /> : null}
+      {section === 'offices' ? <Offices orgId={orgId} /> : null}
+      {section === 'domains' ? <Domains orgId={orgId} /> : null}
+      {section === 'types' ? <Types orgId={orgId} /> : null}
+      {section === 'audit' ? <Audit orgId={orgId} /> : null}
+    </Screen>
+  );
+}
+
+function roleOptions(isOwner: boolean, t: (k: string) => string) {
+  const roles: OrgRole[] = isOwner ? ['owner', 'admin', 'moderator', 'member', 'guest'] : ['moderator', 'member', 'guest'];
+  return roles.map((r) => ({ value: r, label: t(`settings:profile.roles.${r}`) }));
+}
+
+function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
+  const { t } = useTranslation(['settings']);
+  const { session } = useAuth();
+  const members = useAdminMembers(orgId);
+  const setRole = useSetMemberRole(orgId);
+  const remove = useRemoveMember(orgId);
+  const [open, setOpen] = useState<string | null>(null);
+
+  const canManage = (m: AdminMember) => m.userId !== session?.user.id && (isOwner || (m.role !== 'owner' && m.role !== 'admin'));
+
+  return (
+    <Card>
+      <ErrorText error={setRole.error ?? remove.error} />
+      {(members.data ?? []).map((m) => (
+        <View key={m.userId} className="gap-2 border-b border-border pb-2">
+          <View className="flex-row flex-wrap items-center gap-2">
+            <View className="flex-1">
+              <Text>{m.displayName}</Text>
+              {m.department ? <Text variant="muted">{m.department}</Text> : null}
+            </View>
+            <Badge variant="secondary">
+              <Text>{t(`settings:profile.roles.${m.role}`)}</Text>
+            </Badge>
+            {m.status !== 'active' ? (
+              <Badge variant="outline">
+                <Text>{t(`settings:admin.${m.status}`)}</Text>
+              </Badge>
+            ) : null}
+            {canManage(m) ? (
+              <Button size="sm" variant="ghost" onPress={() => setOpen(open === m.userId ? null : m.userId)}>
+                <Text>…</Text>
+              </Button>
+            ) : null}
+          </View>
+          {open === m.userId ? (
+            <View className="gap-2">
+              <Text variant="label">{t('settings:admin.changeRole')}</Text>
+              <ChoiceChips
+                label={t('settings:admin.changeRole')}
+                options={roleOptions(isOwner, t)}
+                value={m.role}
+                onChange={(role) => role && role !== m.role && setRole.mutate({ userId: m.userId, role })}
+                required
+              />
+              <ConfirmButton size="sm" onConfirm={() => remove.mutate(m.userId)}>
+                <Text>{t('settings:admin.removeMember')}</Text>
+              </ConfirmButton>
+            </View>
+          ) : null}
+        </View>
+      ))}
+    </Card>
+  );
+}
+
+function Invites({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
+  const { t } = useTranslation(['settings']);
+  const invitations = useInvitations(orgId);
+  const create = useCreateInvitation(orgId);
+  const revoke = useDeleteInvitation(orgId);
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState<OrgRole>('member');
+  const [link, setLink] = useState<{ email: string; url: string } | null>(null);
+  const options = roleOptions(isOwner, t).filter((o) => o.value !== 'owner');
+
+  return (
+    <>
+      <Card>
+        <Text variant="label">{t('settings:admin.inviteEmail')}</Text>
+        <Input value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" aria-label={t('settings:admin.inviteEmail')} />
+        <Text variant="label">{t('settings:admin.inviteRole')}</Text>
+        <ChoiceChips label={t('settings:admin.inviteRole')} options={options} value={role} onChange={(v) => setRole(v ?? 'member')} required />
+        <ErrorText error={create.error} />
+        <Button
+          disabled={!/^\S+@\S+\.\S+$/.test(email.trim())}
+          loading={create.isPending}
+          onPress={() =>
+            create.mutate(
+              { email, role },
+              {
+                onSuccess: (token) => {
+                  setLink({ email: email.trim(), url: Linking.createURL(`invite/${token as string}`) });
+                  setEmail('');
+                },
+              },
+            )
+          }
+        >
+          <Text>{t('settings:admin.createInvite')}</Text>
+        </Button>
+        {link ? (
+          <View className="gap-1 rounded-md bg-muted p-3">
+            <Text variant="small">{t('settings:admin.inviteLink', { email: link.email })}</Text>
+            <Text selectable className="text-sm">
+              {link.url}
+            </Text>
+          </View>
+        ) : null}
+      </Card>
+      <Card>
+        <Text variant="h3">{t('settings:admin.pendingInvites')}</Text>
+        <ErrorText error={revoke.error} />
+        {(invitations.data ?? []).map((i) => (
+          <View key={i.id} className="flex-row items-center gap-2">
+            <View className="flex-1">
+              <Text>{i.email}</Text>
+              <Text variant="muted">
+                {t(`settings:profile.roles.${i.role}`)} · {t('settings:admin.expires', { date: formatDateTime(i.expires_at) })}
+              </Text>
+            </View>
+            <Button size="sm" variant="ghost" onPress={() => revoke.mutate(i.id)}>
+              <Text>{t('settings:admin.revoke')}</Text>
+            </Button>
+          </View>
+        ))}
+      </Card>
+    </>
+  );
+}
+
+function Offices({ orgId }: { orgId: string }) {
+  const { t } = useTranslation(['settings', 'common']);
+  const offices = useOffices(orgId);
+  const add = useAddOffice(orgId);
+  const remove = useDeleteOffice(orgId);
+  const [name, setName] = useState('');
+  const [city, setCity] = useState('');
+
+  return (
+    <Card>
+      <ErrorText error={add.error ?? remove.error} />
+      {(offices.data ?? []).map((o) => (
+        <View key={o.id} className="flex-row items-center gap-2 border-b border-border pb-2">
+          <Text className="flex-1">
+            {o.name}
+            {o.city ? ` · ${o.city}` : ''}
+          </Text>
+          <ConfirmButton size="sm" onConfirm={() => remove.mutate(o.id)}>
+            <Text>{t('common:actions.delete')}</Text>
+          </ConfirmButton>
+        </View>
+      ))}
+      <View className="flex-row gap-2">
+        <Input className="flex-1" value={name} onChangeText={setName} placeholder={t('settings:admin.officeName')} aria-label={t('settings:admin.officeName')} />
+        <Input className="w-32" value={city} onChangeText={setCity} placeholder={t('settings:admin.city')} aria-label={t('settings:admin.city')} />
+      </View>
+      <Button
+        disabled={!name.trim()}
+        loading={add.isPending}
+        onPress={() =>
+          add.mutate(
+            { name, city },
+            {
+              onSuccess: () => {
+                setName('');
+                setCity('');
+              },
+            },
+          )
+        }
+      >
+        <Text>{t('settings:admin.addOffice')}</Text>
+      </Button>
+    </Card>
+  );
+}
+
+function Domains({ orgId }: { orgId: string }) {
+  const { t } = useTranslation(['settings', 'common']);
+  const domains = useDomains(orgId);
+  const add = useAddDomain(orgId);
+  const remove = useDeleteDomain(orgId);
+  const verify = useVerifyDomain(orgId);
+  const [domain, setDomain] = useState('');
+
+  return (
+    <Card>
+      <ErrorText error={add.error ?? remove.error ?? verify.error} />
+      {(domains.data ?? []).map((d) => (
+        <View key={d.id} className="gap-2 border-b border-border pb-2">
+          <View className="flex-row flex-wrap items-center gap-2">
+            <Text className="flex-1">{d.domain}</Text>
+            <Badge variant={d.verified_at ? 'default' : 'outline'}>
+              <Text>{d.verified_at ? t('settings:admin.verified') : t('settings:admin.unverified')}</Text>
+            </Badge>
+          </View>
+          {!d.verified_at ? (
+            <>
+              <Text variant="muted" selectable>
+                {t('settings:admin.dnsHint', { record: `organizer-verification=${d.verification_token}` })}
+              </Text>
+              <Button size="sm" variant="outline" loading={verify.isPending} onPress={() => verify.mutate(d.id)}>
+                <Text>{t('settings:admin.verify')}</Text>
+              </Button>
+            </>
+          ) : null}
+          <ConfirmButton size="sm" onConfirm={() => remove.mutate(d.id)}>
+            <Text>{t('common:actions.delete')}</Text>
+          </ConfirmButton>
+        </View>
+      ))}
+      <Input value={domain} onChangeText={setDomain} autoCapitalize="none" placeholder={t('settings:admin.domain')} aria-label={t('settings:admin.domain')} />
+      <Button
+        disabled={!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain.trim())}
+        loading={add.isPending}
+        onPress={() => add.mutate(domain, { onSuccess: () => setDomain('') })}
+      >
+        <Text>{t('settings:admin.addDomain')}</Text>
+      </Button>
+    </Card>
+  );
+}
+
+function Types({ orgId }: { orgId: string }) {
+  const { t } = useTranslation(['settings', 'tribes']);
+  const types = usePendingActivityTypes(orgId);
+  const decide = useDecideActivityType(orgId);
+  return (
+    <Card>
+      <ErrorText error={decide.error} />
+      {types.data?.length === 0 ? <Text variant="muted">{t('settings:admin.noPendingTypes')}</Text> : null}
+      {(types.data ?? []).map((x) => (
+        <View key={x.id} className="flex-row items-center gap-2">
+          <View className="flex-1">
+            <Text>{x.key}</Text>
+            <Text variant="muted">{t('settings:admin.proposedBy', { name: x.proposer })}</Text>
+          </View>
+          <Button size="sm" onPress={() => decide.mutate({ id: x.id, approve: true })}>
+            <Text>{t('tribes:accept')}</Text>
+          </Button>
+          <Button size="sm" variant="outline" onPress={() => decide.mutate({ id: x.id, approve: false })}>
+            <Text>{t('tribes:decline')}</Text>
+          </Button>
+        </View>
+      ))}
+    </Card>
+  );
+}
+
+function Audit({ orgId }: { orgId: string }) {
+  const audit = useAuditLog(orgId);
+  return (
+    <Card>
+      {(audit.data ?? []).map((a) => (
+        <View key={a.id} className="border-b border-border pb-2">
+          <Text variant="small">{a.action}</Text>
+          <Text variant="muted" className="text-xs">
+            {a.actorName} · {formatDateTime(a.created_at)}
+          </Text>
+        </View>
+      ))}
+    </Card>
+  );
+}

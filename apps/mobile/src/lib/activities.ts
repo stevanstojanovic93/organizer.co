@@ -52,6 +52,7 @@ export interface FeedItem {
   going: number;
   myStatus: ParticipationStatus | null;
   isHost: boolean;
+  tribeId: string | null;
 }
 
 /** Upcoming and ongoing activities the user can see (RLS decides visibility). */
@@ -65,7 +66,7 @@ export function useFeed(orgId: string | undefined) {
       const { data, error } = await supabase
         .from('activities')
         .select(
-          'id, title, status, visibility, starts_at, ends_at, location, max_participants, host_id, type:activity_types (key), participations (user_id, status)',
+          'id, title, status, visibility, starts_at, ends_at, location, max_participants, host_id, tribe_id, type:activity_types (key), participations (user_id, status)',
         )
         .eq('organization_id', orgId!)
         .in('status', ['draft', 'published', 'confirmed', 'full'])
@@ -87,6 +88,7 @@ export function useFeed(orgId: string | undefined) {
           going: a.participations.filter((p) => p.status === 'going').length,
           myStatus: a.participations.find((p) => p.user_id === me)?.status ?? null,
           isHost: a.host_id === me,
+          tribeId: a.tribe_id,
         }));
     },
   });
@@ -185,6 +187,7 @@ export interface NewActivity {
   details: Record<string, Json>;
   privateDetails: Record<string, Json>;
   invitees: string[];
+  tribeId?: string | null;
 }
 
 /** Creates an activity, its private details and invites. Returns the new activity id. */
@@ -204,6 +207,7 @@ export function useCreateActivity() {
           organization_id: input.organizationId,
           type_id: input.typeId,
           host_id: session!.user.id,
+          tribe_id: input.tribeId ?? null,
           title: input.title.trim(),
           description: input.description?.trim() || null,
           visibility: input.visibility,
@@ -294,4 +298,53 @@ export function useAddOrder(activityId: string) {
 
 export function useDeleteOrder(activityId: string) {
   return useActivityMutation(activityId, (orderId: string) => check(supabase.from('activity_orders').delete().eq('id', orderId)));
+}
+
+export interface ActivityUpdate {
+  title: string;
+  description?: string;
+  startsAt: Date | null;
+  location: NewActivity['location'];
+  minParticipants: number;
+  maxParticipants: number | null;
+  joinPolicy: JoinPolicy;
+  waitlistEnabled: boolean;
+  details: Record<string, Json>;
+  privateDetails: Record<string, Json>;
+}
+
+/** Hosts edit everything except organization, host, type and visibility. */
+export function useUpdateActivity(activityId: string) {
+  return useActivityMutation(activityId, async (input: ActivityUpdate) => {
+    await check(
+      supabase
+        .from('activities')
+        .update({
+          title: input.title.trim(),
+          description: input.description?.trim() || null,
+          schedule_kind: input.startsAt ? 'fixed' : 'open',
+          starts_at: input.startsAt?.toISOString() ?? null,
+          location: input.location,
+          min_participants: input.minParticipants,
+          max_participants: input.maxParticipants,
+          join_policy: input.joinPolicy,
+          waitlist_enabled: input.waitlistEnabled,
+          details: input.details,
+        })
+        .eq('id', activityId),
+    );
+    await check(supabase.from('activity_private_details').upsert({ activity_id: activityId, details: input.privateDetails }));
+  });
+}
+
+export function useRemoveActivity(activityId: string) {
+  return useActivityMutation(activityId, () => check(supabase.rpc('remove_activity', { p_activity: activityId })));
+}
+
+export function useAddCoHost(activityId: string) {
+  return useActivityMutation(activityId, (userId: string) => check(supabase.rpc('add_co_host', { p_activity: activityId, p_user: userId })));
+}
+
+export function useRemoveCoHost(activityId: string) {
+  return useActivityMutation(activityId, (userId: string) => check(supabase.rpc('remove_co_host', { p_activity: activityId, p_user: userId })));
 }

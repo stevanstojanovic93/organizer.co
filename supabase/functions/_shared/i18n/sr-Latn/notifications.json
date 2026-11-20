@@ -58,5 +58,9 @@
   "activity_invited": {
     "title": "Pozvani ste",
     "body": "Pozvani ste na privatnu aktivnost."
+  },
+  "tribe_added": {
+    "title": "Dodati ste u pleme",
+    "body": "Dodati ste u pleme."
   }
 }

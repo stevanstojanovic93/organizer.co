@@ -4,5 +4,13 @@
   "edited": "edited",
   "deleted": "Message deleted",
   "reportMessage": "Report message",
-  "empty": "No messages yet. Say hi!"
+  "empty": "No messages yet. Say hi!",
+  "title": "Chat",
+  "notMember": "Join to see the chat.",
+  "edit": "Edit",
+  "delete": "Delete",
+  "reply": "Reply",
+  "replyingTo": "Replying to {name}",
+  "cancelReply": "Cancel",
+  "reportReason": "Why are you reporting this message?"
 }

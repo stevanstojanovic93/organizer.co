@@ -4,5 +4,13 @@
   "edited": "izmenjeno",
   "deleted": "Poruka je obrisana",
   "reportMessage": "Prijavi poruku",
-  "empty": "Još nema poruka. Pozdravite ekipu!"
+  "empty": "Još nema poruka. Pozdravite ekipu!",
+  "title": "Chat",
+  "notMember": "Pridruži se da vidiš chat.",
+  "edit": "Izmeni",
+  "delete": "Obriši",
+  "reply": "Odgovori",
+  "replyingTo": "Odgovor za {name}",
+  "cancelReply": "Otkaži",
+  "reportReason": "Zašto prijavljuješ ovu poruku?"
 }
