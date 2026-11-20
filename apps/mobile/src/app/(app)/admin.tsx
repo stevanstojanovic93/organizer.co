@@ -83,8 +83,12 @@ export default function Admin() {
   );
 }
 
-function roleOptions(isOwner: boolean, t: (k: string) => string) {
-  const roles: OrgRole[] = isOwner ? ['owner', 'admin', 'moderator', 'member', 'guest'] : ['moderator', 'member', 'guest'];
+function roleOptions(isOwner: boolean, t: (k: string) => string, forInvitation = false) {
+  const roles: OrgRole[] = isOwner
+    ? ['owner', 'admin', 'moderator', 'member', 'guest']
+    : forInvitation
+      ? ['admin', 'moderator', 'member', 'guest']
+      : ['moderator', 'member', 'guest'];
   return roles.map((r) => ({ value: r, label: t(`settings:profile.roles.${r}`) }));
 }
 
@@ -163,7 +167,7 @@ function Invites({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<OrgRole>('member');
   const [link, setLink] = useState<{ email: string; url: string; token: string } | null>(null);
-  const options = roleOptions(isOwner, t).filter((o) => o.value !== 'owner');
+  const options = roleOptions(isOwner, t, true).filter((o) => o.value !== 'owner');
 
   return (
     <>

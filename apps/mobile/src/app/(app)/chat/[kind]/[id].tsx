@@ -8,6 +8,7 @@ import { Send } from 'lucide-react-native';
 import { Button, cn, Input, palette, Text } from '@organizer/ui';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SubHeader } from '@/components/main-screen';
+import { ReportForm } from '@/components/report-form';
 import { useActivity } from '@/lib/activities';
 import {
   useConversation,
@@ -23,6 +24,7 @@ import {
 import { errorMessageKey } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
 import { useTribe } from '@/lib/tribes';
+import { useReport } from '@/lib/admin';
 import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
 
@@ -34,11 +36,13 @@ export default function ChatScreen() {
   const me = session?.user.id;
   const conversation = useConversation(kind, id);
   const conversationId = conversation.data?.id;
+  const organizationId = conversation.data?.organization_id;
   const messages = useMessages(conversationId);
   const send = useSendMessage(conversationId);
   const edit = useEditMessage(conversationId);
   const del = useDeleteMessage(conversationId);
   const report = useReportMessage();
+  const userReport = useReport();
   const tribe = useTribe(kind === 'tribe' ? id : undefined);
   const activity = useActivity(kind === 'activity' ? id : undefined);
   useMarkRead(conversationId);
@@ -48,6 +52,7 @@ export default function ChatScreen() {
   const [editing, setEditing] = useState<ChatMessage | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
   const [reporting, setReporting] = useState<ChatMessage | null>(null);
+  const [reportingMessageId, setReportingMessageId] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
 
@@ -135,6 +140,19 @@ export default function ChatScreen() {
                             <Text>{t('chat:reportMessage')}</Text>
                           </Button>
                         ) : null}
+                        {!mine && organizationId ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onPress={() => {
+                              userReport.reset();
+                              setReportingMessageId(m.id);
+                              setMenu(null);
+                            }}
+                          >
+                            <Text>{t('common:report.person')}</Text>
+                          </Button>
+                        ) : null}
                       </View>
                     ) : null}
                     {reporting?.id === m.id ? (
@@ -153,6 +171,23 @@ export default function ChatScreen() {
                           </View>
                         </View>
                       )
+                    ) : null}
+                    {reportingMessageId === m.id && organizationId ? (
+                      <ReportForm
+                        label={t('common:report.person')}
+                        loading={userReport.isPending}
+                        error={userReport.error}
+                        done={userReport.isSuccess}
+                        onCancel={() => setReportingMessageId(null)}
+                        onSubmit={(reason) =>
+                          userReport.mutate({
+                            orgId: organizationId,
+                            subjectType: 'user',
+                            subjectId: m.author_id,
+                            reason,
+                          })
+                        }
+                      />
                     ) : null}
                   </View>
                 );

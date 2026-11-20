@@ -43,6 +43,7 @@
   },
   "report": {
     "title": "Prijavi",
+    "person": "Prijavi osobu",
     "reason": "Šta nije u redu?",
     "send": "Pošalji prijavu",
     "sent": "Hvala, moderatori će pogledati."

@@ -10,7 +10,7 @@ import { ConfirmButton } from '@/components/confirm-button';
 import { nsKey } from '@/components/details-fields';
 import { LoadingScreen } from '@/components/loading-screen';
 import { MemberPicker } from '@/components/member-picker';
-import { ReportForm } from '@/components/report-form';
+import { ReportForm, ReportablePerson } from '@/components/report-form';
 import { Screen } from '@/components/screen';
 import {
   useActivity,
@@ -43,7 +43,9 @@ export default function ActivityScreen() {
   const decide = useDecideParticipation(id);
   const remove = useRemoveActivity(id);
   const report = useReport();
+  const userReport = useReport();
   const org = useMyOrg();
+  const [reportingUserId, setReportingUserId] = useState<string | null>(null);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/(app)'));
 
@@ -70,6 +72,21 @@ export default function ActivityScreen() {
   const active = me.status === 'going' || me.status === 'waitlisted' || me.status === 'requested';
   const location = a.location as { kind?: string; name?: string } | null;
   const mutationError = join.error ?? leave.error ?? cancel.error ?? decide.error ?? remove.error;
+  const reportPerson = org.data
+    ? {
+        currentUserId: me.userId,
+        selectedUserId: reportingUserId,
+        onSelect: (userId: string) => {
+          userReport.reset();
+          setReportingUserId(userId);
+        },
+        onCancel: () => setReportingUserId(null),
+        onSubmit: (userId: string, reason: string) => userReport.mutate({ orgId: a.organization_id, subjectType: 'user', subjectId: userId, reason }),
+        loading: userReport.isPending,
+        error: userReport.error,
+        done: userReport.isSuccess,
+      }
+    : undefined;
 
   return (
     <Screen>
@@ -154,8 +171,8 @@ export default function ActivityScreen() {
       <DetailsCard data={data} />
 
       <Card>
-        <PeopleList title={`${t('activities:detail.going')} (${going.length}${a.max_participants ? `/${a.max_participants}` : ''})`} people={going} />
-        {waitlisted.length ? <PeopleList title={`${t('activities:detail.waitlist')} (${waitlisted.length})`} people={waitlisted} /> : null}
+        <PeopleList title={`${t('activities:detail.going')} (${going.length}${a.max_participants ? `/${a.max_participants}` : ''})`} people={going} reportPerson={reportPerson} />
+        {waitlisted.length ? <PeopleList title={`${t('activities:detail.waitlist')} (${waitlisted.length})`} people={waitlisted} reportPerson={reportPerson} /> : null}
         {me.isHost && requested.length ? (
           <View className="gap-2">
             <Text variant="label">
@@ -174,7 +191,7 @@ export default function ActivityScreen() {
             ))}
           </View>
         ) : null}
-        {a.visibility === 'invite' ? <PeopleList title={`${t('activities:detail.invited')} (${data.invited.length})`} people={data.invited} /> : null}
+        {a.visibility === 'invite' ? <PeopleList title={`${t('activities:detail.invited')} (${data.invited.length})`} people={data.invited} reportPerson={reportPerson} /> : null}
       </Card>
 
       {!closed && (me.isHost || me.isInvited) ? <InviteMore data={data} /> : null}
@@ -202,11 +219,21 @@ export default function ActivityScreen() {
   );
 }
 
-function PeopleList({ title, people }: { title: string; people: { userId: string; displayName: string }[] }) {
+function PeopleList({
+  title,
+  people,
+  reportPerson,
+}: {
+  title: string;
+  people: { userId: string; displayName: string }[];
+  reportPerson?: Omit<Parameters<typeof ReportablePerson>[0], 'userId' | 'displayName'>;
+}) {
   return (
     <View className="gap-1">
       <Text variant="label">{title}</Text>
-      {people.length ? <Text>{people.map((p) => p.displayName).join(', ')}</Text> : <Text variant="muted">-</Text>}
+      {people.length
+        ? people.map((p) => <ReportablePerson key={p.userId} userId={p.userId} displayName={p.displayName} {...reportPerson} />)
+        : <Text variant="muted">-</Text>}
     </View>
   );
 }
