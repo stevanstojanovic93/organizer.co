@@ -59,7 +59,7 @@ if ! has_secret NOTIFICATION_WEBHOOK_SECRET; then
   set_secret NOTIFICATION_WEBHOOK_SECRET "$(openssl rand -hex 32)"
 fi
 if [ "$ENV_NAME" = dev ] && ! has_secret DEMO_USER_PASSWORD; then
-  pw="$(openssl rand -base64 18 | tr -d '/+=')"
+  pw="Aa0$(openssl rand -hex 24)"
   set_secret DEMO_USER_PASSWORD "$pw"
   echo "    Demo account password (save it, shown once): $pw"
 fi
