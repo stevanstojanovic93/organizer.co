@@ -83,14 +83,12 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      - run: supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
-
       - name: Back up before migrating (production)
         if: inputs.environment == 'prod'
         run: |
           mkdir -p backup
-          supabase db dump --linked -f backup/schema.sql
-          supabase db dump --linked --data-only -f backup/data.sql
+          supabase db dump --remote="$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" -f backup/schema.sql
+          supabase db dump --remote="$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --data-only -f backup/data.sql
       - name: Keep the backup for 30 days
         if: inputs.environment == 'prod'
         uses: actions/upload-artifact@v7
@@ -100,14 +98,14 @@ jobs:
           retention-days: 30
 
       - name: Apply migrations
-        run: supabase db push --linked --include-all
+        run: supabase db push --remote="$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --include-all --yes
 
       - name: Deploy Edge Functions
-        run: supabase functions deploy --project-ref "$PROJECT_REF"
+        run: supabase functions deploy --remote="$PROJECT_REF" --yes
 
       - name: Edge Function secrets
         run: >
-          supabase secrets set --project-ref "$PROJECT_REF"
+          supabase secrets set --remote="$PROJECT_REF" --yes
           APP_ENV=${{ inputs.environment }}
           SENTRY_DSN=${{ vars.SENTRY_DSN }}
           NOTIFICATION_WEBHOOK_SECRET=${{ secrets.NOTIFICATION_WEBHOOK_SECRET }}
