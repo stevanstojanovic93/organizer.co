@@ -21,7 +21,7 @@
   },
   "visibility": {
     "organization": "Everyone in the company",
-    "tribe": "Tribe members",
+    "tribe": "Group members",
     "invite": "Invited people"
   },
   "fields": {
@@ -110,8 +110,8 @@
     "removeCoHost": "Remove"
   },
   "chat": "Chat",
-  "tribe": "Tribe",
-  "noTribe": "No tribe (whole company)",
+  "tribe": "Group",
+  "noTribe": "No group (whole company)",
   "report": "Report activity",
   "propose": {
     "link": "Don't see yours? Propose a new type",

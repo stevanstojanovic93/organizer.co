@@ -21,7 +21,7 @@
   },
   "visibility": {
     "organization": "Svi u kompaniji",
-    "tribe": "Članovi plemena",
+    "tribe": "Članovi grupe",
     "invite": "Pozvane osobe"
   },
   "fields": {
@@ -110,8 +110,8 @@
     "removeCoHost": "Ukloni"
   },
   "chat": "Chat",
-  "tribe": "Pleme",
-  "noTribe": "Bez plemena (cela kompanija)",
+  "tribe": "Grupa",
+  "noTribe": "Bez grupe (cela kompanija)",
   "report": "Prijavi aktivnost",
   "propose": {
     "link": "Ne vidiš svoju? Predloži novu vrstu",

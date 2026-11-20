@@ -53,11 +53,11 @@
     "reportedBy": "Prijavio/la {name}",
     "subject": {
       "activity": "Aktivnost",
-      "tribe": "Pleme",
+      "tribe": "Grupa",
       "user": "Osoba",
       "message": "Poruka"
     },
-    "archiveTribe": "Arhiviraj pleme"
+    "archiveTribe": "Arhiviraj grupu"
   },
   "admin": {
     "title": "Administracija",
@@ -103,7 +103,7 @@
     "planHint": "Plaćeni paketi još nisu dostupni.",
     "features": {
       "chat": "Chat",
-      "tribes": "Plemena",
+      "tribes": "Grupe",
       "activities": "Aktivnosti",
       "custom_activity_types": "Sopstvene vrste aktivnosti",
       "analytics": "Analitika",
