@@ -7,7 +7,7 @@ import { LoadingScreen } from '@/components/loading-screen';
 import { MainScreen } from '@/components/main-screen';
 import { errorMessageKey } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
-import { notificationTarget, useMarkNotificationsRead, useNotifications } from '@/lib/notifications';
+import { chatNotificationName, notificationTarget, useMarkNotificationsRead, useNotifications } from '@/lib/notifications';
 
 export default function Inbox() {
   const { t } = useTranslation(['settings', 'notifications', 'errors']);
@@ -51,7 +51,7 @@ export default function Inbox() {
                   {!n.read_at ? <View className="mt-2 h-2 w-2 rounded-full bg-primary" /> : null}
                   <View className="flex-1 gap-1">
                     <Text variant="small">{t(`notifications:${n.type}.title`, { defaultValue: n.type })}</Text>
-                    <Text variant="muted">{t(`notifications:${n.type}.body`, { defaultValue: '' })}</Text>
+                    <Text variant="muted">{chatNotificationName(n) ?? t(`notifications:${n.type}.body`, { defaultValue: '' })}</Text>
                     <Text variant="muted" className="text-xs">
                       {formatDateTime(n.created_at)}
                     </Text>

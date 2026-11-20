@@ -1,4 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { randomUUID } from 'expo-crypto';
+import { File } from 'expo-file-system';
+import type { ImagePickerAsset } from 'expo-image-picker';
 
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
@@ -53,5 +56,72 @@ export function useUpdateProfile(orgId: string | undefined) {
       void qc.invalidateQueries({ queryKey: ['my-profile'] });
       void qc.invalidateQueries({ queryKey: ['org-members'] });
     },
+  });
+}
+
+const maxAvatarBytes = 2 * 1024 * 1024;
+const avatarUrlLifetime = 60 * 60;
+
+function avatarFormat(buffer: ArrayBuffer) {
+  const header = new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 12));
+  if (header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff) return { extension: 'jpg', contentType: 'image/jpeg' };
+  if ([137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => header[index] === byte)) {
+    return { extension: 'png', contentType: 'image/png' };
+  }
+  if (String.fromCharCode(...header.slice(0, 4)) === 'RIFF' && String.fromCharCode(...header.slice(8)) === 'WEBP') {
+    return { extension: 'webp', contentType: 'image/webp' };
+  }
+  throw new Error('avatar_format');
+}
+
+export function useAvatarUrl(path: string | null) {
+  const { session } = useAuth();
+  const me = session?.user.id;
+  return useQuery({
+    queryKey: ['profile-avatar', me, path],
+    enabled: !!me && !!path,
+    queryFn: async () => (await ok(supabase.storage.from('avatars').createSignedUrl(path!, avatarUrlLifetime)))?.signedUrl ?? null,
+    staleTime: 45 * 60 * 1000,
+    refetchInterval: 45 * 60 * 1000,
+  });
+}
+
+export function useUpdateAvatar() {
+  const { session } = useAuth();
+  const qc = useQueryClient();
+  const me = session?.user.id;
+  return useMutation({
+    mutationFn: async (asset: ImagePickerAsset | null) => {
+      if (!me) throw new Error('missing_session');
+      const profile = () => supabase.from('profiles').select('avatar_path').eq('id', me).single();
+      const previous = await ok(profile());
+      if (!previous) throw new Error('missing_profile');
+      const oldPath = previous.avatar_path;
+      const storage = supabase.storage.from('avatars');
+      let newPath: string | null = null;
+      if (asset) {
+        if ((asset.fileSize ?? asset.file?.size ?? 0) > maxAvatarBytes) throw new Error('avatar_size');
+        const bytes = await (asset.file ?? new File(asset.uri)).arrayBuffer();
+        if (bytes.byteLength > maxAvatarBytes) throw new Error('avatar_size');
+        const { extension, contentType } = avatarFormat(bytes);
+        newPath = `${me}/${randomUUID()}.${extension}`;
+        await ok(storage.upload(newPath, bytes, { contentType }));
+      }
+
+      const update = supabase.from('profiles').update({ avatar_path: newPath }).eq('id', me);
+      const { data, error } = await (oldPath === null ? update.is('avatar_path', null) : update.eq('avatar_path', oldPath))
+        .select('avatar_path')
+        .maybeSingle();
+      if (!data || error) {
+        // The server may already have committed the new path if the connection dropped.
+        const { data: current, error: readError } = await profile();
+        if (readError || current?.avatar_path !== newPath) {
+          if (!readError && newPath) await storage.remove([newPath]);
+          throw error ?? readError ?? new Error('avatar_conflict');
+        }
+      }
+      if (oldPath?.startsWith(`${me}/`)) await storage.remove([oldPath]);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['my-profile', me] }),
   });
 }

@@ -1,19 +1,30 @@
+import { useState } from 'react';
+import { View } from 'react-native';
 import { Redirect, Stack, usePathname } from 'expo-router';
 
+import { ChatNotificationBanner } from '@/components/chat-notification-banner';
 import { LoadingScreen } from '@/components/loading-screen';
 import { Onboarding } from '@/components/onboarding';
 import { useMemberships } from '@/lib/org';
-import { useNotificationsRealtime } from '@/lib/notifications';
+import { useNotificationsRealtime, type Notification } from '@/lib/notifications';
 import { useAuth } from '@/providers/auth-provider';
 
 export default function AppLayout() {
   const { session, loading } = useAuth();
   const pathname = usePathname();
-  useNotificationsRealtime();
+  const [notice, setNotice] = useState<Notification | null>(null);
+  useNotificationsRealtime(setNotice);
   if (loading) return <LoadingScreen />;
   // Not signed in: sign in first, then come back to this page.
   if (!session) return <Redirect href={pathname && pathname !== '/' ? { pathname: '/(auth)/sign-in', params: { next: pathname } } : '/(auth)/sign-in'} />;
-  return <SignedIn pathname={pathname} />;
+  return (
+    <View className="flex-1">
+      <SignedIn pathname={pathname} />
+      {notice?.user_id === session.user.id ? (
+        <ChatNotificationBanner key={notice.id} notification={notice} pathname={pathname} />
+      ) : null}
+    </View>
+  );
 }
 
 function SignedIn({ pathname }: { pathname: string }) {

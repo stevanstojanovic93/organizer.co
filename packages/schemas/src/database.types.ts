@@ -1348,8 +1348,16 @@ export type Database = {
         Args: { p_org: string; p_user: string };
         Returns: undefined;
       };
+      remove_reported_message: {
+        Args: { p_message: string };
+        Returns: undefined;
+      };
       remove_tribe_member: {
         Args: { p_ban?: boolean; p_tribe: string; p_user: string };
+        Returns: undefined;
+      };
+      set_chat_view: {
+        Args: { p_conversation: string; p_message?: string; p_view: string; p_viewing: boolean };
         Returns: undefined;
       };
       set_member_role: {

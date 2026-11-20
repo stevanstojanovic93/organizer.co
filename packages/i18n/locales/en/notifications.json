@@ -1,4 +1,8 @@
 {
+  "chat_message": {
+    "title": "New chat message",
+    "body": "Open the chat to read it."
+  },
   "tribe_join_request": {
     "title": "New request to join your tribe",
     "body": "Someone wants to join. Open the tribe to decide."

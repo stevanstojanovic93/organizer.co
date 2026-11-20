@@ -2,6 +2,7 @@
   "placeholder": "Message",
   "send": "Send",
   "edited": "edited",
+  "seen": "Seen",
   "deleted": "Message deleted",
   "reportMessage": "Report message",
   "empty": "No messages yet. Say hi!",

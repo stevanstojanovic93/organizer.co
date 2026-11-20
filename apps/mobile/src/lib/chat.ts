@@ -1,4 +1,7 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { randomUUID } from 'expo-crypto';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { Tables } from '@organizer/schemas';
@@ -33,10 +36,10 @@ export function useMessages(conversationId: string | undefined) {
   const qc = useQueryClient();
   const key = ['messages', conversationId];
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (!conversationId) return;
     const channel = supabase
-      .channel(`messages:${conversationId}`)
+      .channel(`messages:${conversationId}:${randomUUID()}`)
       .on(
         'postgres_changes',
         {
@@ -49,11 +52,20 @@ export function useMessages(conversationId: string | undefined) {
           void qc.invalidateQueries({ queryKey: ['messages', conversationId] });
         },
       )
-      .subscribe();
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'conversation_members', filter: `conversation_id=eq.${conversationId}` },
+        () => void qc.invalidateQueries({ queryKey: ['chat-read-receipts', conversationId] }),
+      )
+      .subscribe((status) => {
+        if (status !== 'SUBSCRIBED') return;
+        void qc.invalidateQueries({ queryKey: ['messages', conversationId] });
+        void qc.invalidateQueries({ queryKey: ['chat-read-receipts', conversationId] });
+      });
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [conversationId, qc]);
+  }, [conversationId, qc]));
 
   return useQuery({
     queryKey: key,
@@ -61,7 +73,8 @@ export function useMessages(conversationId: string | undefined) {
     queryFn: async (): Promise<ChatMessage[]> => {
       const rows =
         (await ok(
-          supabase.from('messages').select('*').eq('conversation_id', conversationId!).order('created_at', { ascending: false }).limit(200),
+          supabase.from('messages').select('*').eq('conversation_id', conversationId!)
+            .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(200),
         )) ?? [];
       const names = await profileNames(rows.map((r) => r.author_id));
       return rows.reverse().map((r) => ({ ...r, authorName: names.get(r.author_id) ?? '?' }));
@@ -69,16 +82,72 @@ export function useMessages(conversationId: string | undefined) {
   });
 }
 
-export function useMarkRead(conversationId: string | undefined) {
+export function useReadReceipts(conversationId: string | undefined) {
   const { session } = useAuth();
+  const me = session?.user.id;
+  return useQuery({
+    queryKey: ['chat-read-receipts', conversationId, me],
+    enabled: !!conversationId && !!me,
+    queryFn: async () => {
+      const latest = await ok(supabase.from('conversation_members')
+        .select('last_read_at')
+        .eq('conversation_id', conversationId!)
+        .neq('user_id', me!)
+        .not('last_read_at', 'is', null)
+        .order('last_read_at', { ascending: false })
+        .limit(1)
+        .maybeSingle());
+      return latest?.last_read_at ?? null;
+    },
+  });
+}
+
+export function useChatView(conversationId: string | undefined, latestMessageId: string | undefined) {
+  const qc = useQueryClient();
+  const [viewId] = useState(randomUUID);
+  const [focused, setFocused] = useState(false);
+  const [foreground, setForeground] = useState(AppState.currentState === 'active');
+  const latestMessage = useRef<string | undefined>(undefined);
+  const queue = useRef(Promise.resolve());
+  const viewing = focused && foreground;
+
+  useFocusEffect(useCallback(() => {
+    setFocused(true);
+    return () => setFocused(false);
+  }, []));
+
   useEffect(() => {
-    if (!conversationId || !session) return;
-    void supabase
-      .from('conversation_members')
-      .update({ last_read_at: new Date().toISOString() })
-      .eq('conversation_id', conversationId)
-      .eq('user_id', session.user.id);
-  }, [conversationId, session]);
+    const listener = AppState.addEventListener('change', (state) => setForeground(state === 'active'));
+    return () => listener.remove();
+  }, []);
+
+  const recordView = useCallback((open: boolean, messageId?: string) => {
+    if (!conversationId) return;
+    // Keep a late heartbeat from reopening the view after the close request.
+    queue.current = queue.current.then(async () => {
+      const { error } = await supabase.rpc('set_chat_view', {
+        p_conversation: conversationId,
+        p_view: viewId,
+        p_viewing: open,
+        p_message: messageId,
+      });
+      if (messageId && !error) void qc.invalidateQueries({ queryKey: ['notifications'] });
+    }).catch(() => undefined);
+  }, [conversationId, viewId, qc]);
+
+  useEffect(() => {
+    latestMessage.current = latestMessageId;
+    if (viewing) recordView(true, latestMessageId);
+  }, [latestMessageId, recordView, viewing]);
+
+  useEffect(() => {
+    if (!conversationId || !viewing) return;
+    const heartbeat = setInterval(() => recordView(true, latestMessage.current), 25_000);
+    return () => {
+      clearInterval(heartbeat);
+      recordView(false);
+    };
+  }, [conversationId, recordView, viewing]);
 }
 
 function useChatMutation<TVars>(conversationId: string | undefined, fn: (vars: TVars) => Promise<unknown>) {

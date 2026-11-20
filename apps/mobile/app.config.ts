@@ -49,6 +49,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-router',
     'expo-localization',
     'expo-secure-store',
+    ['expo-image-picker', { cameraPermission: false, microphonePermission: false }],
     ['expo-notifications', { color: BRAND_ANTHRACITE }],
     [
       'expo-splash-screen',

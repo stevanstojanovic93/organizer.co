@@ -1,8 +1,9 @@
-import { TextInput, type TextInputProps } from 'react-native';
+import type { ComponentPropsWithRef } from 'react';
+import { TextInput } from 'react-native';
 
 import { cn } from '../lib/cn';
 
-export type InputProps = TextInputProps & { className?: string; invalid?: boolean };
+export type InputProps = ComponentPropsWithRef<typeof TextInput> & { className?: string; invalid?: boolean };
 
 export function Input({ className, invalid, editable = true, ...props }: InputProps) {
   return (

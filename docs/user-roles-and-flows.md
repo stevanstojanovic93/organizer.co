@@ -60,7 +60,7 @@ Roles inside a tribe or an activity apply on top of the org role:
 | Post an activity for the tribe | yes | yes | yes |
 | Accept or decline join requests | no | yes | yes |
 | Remove or ban a member | no | members only | anyone except the leader |
-| Delete any tribe chat message | no | yes | yes |
+| Delete own tribe chat message | yes | yes | yes |
 | Remove a reported tribe activity | no | yes | yes |
 | Promote / demote moderators | no | no | yes |
 | Edit tribe details, join policy, listing | no | no | yes |
@@ -73,7 +73,8 @@ Roles inside a tribe or an activity apply on top of the org role:
 | Add own food order | yes | yes | yes |
 | Edit the activity, invite people, write private details | no | yes | yes |
 | Accept or decline join requests | no | yes | yes |
-| Delete any activity chat message or any order | no | yes | yes |
+| Delete own activity chat message | yes | yes | yes |
+| Delete any food order | no | yes | yes |
 | Add or remove co-hosts | no | no | yes |
 | Cancel or delete the activity | no | no | yes |
 | Leave the activity | yes | yes | no (cancel instead) |
@@ -181,7 +182,7 @@ An optional note goes with the join. Every host is notified ("joined" or "join r
 
 **Re-joining.** Someone who left or was declined can join again; the same checks apply and they go to the back of any waitlist.
 
-**Chat.** One conversation per tribe and per activity. Members are added and removed automatically: active tribe members, and an activity's hosts plus everyone going (not waitlisted or requested). Members can send messages (max 4,000 characters, max 20 per minute), reply to a message, edit their own, delete their own (leaves a tombstone), mute the conversation and mark it read. Messages, participant counts and notifications update live.
+**Chat.** One conversation per tribe and per activity. Members are added and removed automatically: active tribe members, and an activity's hosts plus everyone going (not waitlisted or requested). Members can send messages (max 4,000 characters, max 20 per minute), reply, edit their own messages, and delete their own messages. A deleted message leaves a placeholder. An outgoing message shows **Seen** once another member opens it. New messages notify members who are away from that chat. Opening the chat marks its displayed messages and corresponding notifications as read.
 
 **Food order activities.** Everyone going adds their own order (item, note, price, currency; default RSD), edits and deletes it. Everyone who can see the activity sees all orders. Hosts can delete any order.
 
@@ -238,8 +239,6 @@ The main host owns the activity's lifecycle; co-hosts help run it but can't canc
 
 **Delete** (main host only, any time). Soft-deletes the activity: it disappears for everyone and the audit log records it. Moderators can also delete it, but only after a report (see moderator flows); the host is then notified.
 
-**Moderate the activity chat** (host or co-host). Delete any message in it.
-
 **Food orders** (host or co-host). Delete any order, e.g. a duplicate.
 
 ## Tribe flows
@@ -271,7 +270,7 @@ Tribes are interest groups inside an org. Any full member creates one without ap
 
 **Edit (leader only).** Name, description, cover, join policy, listing, status. Leadership and organization can't be changed by editing.
 
-**Tribe activities.** Any tribe member can post an activity with visibility `tribe`; only tribe members see it. The leader and moderators can delete any message in the tribe chat, and can remove a tribe activity after it has been reported.
+**Tribe activities.** Any tribe member can post an activity with visibility `tribe`; only tribe members see it. The leader and moderators can remove a tribe activity after it has been reported.
 
 **Automatic handover.** When the leader leaves or is removed from the org, leadership passes to the longest-serving tribe moderator, then the longest-serving member, who is notified. A tribe with no one left is archived.
 
@@ -283,7 +282,7 @@ Moderators never pre-approve content: they act only on reported items and on pen
 
 - **Pending members.** Approve → the person becomes active. Reject → the membership is deleted. No pending membership → "no pending membership". Both are audited.
 - **Reports queue.** Sees every report in the org. Marks each `actioned` or `dismissed`; reopening isn't allowed. Audited.
-- **Reported messages.** Can delete a message only while it has an open report. Deleting marks its reports actioned and is audited. A message with no report can't be touched by an org moderator unless they also host the activity or lead/moderate the tribe.
+- **Reported messages.** Organization moderators can remove a message from the moderation queue while it has an open report. Removal closes its reports and writes an audit entry.
 - **Reported activities.** Can delete an activity only while it has an open report. Its reports become actioned, the host is notified, and the audit log records it.
 - **Visibility.** Sees every non-private activity (drafts included) and every tribe (unlisted included). A private activity becomes visible to them only while it has an open report.
 
@@ -356,7 +355,7 @@ Every flow in this document now has a screen. Paid plans are shown but not purch
 | Moderation: open reports (handle, dismiss, remove activity, delete message), approve pending members | Done | Done |
 | Admin: members and roles, invitations (one-time link), offices, email domains + DNS verification, activity type proposals, audit log | Done | Done |
 | Accept an invitation link (`/invite/<token>`) | Done | Done |
-| Profile: name, department, office; settings | Done | Done |
+| Profile: photo, name, department, office; settings | Done | Done |
 | Onboarding: create an organization, waiting for approval, suspended notice | Done | Done |
 | Invitation emails (Supabase Auth mailer via `send-invite`) | Done | Done |
 | Organization switcher | Done | Done |
