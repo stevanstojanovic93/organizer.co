@@ -27,7 +27,8 @@
       "moderator": "Moderator",
       "member": "Member",
       "guest": "Guest"
-    }
+    },
+    "organization": "Organization"
   },
   "moderation": {
     "title": "Moderation",
@@ -48,7 +49,8 @@
       "tribe": "Tribe",
       "user": "Person",
       "message": "Message"
-    }
+    },
+    "archiveTribe": "Archive tribe"
   },
   "admin": {
     "title": "Administration",
@@ -58,7 +60,8 @@
       "offices": "Offices",
       "domains": "Domains",
       "types": "Activity types",
-      "audit": "Audit log"
+      "audit": "Audit log",
+      "plan": "Plan"
     },
     "changeRole": "Role",
     "removeMember": "Remove from organization",
@@ -81,12 +84,42 @@
     "noPendingTypes": "No activity types waiting for approval.",
     "proposedBy": "Proposed by {name}",
     "pending": "pending approval",
-    "suspended": "suspended"
+    "suspended": "suspended",
+    "suspend": "Suspend",
+    "suspendHint": "They lose access until restored. Their spots are freed and activities they host are cancelled.",
+    "restore": "Restore access",
+    "sendEmail": "Email the invitation",
+    "emailSent": "Invitation sent to {email}.",
+    "planCurrent": "Current plan: {plan}",
+    "planActive": "Current",
+    "planSoon": "Coming soon",
+    "planHint": "Paid plans are not available yet.",
+    "features": {
+      "chat": "Chat",
+      "tribes": "Tribes",
+      "activities": "Activities",
+      "custom_activity_types": "Custom activity types",
+      "analytics": "Analytics",
+      "slack_teams_bot": "Slack and Teams bot",
+      "saml_sso": "SAML single sign-on",
+      "scim": "SCIM provisioning"
+    }
   },
   "invite": {
     "title": "Invitation",
     "accept": "Accept invitation",
     "accepted": "Welcome! You joined the organization.",
     "signInFirst": "Sign in with the invited email address, then open the link again."
+  },
+  "onboarding": {
+    "title": "Welcome to Organizer.co",
+    "pending": "Your request to join {org} is waiting for a moderator.",
+    "suspended": "Your access to {org} is suspended. Contact an administrator.",
+    "noOrg": "You're not in an organization yet.",
+    "inviteHint": "Got an invitation? Open the link from the email and accept it.",
+    "createTitle": "Start an organization",
+    "createHint": "You become its owner and can invite colleagues.",
+    "orgName": "Organization name",
+    "create": "Create organization"
   }
 }

@@ -1232,6 +1232,10 @@ export type Database = {
         Args: { p_tribe: string; p_users: string[] };
         Returns: number;
       };
+      archive_tribe: {
+        Args: { p_reason?: string; p_tribe: string };
+        Returns: undefined;
+      };
       can_invite_to_activity: { Args: { activity: string }; Returns: boolean };
       can_view_activity: { Args: { activity: string }; Returns: boolean };
       can_view_tribe: { Args: { tribe: string }; Returns: boolean };
@@ -1322,6 +1326,16 @@ export type Database = {
       };
       leave_activity: { Args: { p_activity: string }; Returns: undefined };
       leave_tribe: { Args: { p_tribe: string }; Returns: undefined };
+      my_memberships: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          joined_at: string;
+          name: string;
+          organization_id: string;
+          role: Database["public"]["Enums"]["org_role"];
+          status: Database["public"]["Enums"]["member_status"];
+        }[];
+      };
       remove_activity: {
         Args: { p_activity: string; p_reason?: string };
         Returns: undefined;
@@ -1342,6 +1356,14 @@ export type Database = {
         Args: {
           p_org: string;
           p_role: Database["public"]["Enums"]["org_role"];
+          p_user: string;
+        };
+        Returns: undefined;
+      };
+      set_member_status: {
+        Args: {
+          p_org: string;
+          p_status: Database["public"]["Enums"]["member_status"];
           p_user: string;
         };
         Returns: undefined;

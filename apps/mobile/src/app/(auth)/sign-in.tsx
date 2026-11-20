@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import * as Linking from 'expo-linking';
+import { useLocalSearchParams } from 'expo-router';
 
 import { Button, Card, CardContent, Input, Text } from '@organizer/ui';
 import { Screen } from '@/components/screen';
@@ -15,6 +16,7 @@ type FormValues = z.infer<typeof schema>;
 
 export default function SignIn() {
   const { t } = useTranslation(['auth', 'errors', 'common']);
+  const { next } = useLocalSearchParams<{ next?: string }>();
   const [sent, setSent] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const { control, handleSubmit, formState } = useForm<FormValues>({ defaultValues: { email: '' } });
@@ -28,7 +30,7 @@ export default function SignIn() {
     }
     const { error } = await supabase.auth.signInWithOtp({
       email: parsed.data.email.trim().toLowerCase(),
-      options: { emailRedirectTo: Linking.createURL('auth-callback'), shouldCreateUser: true },
+      options: { emailRedirectTo: Linking.createURL('auth-callback', next ? { queryParams: { next } } : undefined), shouldCreateUser: true },
     });
     if (error) setErrorKey(errorMessageKey(error));
     else setSent(true);

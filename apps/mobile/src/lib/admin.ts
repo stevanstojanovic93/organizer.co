@@ -303,11 +303,12 @@ export function usePendingActivityTypes(orgId: string | undefined) {
     enabled: !!orgId,
     queryFn: async () => {
       const rows = await ok(
-        supabase.from('activity_types').select('id, key, created_by, created_at').eq('organization_id', orgId!).eq('status', 'pending'),
+        supabase.from('activity_types').select('id, key, ui_schema, modules, created_by, created_at').eq('organization_id', orgId!).eq('status', 'pending'),
       );
       const names = await profileNames(rows.map((r) => r.created_by).filter((x): x is string => !!x));
       return rows.map((r) => ({
         ...r,
+        name: ((r.ui_schema ?? {}) as { name?: string }).name ?? r.key,
         proposer: r.created_by ? (names.get(r.created_by) ?? '?') : '?',
       }));
     },
@@ -341,6 +342,43 @@ export function useAuditLog(orgId: string | undefined) {
         ...r,
         actorName: r.actor_id ? (names.get(r.actor_id) ?? '?') : 'system',
       }));
+    },
+  });
+}
+
+export const useSetMemberStatus = (orgId: string | undefined) =>
+  useOrgMutation(memberKeys(orgId), ({ userId, status }: { userId: string; status: 'active' | 'suspended' }) =>
+    ok(supabase.rpc('set_member_status', { p_org: orgId!, p_user: userId, p_status: status })),
+  );
+
+export const useArchiveTribe = (orgId: string | undefined) =>
+  useOrgMutation([['reports', orgId!], ['tribes', orgId!]], ({ tribeId, reason }: { tribeId: string; reason?: string }) =>
+    ok(supabase.rpc('archive_tribe', { p_tribe: tribeId, p_reason: reason })),
+  );
+
+/** Emails the invitation through the send-invite Edge Function (Supabase Auth mailer). */
+export function useSendInviteEmail() {
+  return useMutation({
+    mutationFn: async ({ token, redirectBase }: { token: string; redirectBase: string }) => {
+      const { data, error } = await supabase.functions.invoke<{ sent?: string; error?: string }>('send-invite', { body: { token, redirectBase } });
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export function usePlan(orgId: string | undefined) {
+  return useQuery({
+    queryKey: ['plan', orgId],
+    enabled: !!orgId,
+    queryFn: async () => {
+      const [subscription, plans] = await Promise.all([
+        supabase.from('organization_subscriptions').select('*').eq('organization_id', orgId!).maybeSingle(),
+        supabase.from('plans').select('*').order('sort_order'),
+      ]);
+      if (subscription.error) throw subscription.error;
+      if (plans.error) throw plans.error;
+      return { subscription: subscription.data, plans: plans.data ?? [] };
     },
   });
 }

@@ -112,5 +112,17 @@
   "chat": "Chat",
   "tribe": "Pleme",
   "noTribe": "Bez plemena (cela kompanija)",
-  "report": "Prijavi aktivnost"
+  "report": "Prijavi aktivnost",
+  "propose": {
+    "link": "Ne vidiš svoju? Predloži novu vrstu",
+    "title": "Nova vrsta aktivnosti",
+    "hint": "Administrator će pregledati predlog. Dobićeš obaveštenje.",
+    "adminHint": "Kao administrator odmah dodaješ vrstu.",
+    "name": "Naziv (npr. Društvene igre)",
+    "orders": "Prikupljati porudžbine (kao kod naručivanja hrane)?",
+    "submit": "Pošalji predlog",
+    "add": "Dodaj vrstu",
+    "sent": "Predlog je poslat. Dobićeš obaveštenje kad administrator odluči.",
+    "added": "Dodato. Sada je dostupno pri objavi aktivnosti."
+  }
 }

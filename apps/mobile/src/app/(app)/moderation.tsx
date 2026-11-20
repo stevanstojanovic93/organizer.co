@@ -9,12 +9,14 @@ import { SubHeader } from '@/components/main-screen';
 import { Screen } from '@/components/screen';
 import {
   useAdminMembers,
+  useArchiveTribe,
   useDecideMember,
   useDismissMessageReport,
   useHandleReport,
   useModeratorDeleteMessage,
   useModeratorRemoveActivity,
   useReportQueue,
+  useSetMemberStatus,
   type QueueReport,
 } from '@/lib/admin';
 import { errorMessageKey } from '@/lib/errors';
@@ -66,20 +68,22 @@ export default function Moderation() {
         {queue.error ? <Text role="alert">{t(errorMessageKey(queue.error))}</Text> : null}
         {queue.data?.length === 0 ? <Text variant="muted">{t('settings:moderation.noReports')}</Text> : null}
         {(queue.data ?? []).map((r) => (
-          <ReportCard key={`${r.kind}-${r.id}`} report={r} orgId={orgId} />
+          <ReportCard key={`${r.kind}-${r.id}`} report={r} orgId={orgId} isAdmin={org.data?.role === 'owner' || org.data?.role === 'admin'} />
         ))}
       </View>
     </Screen>
   );
 }
 
-function ReportCard({ report, orgId }: { report: QueueReport; orgId: string | undefined }) {
+function ReportCard({ report, orgId, isAdmin }: { report: QueueReport; orgId: string | undefined; isAdmin: boolean }) {
   const { t } = useTranslation(['settings', 'errors']);
   const handle = useHandleReport(orgId);
   const dismissMessage = useDismissMessageReport(orgId);
   const deleteMessage = useModeratorDeleteMessage(orgId);
   const removeActivity = useModeratorRemoveActivity(orgId);
-  const error = handle.error ?? dismissMessage.error ?? deleteMessage.error ?? removeActivity.error;
+  const archiveTribe = useArchiveTribe(orgId);
+  const suspend = useSetMemberStatus(orgId);
+  const error = handle.error ?? dismissMessage.error ?? deleteMessage.error ?? removeActivity.error ?? archiveTribe.error ?? suspend.error;
 
   return (
     <Card>
@@ -113,6 +117,25 @@ function ReportCard({ report, orgId }: { report: QueueReport; orgId: string | un
         {report.subjectType === 'activity' ? (
           <ConfirmButton size="sm" onConfirm={() => removeActivity.mutate({ activityId: report.subjectId, reason: report.reason })}>
             <Text>{t('settings:moderation.removeActivity')}</Text>
+          </ConfirmButton>
+        ) : null}
+        {report.subjectType === 'tribe' ? (
+          <ConfirmButton size="sm" onConfirm={() => archiveTribe.mutate({ tribeId: report.subjectId, reason: report.reason })}>
+            <Text>{t('settings:moderation.archiveTribe')}</Text>
+          </ConfirmButton>
+        ) : null}
+        {report.subjectType === 'user' && isAdmin ? (
+          <ConfirmButton
+            size="sm"
+            message={t('settings:admin.suspendHint')}
+            onConfirm={() =>
+              suspend.mutate(
+                { userId: report.subjectId, status: 'suspended' },
+                { onSuccess: () => handle.mutate({ id: report.id, status: 'actioned' }) },
+              )
+            }
+          >
+            <Text>{t('settings:admin.suspend')}</Text>
           </ConfirmButton>
         ) : null}
         {report.kind === 'message' && report.messageId ? (

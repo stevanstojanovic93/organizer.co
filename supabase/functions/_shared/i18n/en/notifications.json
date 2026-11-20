@@ -62,5 +62,9 @@
   "tribe_added": {
     "title": "Added to a tribe",
     "body": "You were added to a tribe."
+  },
+  "tribe_archived_by_moderator": {
+    "title": "Tribe archived",
+    "body": "A moderator archived your tribe after a report."
   }
 }

@@ -49,6 +49,10 @@ curl -s http://127.0.0.1:54324/api/v1/message/$ID | python3 -c 'import json,sys,
 ```
 Open the printed URL in the same browser profile that requested the link (PKCE code verifier lives in that browser's storage).
 
+Invitation emails (Administration → Invitations → "Email the invitation") also land in Mailpit. Their link signs the person in through `/auth-callback#access_token=...&next=/invite/<token>` (server-sent links use the implicit flow, handled in `auth-callback.tsx`). Supabase allows one email per address per 60 seconds.
+
+After changing `[auth]` in `supabase/config.toml` (e.g. redirect URLs) run `supabase stop && supabase start`; data is kept.
+
 ## Reset
 
 ```bash

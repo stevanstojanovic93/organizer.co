@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
-import { router } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { detailsSchemaToZod, type Json } from '@organizer/schemas';
@@ -18,7 +18,7 @@ import {
   type JoinPolicy,
 } from '@/lib/activities';
 import { errorMessageKey } from '@/lib/errors';
-import { useMyOrg, useOrgMembers } from '@/lib/org';
+import { useHasFeature, useMyOrg, useOrgMembers } from '@/lib/org';
 import { useTribe } from '@/lib/tribes';
 import { useAuth } from '@/providers/auth-provider';
 
@@ -35,6 +35,7 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
   const types = useActivityTypes(org.data?.id);
   const members = useOrgMembers(org.data?.id);
   const tribe = useTribe(tribeId);
+  const customTypes = useHasFeature(org.data?.id, 'custom_activity_types');
   const create = useCreateActivity();
   const update = useUpdateActivity(existing?.activity.id ?? '');
   const a = existing?.activity;
@@ -61,7 +62,7 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
 
   const type = types.data?.find((x) => x.id === typeId);
   const definition = type?.definition;
-  const privateFields = useMemo(() => new Set(definition?.uiSchema.fields.filter((f) => f.private).map((f) => f.name)), [definition]);
+  const privateFields = new Set(definition?.uiSchema.fields.filter((f) => f.private).map((f) => f.name));
 
   if (org.isLoading || types.isLoading) return <LoadingScreen />;
 
@@ -164,11 +165,18 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
           <Text variant="label">{t('activities:create.chooseType')}</Text>
           <ChoiceChips
             label={t('activities:create.chooseType')}
-            options={(types.data ?? []).map((x) => ({ value: x.id, label: t(`activityTypes:${x.key}.name`, { defaultValue: x.key }) }))}
+            options={(types.data ?? []).map((x) => ({ value: x.id, label: x.name ?? t(`activityTypes:${x.key}.name`, { defaultValue: x.key }) }))}
             value={typeId}
             onChange={chooseType}
             required
           />
+          {customTypes.data ? (
+            <Link href="/(app)/activity-types/propose" asChild>
+              <Button variant="ghost" size="sm" className="self-start">
+                <Text className="text-muted-foreground">{t('activities:propose.link')}</Text>
+              </Button>
+            </Link>
+          ) : null}
         </Card>
       ) : null}
 
@@ -194,15 +202,17 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
             </View>
           </Card>
 
-          <Card>
-            <Text variant="h3">{t('activities:create.typeSpecific', { type: t(`activityTypes:${type.key}.name`) })}</Text>
-            <DetailsFields
-              definition={definition}
-              values={details}
-              onChange={(name, value) => setDetails((d) => ({ ...d, [name]: value }))}
-              errors={errors}
-            />
-          </Card>
+          {definition.uiSchema.fields.length ? (
+            <Card>
+              <Text variant="h3">{t('activities:create.typeSpecific', { type: type.name ?? t(`activityTypes:${type.key}.name`) })}</Text>
+              <DetailsFields
+                definition={definition}
+                values={details}
+                onChange={(name, value) => setDetails((d) => ({ ...d, [name]: value }))}
+                errors={errors}
+              />
+            </Card>
+          ) : null}
 
           <Card>
             <Text variant="h3">{t('activities:create.when')}</Text>

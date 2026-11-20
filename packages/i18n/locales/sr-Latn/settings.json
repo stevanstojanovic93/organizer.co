@@ -27,7 +27,8 @@
       "moderator": "Moderator",
       "member": "Član",
       "guest": "Gost"
-    }
+    },
+    "organization": "Organizacija"
   },
   "moderation": {
     "title": "Moderacija",
@@ -48,7 +49,8 @@
       "tribe": "Pleme",
       "user": "Osoba",
       "message": "Poruka"
-    }
+    },
+    "archiveTribe": "Arhiviraj pleme"
   },
   "admin": {
     "title": "Administracija",
@@ -58,7 +60,8 @@
       "offices": "Kancelarije",
       "domains": "Domeni",
       "types": "Vrste aktivnosti",
-      "audit": "Dnevnik izmena"
+      "audit": "Dnevnik izmena",
+      "plan": "Paket"
     },
     "changeRole": "Uloga",
     "removeMember": "Ukloni iz organizacije",
@@ -81,12 +84,42 @@
     "noPendingTypes": "Nema vrsta aktivnosti koje čekaju odobrenje.",
     "proposedBy": "Predložio/la {name}",
     "pending": "čeka odobrenje",
-    "suspended": "suspendovan"
+    "suspended": "suspendovan",
+    "suspend": "Suspenduj",
+    "suspendHint": "Gubi pristup dok ga ne vratiš. Njegova mesta se oslobađaju, a aktivnosti koje organizuje se otkazuju.",
+    "restore": "Vrati pristup",
+    "sendEmail": "Pošalji pozivnicu mejlom",
+    "emailSent": "Pozivnica je poslata na {email}.",
+    "planCurrent": "Trenutni paket: {plan}",
+    "planActive": "Trenutni",
+    "planSoon": "Uskoro",
+    "planHint": "Plaćeni paketi još nisu dostupni.",
+    "features": {
+      "chat": "Chat",
+      "tribes": "Plemena",
+      "activities": "Aktivnosti",
+      "custom_activity_types": "Sopstvene vrste aktivnosti",
+      "analytics": "Analitika",
+      "slack_teams_bot": "Slack i Teams bot",
+      "saml_sso": "SAML jedinstvena prijava",
+      "scim": "SCIM sinhronizacija korisnika"
+    }
   },
   "invite": {
     "title": "Pozivnica",
     "accept": "Prihvati pozivnicu",
     "accepted": "Dobrodošli! Pridružili ste se organizaciji.",
     "signInFirst": "Prijavi se sa pozvanom email adresom, pa ponovo otvori link."
+  },
+  "onboarding": {
+    "title": "Dobro došli u Organizer.co",
+    "pending": "Vaš zahtev za pridruživanje organizaciji {org} čeka moderatora.",
+    "suspended": "Vaš pristup organizaciji {org} je suspendovan. Obratite se administratoru.",
+    "noOrg": "Još niste ni u jednoj organizaciji.",
+    "inviteHint": "Imate pozivnicu? Otvorite link iz mejla i prihvatite je.",
+    "createTitle": "Osnuj organizaciju",
+    "createHint": "Postaješ vlasnik i možeš da pozoveš kolege.",
+    "orgName": "Naziv organizacije",
+    "create": "Napravi organizaciju"
   }
 }

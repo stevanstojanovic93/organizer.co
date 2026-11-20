@@ -23,8 +23,11 @@ import {
   useInvitations,
   useOffices,
   usePendingActivityTypes,
+  usePlan,
   useRemoveMember,
+  useSendInviteEmail,
   useSetMemberRole,
+  useSetMemberStatus,
   useVerifyDomain,
   type AdminMember,
   type OrgRole,
@@ -34,8 +37,8 @@ import { formatDateTime } from '@/lib/format';
 import { useMyOrg } from '@/lib/org';
 import { useAuth } from '@/providers/auth-provider';
 
-type Section = 'members' | 'invites' | 'offices' | 'domains' | 'types' | 'audit';
-const sections: Section[] = ['members', 'invites', 'offices', 'domains', 'types', 'audit'];
+type Section = 'members' | 'invites' | 'offices' | 'domains' | 'types' | 'plan' | 'audit';
+const sections: Section[] = ['members', 'invites', 'offices', 'domains', 'types', 'plan', 'audit'];
 
 function ErrorText({ error }: { error: unknown }) {
   const { t } = useTranslation(['errors']);
@@ -74,6 +77,7 @@ export default function Admin() {
       {section === 'offices' ? <Offices orgId={orgId} /> : null}
       {section === 'domains' ? <Domains orgId={orgId} /> : null}
       {section === 'types' ? <Types orgId={orgId} /> : null}
+      {section === 'plan' ? <Plan orgId={orgId} /> : null}
       {section === 'audit' ? <Audit orgId={orgId} /> : null}
     </Screen>
   );
@@ -90,13 +94,14 @@ function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
   const members = useAdminMembers(orgId);
   const setRole = useSetMemberRole(orgId);
   const remove = useRemoveMember(orgId);
+  const setStatus = useSetMemberStatus(orgId);
   const [open, setOpen] = useState<string | null>(null);
 
   const canManage = (m: AdminMember) => m.userId !== session?.user.id && (isOwner || (m.role !== 'owner' && m.role !== 'admin'));
 
   return (
     <Card>
-      <ErrorText error={setRole.error ?? remove.error} />
+      <ErrorText error={setRole.error ?? remove.error ?? setStatus.error} />
       {(members.data ?? []).map((m) => (
         <View key={m.userId} className="gap-2 border-b border-border pb-2">
           <View className="flex-row flex-wrap items-center gap-2">
@@ -128,6 +133,16 @@ function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
                 onChange={(role) => role && role !== m.role && setRole.mutate({ userId: m.userId, role })}
                 required
               />
+              {m.status === 'active' ? (
+                <ConfirmButton size="sm" message={t('settings:admin.suspendHint')} onConfirm={() => setStatus.mutate({ userId: m.userId, status: 'suspended' })}>
+                  <Text>{t('settings:admin.suspend')}</Text>
+                </ConfirmButton>
+              ) : null}
+              {m.status === 'suspended' ? (
+                <Button size="sm" variant="outline" onPress={() => setStatus.mutate({ userId: m.userId, status: 'active' })}>
+                  <Text>{t('settings:admin.restore')}</Text>
+                </Button>
+              ) : null}
               <ConfirmButton size="sm" onConfirm={() => remove.mutate(m.userId)}>
                 <Text>{t('settings:admin.removeMember')}</Text>
               </ConfirmButton>
@@ -144,9 +159,10 @@ function Invites({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
   const invitations = useInvitations(orgId);
   const create = useCreateInvitation(orgId);
   const revoke = useDeleteInvitation(orgId);
+  const sendEmail = useSendInviteEmail();
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<OrgRole>('member');
-  const [link, setLink] = useState<{ email: string; url: string } | null>(null);
+  const [link, setLink] = useState<{ email: string; url: string; token: string } | null>(null);
   const options = roleOptions(isOwner, t).filter((o) => o.value !== 'owner');
 
   return (
@@ -165,7 +181,8 @@ function Invites({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
               { email, role },
               {
                 onSuccess: (token) => {
-                  setLink({ email: email.trim(), url: Linking.createURL(`invite/${token as string}`) });
+                  setLink({ email: email.trim(), url: Linking.createURL(`invite/${token as string}`), token: token as string });
+                  sendEmail.reset();
                   setEmail('');
                 },
               },
@@ -180,6 +197,14 @@ function Invites({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
             <Text selectable className="text-sm">
               {link.url}
             </Text>
+            {sendEmail.isSuccess ? (
+              <Text variant="small">{t('settings:admin.emailSent', { email: link.email })}</Text>
+            ) : (
+              <Button size="sm" variant="outline" loading={sendEmail.isPending} onPress={() => sendEmail.mutate({ token: link.token, redirectBase: Linking.createURL('') })}>
+                <Text>{t('settings:admin.sendEmail')}</Text>
+              </Button>
+            )}
+            <ErrorText error={sendEmail.error} />
           </View>
         ) : null}
       </Card>
@@ -308,7 +333,7 @@ function Types({ orgId }: { orgId: string }) {
       {(types.data ?? []).map((x) => (
         <View key={x.id} className="flex-row items-center gap-2">
           <View className="flex-1">
-            <Text>{x.key}</Text>
+            <Text>{x.name}</Text>
             <Text variant="muted">{t('settings:admin.proposedBy', { name: x.proposer })}</Text>
           </View>
           <Button size="sm" onPress={() => decide.mutate({ id: x.id, approve: true })}>
@@ -319,6 +344,37 @@ function Types({ orgId }: { orgId: string }) {
           </Button>
         </View>
       ))}
+    </Card>
+  );
+}
+
+function Plan({ orgId }: { orgId: string }) {
+  const { t } = useTranslation(['settings', 'plans']);
+  const plan = usePlan(orgId);
+  const current = plan.data?.subscription?.plan_key ?? 'free';
+  return (
+    <Card>
+      <Text>{t('settings:admin.planCurrent', { plan: t(`plans:${current}.name`, { defaultValue: current }) })}</Text>
+      {(plan.data?.plans ?? []).map((p) => (
+        <View key={p.key} className="gap-1 border-b border-border pb-2">
+          <View className="flex-row items-center gap-2">
+            <Text variant="small" className="flex-1">
+              {t(`plans:${p.key}.name`, { defaultValue: p.key })}
+            </Text>
+            {p.key === current ? (
+              <Badge>
+                <Text>{t('settings:admin.planActive')}</Text>
+              </Badge>
+            ) : !p.is_active ? (
+              <Badge variant="outline">
+                <Text>{t('settings:admin.planSoon')}</Text>
+              </Badge>
+            ) : null}
+          </View>
+          <Text variant="muted">{p.features.map((f) => t(`settings:admin.features.${f}`, { defaultValue: f })).join(' · ')}</Text>
+        </View>
+      ))}
+      <Text variant="muted">{t('settings:admin.planHint')}</Text>
     </Card>
   );
 }

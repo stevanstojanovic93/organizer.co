@@ -112,5 +112,17 @@
   "chat": "Chat",
   "tribe": "Tribe",
   "noTribe": "No tribe (whole company)",
-  "report": "Report activity"
+  "report": "Report activity",
+  "propose": {
+    "link": "Don't see yours? Propose a new type",
+    "title": "New activity type",
+    "hint": "An administrator will review your proposal. You will get a notification.",
+    "adminHint": "As an administrator you add the type right away.",
+    "name": "Name (e.g. Board games)",
+    "orders": "Collect orders (like a food order)?",
+    "submit": "Send proposal",
+    "add": "Add type",
+    "sent": "Proposal sent. You will be notified when an administrator decides.",
+    "added": "Added. It is now available when posting an activity."
+  }
 }
