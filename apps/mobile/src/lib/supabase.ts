@@ -1,5 +1,6 @@
 import { AppState, Platform } from 'react-native';
 import { createClient } from '@supabase/supabase-js';
+import type { Database } from '@organizer/schemas';
 
 import { env } from './env';
 import { secureStorage } from './secure-storage';
@@ -7,7 +8,7 @@ import { secureStorage } from './secure-storage';
 // On iOS/Android the session lives in the Keychain/Keystore. On web, supabase-js uses
 // its default browser storage for now; moving web to HttpOnly cookie sessions needs a
 // small server (Expo Router API routes) and is planned before the public web launch.
-export const supabase = createClient(env.supabaseUrl, env.supabaseAnonKey, {
+export const supabase = createClient<Database>(env.supabaseUrl, env.supabaseAnonKey, {
   auth: {
     storage: Platform.OS === 'web' ? undefined : secureStorage,
     autoRefreshToken: true,

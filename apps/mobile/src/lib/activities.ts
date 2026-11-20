@@ -1,0 +1,297 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { randomUUID } from 'expo-crypto';
+
+import { platformActivityTypes, type ActivityTypeDefinition, type Enums, type Json, type Tables } from '@organizer/schemas';
+import { profileNames } from '@/lib/org';
+import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/providers/auth-provider';
+
+export type ActivityStatus = Enums<'activity_status'>;
+export type ParticipationStatus = Enums<'participation_status'>;
+export type Visibility = Enums<'activity_visibility'>;
+export type JoinPolicy = Enums<'join_policy'>;
+
+export interface ActivityType {
+  id: string;
+  key: string;
+  definition: ActivityTypeDefinition | undefined;
+}
+
+/** Activity types available to the org: platform types (with their form definition) and approved custom ones. */
+export function useActivityTypes(orgId: string | undefined) {
+  return useQuery({
+    queryKey: ['activity-types', orgId],
+    enabled: !!orgId,
+    staleTime: 10 * 60_000,
+    queryFn: async (): Promise<ActivityType[]> => {
+      const { data, error } = await supabase
+        .from('activity_types')
+        .select('id, key, organization_id')
+        .eq('status', 'active')
+        .or(`organization_id.is.null,organization_id.eq.${orgId}`);
+      if (error) throw error;
+      const order = new Map(platformActivityTypes.map((t, i) => [t.key, i]));
+      return data
+        .map((t) => ({ id: t.id, key: t.key, definition: platformActivityTypes.find((d) => d.key === t.key) }))
+        .filter((t) => t.definition)
+        .sort((a, b) => (order.get(a.key) ?? 99) - (order.get(b.key) ?? 99));
+    },
+  });
+}
+
+export interface FeedItem {
+  id: string;
+  title: string;
+  typeKey: string;
+  status: ActivityStatus;
+  visibility: Visibility;
+  startsAt: string | null;
+  endsAt: string | null;
+  location: { kind: string; name?: string };
+  maxParticipants: number | null;
+  going: number;
+  myStatus: ParticipationStatus | null;
+  isHost: boolean;
+}
+
+/** Upcoming and ongoing activities the user can see (RLS decides visibility). */
+export function useFeed(orgId: string | undefined) {
+  const { session } = useAuth();
+  const me = session?.user.id;
+  return useQuery({
+    queryKey: ['feed', orgId],
+    enabled: !!orgId && !!me,
+    queryFn: async (): Promise<FeedItem[]> => {
+      const { data, error } = await supabase
+        .from('activities')
+        .select(
+          'id, title, status, visibility, starts_at, ends_at, location, max_participants, host_id, type:activity_types (key), participations (user_id, status)',
+        )
+        .eq('organization_id', orgId!)
+        .in('status', ['draft', 'published', 'confirmed', 'full'])
+        .is('deleted_at', null)
+        .order('starts_at', { ascending: true, nullsFirst: false });
+      if (error) throw error;
+      return data
+        .filter((a) => a.status !== 'draft' || a.host_id === me)
+        .map((a) => ({
+          id: a.id,
+          title: a.title,
+          typeKey: a.type?.key ?? '',
+          status: a.status,
+          visibility: a.visibility,
+          startsAt: a.starts_at,
+          endsAt: a.ends_at,
+          location: (a.location ?? { kind: 'tbd' }) as FeedItem['location'],
+          maxParticipants: a.max_participants,
+          going: a.participations.filter((p) => p.status === 'going').length,
+          myStatus: a.participations.find((p) => p.user_id === me)?.status ?? null,
+          isHost: a.host_id === me,
+        }));
+    },
+  });
+}
+
+export interface Person {
+  userId: string;
+  displayName: string;
+}
+
+export interface ActivityDetail {
+  activity: Tables<'activities'>;
+  typeKey: string;
+  hosts: (Person & { role: Enums<'activity_host_role'> })[];
+  participants: (Person & { status: ParticipationStatus })[];
+  invited: (Person & { invitedBy: string | null })[];
+  orders: (Tables<'activity_orders'> & { displayName: string })[];
+  privateDetails: Record<string, Json> | null;
+  me: {
+    userId: string;
+    status: ParticipationStatus | null;
+    isHost: boolean;
+    isMainHost: boolean;
+    isInvited: boolean;
+  };
+}
+
+export function useActivity(id: string | undefined) {
+  const { session } = useAuth();
+  const me = session?.user.id;
+  return useQuery({
+    queryKey: ['activity', id],
+    enabled: !!id && !!me,
+    queryFn: async (): Promise<ActivityDetail | null> => {
+      const { data: activity, error } = await supabase
+        .from('activities')
+        .select('*, type:activity_types (key)')
+        .eq('id', id!)
+        .maybeSingle();
+      if (error) throw error;
+      if (!activity) return null;
+
+      const [hosts, participations, invites, orders, privateDetails] = await Promise.all([
+        supabase.from('activity_hosts').select('user_id, role').eq('activity_id', id!),
+        supabase.from('participations').select('user_id, status, created_at').eq('activity_id', id!).order('created_at'),
+        supabase.from('activity_invites').select('user_id, invited_by').eq('activity_id', id!),
+        supabase.from('activity_orders').select('*').eq('activity_id', id!).order('created_at'),
+        supabase.from('activity_private_details').select('details').eq('activity_id', id!).maybeSingle(),
+      ]);
+      for (const r of [hosts, participations, invites, orders, privateDetails]) if (r.error) throw r.error;
+
+      const names = await profileNames([
+        ...(hosts.data ?? []).map((h) => h.user_id),
+        ...(participations.data ?? []).map((p) => p.user_id),
+        ...(invites.data ?? []).map((i) => i.user_id),
+        ...(orders.data ?? []).map((o) => o.user_id),
+      ]);
+      const name = (uid: string) => names.get(uid) ?? '?';
+      const { type, ...row } = activity;
+      const myParticipation = participations.data?.find((p) => p.user_id === me);
+      const myHost = hosts.data?.find((h) => h.user_id === me);
+
+      return {
+        activity: row,
+        typeKey: type?.key ?? '',
+        hosts: (hosts.data ?? []).map((h) => ({ userId: h.user_id, role: h.role, displayName: name(h.user_id) })),
+        participants: (participations.data ?? []).map((p) => ({ userId: p.user_id, status: p.status, displayName: name(p.user_id) })),
+        invited: (invites.data ?? []).map((i) => ({ userId: i.user_id, invitedBy: i.invited_by, displayName: name(i.user_id) })),
+        orders: (orders.data ?? []).map((o) => ({ ...o, displayName: name(o.user_id) })),
+        privateDetails: (privateDetails.data?.details as Record<string, Json> | undefined) ?? null,
+        me: {
+          userId: me!,
+          status: myParticipation?.status ?? null,
+          isHost: !!myHost,
+          isMainHost: myHost?.role === 'host',
+          isInvited: !!invites.data?.some((i) => i.user_id === me),
+        },
+      };
+    },
+  });
+}
+
+export interface NewActivity {
+  organizationId: string;
+  typeId: string;
+  title: string;
+  description?: string;
+  visibility: Visibility;
+  startsAt: Date | null;
+  endsAt: Date | null;
+  location: { kind: 'office' | 'venue' | 'online' | 'tbd'; name?: string };
+  minParticipants: number;
+  maxParticipants: number | null;
+  joinPolicy: JoinPolicy;
+  waitlistEnabled: boolean;
+  details: Record<string, Json>;
+  privateDetails: Record<string, Json>;
+  invitees: string[];
+}
+
+/** Creates an activity, its private details and invites. Returns the new activity id. */
+export function useCreateActivity() {
+  const qc = useQueryClient();
+  const { session } = useAuth();
+  return useMutation({
+    mutationFn: async (input: NewActivity): Promise<string> => {
+      // The id is generated here, not read back with RETURNING: RLS checks visibility of the
+      // returned row before the creator is recorded as host, so a private activity would be
+      // rejected.
+      const id = randomUUID();
+      const { error } = await supabase
+        .from('activities')
+        .insert({
+          id,
+          organization_id: input.organizationId,
+          type_id: input.typeId,
+          host_id: session!.user.id,
+          title: input.title.trim(),
+          description: input.description?.trim() || null,
+          visibility: input.visibility,
+          schedule_kind: input.startsAt ? 'fixed' : 'open',
+          starts_at: input.startsAt?.toISOString() ?? null,
+          ends_at: input.endsAt?.toISOString() ?? null,
+          location: input.location,
+          min_participants: input.minParticipants,
+          max_participants: input.maxParticipants,
+          join_policy: input.joinPolicy,
+          waitlist_enabled: input.waitlistEnabled,
+          details: input.details,
+          status: 'published',
+        });
+      if (error) throw error;
+      const data = { id };
+      if (Object.keys(input.privateDetails).length > 0) {
+        const res = await supabase.from('activity_private_details').insert({ activity_id: data.id, details: input.privateDetails });
+        if (res.error) throw res.error;
+      }
+      if (input.invitees.length > 0) {
+        const res = await supabase.rpc('invite_to_activity', { p_activity: data.id, p_users: input.invitees });
+        if (res.error) throw res.error;
+      }
+      return data.id;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['feed'] }),
+  });
+}
+
+function useActivityMutation<TVars>(activityId: string, fn: (vars: TVars) => Promise<unknown>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['activity', activityId] });
+      void qc.invalidateQueries({ queryKey: ['feed'] });
+    },
+  });
+}
+
+async function check<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<T> {
+  const { data, error } = await p;
+  if (error) throw error;
+  return data;
+}
+
+export function useJoinActivity(activityId: string) {
+  return useActivityMutation(activityId, (note: string | undefined) =>
+    check(supabase.rpc('join_activity', { p_activity: activityId, p_note: note })),
+  );
+}
+
+export function useLeaveActivity(activityId: string) {
+  return useActivityMutation(activityId, () => check(supabase.rpc('leave_activity', { p_activity: activityId })));
+}
+
+export function useCancelActivity(activityId: string) {
+  return useActivityMutation(activityId, () => check(supabase.rpc('cancel_activity', { p_activity: activityId })));
+}
+
+export function useDecideParticipation(activityId: string) {
+  return useActivityMutation(activityId, ({ userId, accept }: { userId: string; accept: boolean }) =>
+    check(supabase.rpc('decide_participation', { p_activity: activityId, p_user: userId, p_accept: accept })),
+  );
+}
+
+export function useInvite(activityId: string) {
+  return useActivityMutation(activityId, (userIds: string[]) =>
+    check(supabase.rpc('invite_to_activity', { p_activity: activityId, p_users: userIds })),
+  );
+}
+
+export function useAddOrder(activityId: string) {
+  const { session } = useAuth();
+  return useActivityMutation(activityId, ({ item, note, priceCents }: { item: string; note?: string; priceCents?: number }) =>
+    check(
+      supabase.from('activity_orders').insert({
+        activity_id: activityId,
+        user_id: session!.user.id,
+        item: item.trim(),
+        note: note?.trim() || null,
+        price_cents: priceCents ?? null,
+      }),
+    ),
+  );
+}
+
+export function useDeleteOrder(activityId: string) {
+  return useActivityMutation(activityId, (orderId: string) => check(supabase.from('activity_orders').delete().eq('id', orderId)));
+}

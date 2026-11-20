@@ -1,0 +1,74 @@
+import { useMemo, useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { Check } from 'lucide-react-native';
+
+import { cn, Input, palette, Text } from '@organizer/ui';
+import type { Member } from '@/lib/org';
+import { useTheme } from '@/providers/theme-provider';
+
+/** Searchable checkbox list of colleagues. `exclude` hides people (yourself, already invited). */
+export function MemberPicker({
+  members,
+  selected,
+  onChange,
+  exclude = [],
+}: {
+  members: Member[];
+  selected: string[];
+  onChange: (ids: string[]) => void;
+  exclude?: string[];
+}) {
+  const { t } = useTranslation(['common']);
+  const { scheme } = useTheme();
+  const [query, setQuery] = useState('');
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return members.filter(
+      (m) =>
+        !exclude.includes(m.userId) &&
+        (!q || m.displayName.toLowerCase().includes(q) || (m.department ?? '').toLowerCase().includes(q)),
+    );
+  }, [members, exclude, query]);
+
+  const toggle = (id: string) => onChange(selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id]);
+
+  return (
+    <View className="gap-2">
+      <Input value={query} onChangeText={setQuery} placeholder={t('common:search')} aria-label={t('common:search')} autoCapitalize="none" />
+      <View className="overflow-hidden rounded-md border border-border">
+        {visible.length === 0 ? (
+          <Text variant="muted" className="p-3">
+            {t('common:noResults')}
+          </Text>
+        ) : (
+          visible.map((m, i) => {
+            const checked = selected.includes(m.userId);
+            return (
+              <Pressable
+                key={m.userId}
+                role="checkbox"
+                aria-checked={checked}
+                onPress={() => toggle(m.userId)}
+                className={cn('min-h-touch flex-row items-center gap-3 px-3 py-2 active:bg-muted', i > 0 && 'border-t border-border')}
+              >
+                <View
+                  className={cn(
+                    'h-5 w-5 items-center justify-center rounded border',
+                    checked ? 'border-primary bg-primary' : 'border-input bg-background',
+                  )}
+                >
+                  {checked ? <Check size={14} color={palette[scheme].primaryForeground} /> : null}
+                </View>
+                <View className="flex-1">
+                  <Text>{m.displayName}</Text>
+                  {m.department ? <Text variant="muted">{m.department}</Text> : null}
+                </View>
+              </Pressable>
+            );
+          })
+        )}
+      </View>
+    </View>
+  );
+}

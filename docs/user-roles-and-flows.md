@@ -338,17 +338,19 @@ Most edge cases are handled; 12 rows below marked **Gap** are behaviours the bac
 
 ## Built vs. not yet built
 
-Only sign-in, sign-out and settings work in the app today; every other flow above exists in the database and API but has no screen yet.
+Sign-in, settings, the activity feed, posting (including private activities), activity details, joining and food orders work in the app. Everything else exists in the database and API but has no screen yet.
 
 | Flow | Backend | App screen |
 | --- | --- | --- |
 | Magic-link sign-in, sign-out | Done | Done |
 | Settings: theme, language, report a problem | Done | Done |
-| Home feed (happening now, today, this week, invitations) | Done | Static placeholder; "Post an activity" is disabled |
-| Post, edit, publish, cancel, delete activity | Done | Not built |
-| Join, leave, waitlist, requests | Done | Not built |
-| Co-hosts, invites, private details | Done | Not built |
-| Food orders | Done | Not built |
+| Home feed (happening now, today, this week, later, no date) | Done | Done |
+| Post and cancel activity (incl. private with invites) | Done | Done |
+| Edit, delete activity, drafts | Done | Not built |
+| Join, leave, waitlist, host accepts/declines requests | Done | Done |
+| Invites ("invite more") and private details | Done | Done |
+| Co-hosts | Done | Not built |
+| Food orders (add, delete, total) | Done | Done |
 | Tribes: create, join, requests, roles, leadership | Done | Not built |
 | Chat (tribe and activity) | Done, live updates | Not built |
 | Notifications inbox and push | Done (Edge Function) | Not built |
