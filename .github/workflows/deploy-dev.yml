@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      reset_dev_database:
+        description: Erase dev application data and rebuild from migrations and seed
+        type: boolean
+        default: false
 
 concurrency:
   group: deploy-dev
@@ -15,4 +20,5 @@ jobs:
     uses: ./.github/workflows/_deploy.yml
     with:
       environment: dev
+      reset_dev_database: ${{ github.event_name == 'workflow_dispatch' && inputs.reset_dev_database }}
     secrets: inherit

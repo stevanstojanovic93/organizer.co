@@ -31,8 +31,13 @@ function SignedIn({ pathname }: { pathname: string }) {
   const memberships = useMemberships();
   if (memberships.isLoading) return <LoadingScreen />;
   const hasActiveOrg = memberships.data?.some((m) => m.status === 'active');
-  // Without an organization only invitation links and settings are reachable.
-  if (!hasActiveOrg && !pathname.startsWith('/invite') && !pathname.startsWith('/settings')) {
+  if (!hasActiveOrg && pathname === '/') return <Redirect href="/(app)/tribes" />;
+  const isStandaloneRoute =
+    pathname === '/tribes' ||
+    (pathname.startsWith('/tribes/') && pathname !== '/tribes/new') ||
+    pathname.startsWith('/chat/tribe/') ||
+    ['/invite', '/settings', '/profile', '/notifications', '/chats'].some((route) => pathname === route || pathname.startsWith(`${route}/`));
+  if (!hasActiveOrg && !isStandaloneRoute) {
     return <Onboarding memberships={memberships.data ?? []} />;
   }
   return <Stack screenOptions={{ headerShown: false }} />;

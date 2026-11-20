@@ -38,7 +38,7 @@ Prerequisites: Node 22 (`nvm use`), pnpm 10, Docker, the [Supabase CLI](https://
 pnpm install
 
 # 1. Start Supabase locally and build the database from the migrations.
-#    `db reset` also loads reference data (plans, activity types) and the TransPerfect pilot org.
+#    `db reset` also loads reference data (plans, activity types) and creates the four standalone groups.
 supabase start
 supabase db reset
 
@@ -73,11 +73,14 @@ Demo accounts (local): `ana@demo.organizer.test`, `marko@…`, `jelena@…`, `ni
 | File | Environments | Contents |
 | --- | --- | --- |
 | `00_reference.sql` | all | Plans (free active; pro and enterprise ready but inactive) and the 7 platform activity types. Generated from `packages/schemas/activity-types/*.json`. |
-| `10_pilot_transperfect.sql` | all | TransPerfect organization, verified domain `transperfect.com` (auto-join), offices PD, TSC, TMC, TMGRC, OLE, Production, DataForce |
-| `11_pilot_owner.sql` | all | Makes `PILOT_OWNER_EMAIL` the org owner (that person signs in once first) |
-| `90_dev_demo.sql` | local, dev | 6 demo users, 4 tribes, 6 activities, participants, food orders, chat history. Refused on stg/prod. |
+
+The standalone groups are installed by the database migration. Local and dev also seed Auth demo accounts.
 
 To add an activity type: add a JSON file in `packages/schemas/activity-types/`, add its texts to both languages in `packages/i18n/locales/*/activityTypes.json`, then run the generator. CI fails if any of these is missing.
+
+## Reset the dev database
+
+In GitHub Actions, run **Deploy dev** from `main` with `reset_dev_database` checked. This deletes dev application data, including groups, memberships, activities and messages. The workflow reapplies migrations, creates the four standalone groups and runs the regular dev seed. Ordinary pushes to `main` use incremental migrations.
 
 ## Environments and pipelines
 
@@ -86,8 +89,8 @@ Dev, staging and production are created and changed only by the pipelines.
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
 | `ci.yml` | Every pull request and push to main | Lint, types, unit tests, i18n check, migrations from scratch, `supabase db lint`, pgTAP tests, seed twice, Terraform validate, dependency audit, CodeQL, EAS preview update |
-| `deploy-dev.yml` | Merge to main | Terraform apply, migrations, Edge Functions + secrets, Vault secrets, seed with demo data, web deploy, OTA update |
-| `deploy-stg.yml` | Tag `rc-*` | Same for staging (no demo data) |
+| `deploy-dev.yml` | Merge to main | Terraform apply, migrations, Edge Functions + secrets, Vault secrets, seed with demo accounts, web deploy, OTA update |
+| `deploy-stg.yml` | Tag `rc-*` | Same for staging (no demo accounts) |
 | `deploy-prod.yml` | Tag `v*` + manual approval | Same for production, with a database backup first, plus store builds and submission |
 | `infra-drift.yml` | Nightly | Terraform plan per environment; fails if anything was changed by hand |
 
@@ -112,7 +115,6 @@ Dev, staging and production are created and changed only by the pipelines.
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | variable | Public values used in app builds |
 | `SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT`, `EAS_PROJECT_ID` | variable | |
 | `TF_STATE_BUCKET`, `TF_STATE_REGION`, `TF_STATE_ENDPOINT` | variable | |
-| `PILOT_OWNER_EMAIL` | variable | Owner of the TransPerfect org |
 
 4. Replace the placeholder web domains (`organizer.co`, `dev.organizer.co`, `stg.organizer.co`) in `infra/terraform/envs/*.tfvars` once the domain is registered.
 

@@ -83,7 +83,7 @@ function TribeCard({ tribe }: { tribe: TribeListItem }) {
             </Text>
           ) : null}
           <Text variant="small">
-            {t('tribes:members', { count: tribe.members })} · {t(`tribes:joinPolicy.${tribe.joinPolicy}`)}
+            {tribe.members !== null ? `${t('tribes:members', { count: tribe.members })} · ` : null}{t(`tribes:joinPolicy.${tribe.joinPolicy}`)}
           </Text>
         </Card>
       </Pressable>

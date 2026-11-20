@@ -95,7 +95,7 @@ Everyone signs in with an emailed magic link. Which organization they land in de
 **Domain auto-join.** If the email domain (e.g. `transperfect.com`) is verified and set to auto-join for an organization:
 
 - The person becomes a **member** with status `active` straight away, or
-- status `pending` if the org has `require_member_approval` turned on. A pending person sees nothing until an org moderator approves them. Rejecting deletes the membership.
+- status `pending` if the org has `require_member_approval` turned on. A pending person gains access to the organization once a moderator approves them. Rejecting deletes the membership.
 
 **Invitation.** An admin or owner invites an email address with a role (member, moderator, admin or guest; never owner):
 
@@ -104,11 +104,9 @@ Everyone signs in with an emailed magic link. Which organization they land in de
 3. They become `active` with the invited role. If they were already pending, they become active.
 4. Wrong email, expired or already-used link → "invitation is invalid or expired" or "sent to another email address".
 
-**No org at all.** Someone whose domain isn't registered and who has no invite has an account but no organization. They can create their own organization and become its owner, or wait for an invitation. The app has no screen for this yet.
+**No organization.** Signed-in users without an active organization land on Groups. Pikado, Pauza, Hrana and Stoni tenis are open to all signed-in users. Joining gives access to the group's chat.
 
-**Creating an organization (future owner).** Create with a name and URL slug → become owner → add an email domain → publish the DNS TXT record `organizer-verification=<token>` → run verification (Edge Function `verify-domain`) → colleagues with that domain now auto-join.
-
-**Pilot.** The seed creates the TransPerfect org with the verified domain `transperfect.com` and offices PD, TSC, TMC, TMGRC, OLE, Production and DataForce. The person in `PILOT_OWNER_EMAIL` is made owner on the next deploy after they first sign in.
+**Creating an organization.** Create an organization to become its owner. Add a domain and verify it using the DNS TXT record `organizer-verification=<token>` to enable domain enrollment.
 
 **Profile and membership.** Anyone can edit their own profile (name, avatar, language, time zone, theme, interests) and set their department and office in each org. The office must belong to that org.
 

@@ -77,7 +77,6 @@ if [ -n "$default_anon" ]; then set_var SUPABASE_ANON_KEY "$default_anon"
 else ask_var SUPABASE_ANON_KEY "Supabase > Settings > API keys > anon (public)" ""; fi
 if [ -n "$default_dsn" ]; then set_var SENTRY_DSN "$default_dsn"
 else ask_var SENTRY_DSN "Sentry project DSN" ""; fi
-ask_var PILOT_OWNER_EMAIL "Email of the person who will own the TransPerfect org" ""
 
 if [ "$ENV_NAME" = dev ]; then
   echo

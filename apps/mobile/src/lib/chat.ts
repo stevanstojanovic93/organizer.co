@@ -229,8 +229,6 @@ export function useSendMessage(conversationId: string | undefined) {
         author_id: session!.user.id,
         body: body.trim(),
         reply_to_id: replyTo ?? null,
-        // Overwritten from the conversation by a trigger.
-        organization_id: '00000000-0000-0000-0000-000000000000',
       }),
     ),
   );

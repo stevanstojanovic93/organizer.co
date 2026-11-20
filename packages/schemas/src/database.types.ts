@@ -453,7 +453,7 @@ export type Database = {
           id: string;
           kind: Database["public"]["Enums"]["conversation_kind"];
           last_message_at: string | null;
-          organization_id: string;
+          organization_id: string | null;
           subject_id: string;
         };
         ComputedFields: never;
@@ -462,7 +462,7 @@ export type Database = {
           id?: string;
           kind: Database["public"]["Enums"]["conversation_kind"];
           last_message_at?: string | null;
-          organization_id: string;
+          organization_id?: string | null;
           subject_id: string;
         };
         Update: {
@@ -470,7 +470,7 @@ export type Database = {
           id?: string;
           kind?: Database["public"]["Enums"]["conversation_kind"];
           last_message_at?: string | null;
-          organization_id?: string;
+          organization_id?: string | null;
           subject_id?: string;
         };
         Relationships: [
@@ -535,7 +535,7 @@ export type Database = {
           handled_by: string | null;
           id: string;
           message_id: string;
-          organization_id: string;
+          organization_id: string | null;
           reason: string;
           reporter_id: string;
           status: Database["public"]["Enums"]["report_status"];
@@ -547,7 +547,7 @@ export type Database = {
           handled_by?: string | null;
           id?: string;
           message_id: string;
-          organization_id: string;
+          organization_id?: string | null;
           reason: string;
           reporter_id: string;
           status?: Database["public"]["Enums"]["report_status"];
@@ -558,7 +558,7 @@ export type Database = {
           handled_by?: string | null;
           id?: string;
           message_id?: string;
-          organization_id?: string;
+          organization_id?: string | null;
           reason?: string;
           reporter_id?: string;
           status?: Database["public"]["Enums"]["report_status"];
@@ -590,7 +590,7 @@ export type Database = {
           deleted_by: string | null;
           edited_at: string | null;
           id: string;
-          organization_id: string;
+          organization_id: string | null;
           reply_to_id: string | null;
         };
         ComputedFields: never;
@@ -603,7 +603,7 @@ export type Database = {
           deleted_by?: string | null;
           edited_at?: string | null;
           id?: string;
-          organization_id: string;
+          organization_id?: string | null;
           reply_to_id?: string | null;
         };
         Update: {
@@ -615,7 +615,7 @@ export type Database = {
           deleted_by?: string | null;
           edited_at?: string | null;
           id?: string;
-          organization_id?: string;
+          organization_id?: string | null;
           reply_to_id?: string | null;
         };
         Relationships: [
@@ -1117,7 +1117,7 @@ export type Database = {
           decided_at: string | null;
           decided_by: string | null;
           message: string | null;
-          organization_id: string;
+          organization_id: string | null;
           requested_at: string;
           role: Database["public"]["Enums"]["tribe_role"];
           status: Database["public"]["Enums"]["tribe_member_status"];
@@ -1129,7 +1129,7 @@ export type Database = {
           decided_at?: string | null;
           decided_by?: string | null;
           message?: string | null;
-          organization_id: string;
+          organization_id?: string | null;
           requested_at?: string;
           role?: Database["public"]["Enums"]["tribe_role"];
           status?: Database["public"]["Enums"]["tribe_member_status"];
@@ -1140,7 +1140,7 @@ export type Database = {
           decided_at?: string | null;
           decided_by?: string | null;
           message?: string | null;
-          organization_id?: string;
+          organization_id?: string | null;
           requested_at?: string;
           role?: Database["public"]["Enums"]["tribe_role"];
           status?: Database["public"]["Enums"]["tribe_member_status"];
@@ -1172,9 +1172,9 @@ export type Database = {
           id: string;
           is_listed: boolean;
           join_policy: Database["public"]["Enums"]["join_policy"];
-          leader_id: string;
+          leader_id: string | null;
           name: string;
-          organization_id: string;
+          organization_id: string | null;
           slug: string;
           status: Database["public"]["Enums"]["record_status"];
           updated_at: string;
@@ -1187,9 +1187,9 @@ export type Database = {
           id?: string;
           is_listed?: boolean;
           join_policy?: Database["public"]["Enums"]["join_policy"];
-          leader_id: string;
+          leader_id?: string | null;
           name: string;
-          organization_id: string;
+          organization_id?: string | null;
           slug: string;
           status?: Database["public"]["Enums"]["record_status"];
           updated_at?: string;
@@ -1201,9 +1201,9 @@ export type Database = {
           id?: string;
           is_listed?: boolean;
           join_policy?: Database["public"]["Enums"]["join_policy"];
-          leader_id?: string;
+          leader_id?: string | null;
           name?: string;
-          organization_id?: string;
+          organization_id?: string | null;
           slug?: string;
           status?: Database["public"]["Enums"]["record_status"];
           updated_at?: string;
