@@ -7,6 +7,7 @@ import * as Linking from 'expo-linking';
 import { useLocalSearchParams } from 'expo-router';
 
 import { Button, Card, CardContent, Input, Text } from '@organizer/ui';
+import { BrandLogo } from '@/components/brand-logo';
 import { Screen } from '@/components/screen';
 import { supabase } from '@/lib/supabase';
 import { errorMessageKey } from '@/lib/errors';
@@ -38,13 +39,14 @@ export default function SignIn() {
 
   return (
     <Screen className="flex-1 justify-center">
-      <View className="gap-2">
-        <Text variant="h1">{t('auth:title')}</Text>
-        <Text variant="lead">{t('auth:subtitle')}</Text>
+      <View className="items-center gap-5">
+        <BrandLogo />
+        <Text variant="h1" className="text-center">{t('auth:title')}</Text>
       </View>
 
       <Card>
         <CardContent className="gap-4">
+          <Text variant="h2" className="text-center">{t('auth:signIn')}</Text>
           {sent ? (
             <Text role="alert">{t('auth:checkEmail')}</Text>
           ) : (

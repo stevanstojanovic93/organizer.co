@@ -25,6 +25,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   scheme: 'organizer',
   version: '0.1.0',
   orientation: 'portrait',
+  icon: './assets/branding/app-icon-ios-1024.png',
   userInterfaceStyle: 'automatic',
   runtimeVersion: { policy: 'appVersion' },
   updates: { url: `https://u.expo.dev/${EAS_PROJECT_ID}` },
@@ -35,7 +36,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: `co.organizer.app${suffix[APP_ENV]}`,
-    adaptiveIcon: { backgroundColor: BRAND_ANTHRACITE },
+    icon: './assets/branding/app-icon-android-512.png',
+    adaptiveIcon: {
+      foregroundImage: './assets/branding/android-adaptive-foreground-432.png',
+      backgroundColor: BRAND_BEIGE,
+    },
     // Sensitive screens can opt out of screenshots per org later; allow backups off.
     allowBackup: false,
   },
@@ -54,8 +59,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-splash-screen',
       {
+        image: './assets/branding/full-circle-light.png',
+        imageWidth: 128,
         backgroundColor: BRAND_BEIGE,
-        dark: { backgroundColor: BRAND_ANTHRACITE },
+        dark: {
+          image: './assets/branding/full-circle-dark.png',
+          backgroundColor: BRAND_ANTHRACITE,
+        },
       },
     ],
     [
