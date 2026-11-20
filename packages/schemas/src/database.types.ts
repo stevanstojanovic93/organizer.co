@@ -1228,6 +1228,10 @@ export type Database = {
         Args: { p_activity: string; p_user: string };
         Returns: undefined;
       };
+      add_tribe_members: {
+        Args: { p_tribe: string; p_users: string[] };
+        Returns: number;
+      };
       can_invite_to_activity: { Args: { activity: string }; Returns: boolean };
       can_view_activity: { Args: { activity: string }; Returns: boolean };
       can_view_tribe: { Args: { tribe: string }; Returns: boolean };
@@ -1268,6 +1272,13 @@ export type Database = {
         Returns: undefined;
       };
       delete_message: { Args: { p_message: string }; Returns: undefined };
+      handle_message_report: {
+        Args: {
+          p_report: string;
+          p_status: Database["public"]["Enums"]["report_status"];
+        };
+        Returns: undefined;
+      };
       handle_report: {
         Args: {
           p_report: string;

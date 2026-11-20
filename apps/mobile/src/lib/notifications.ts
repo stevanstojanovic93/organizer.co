@@ -1,0 +1,87 @@
+import { useEffect } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import type { Tables } from '@organizer/schemas';
+import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/providers/auth-provider';
+
+export type Notification = Tables<'notifications'>;
+
+/** The user's latest notifications, kept live with Realtime. */
+export function useNotifications() {
+  const { session } = useAuth();
+  const me = session?.user.id;
+  const qc = useQueryClient();
+
+  useEffect(() => {
+    if (!me) return;
+    const channel = supabase
+      .channel(`notifications:${me}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'notifications',
+          filter: `user_id=eq.${me}`,
+        },
+        () => {
+          void qc.invalidateQueries({ queryKey: ['notifications', me] });
+        },
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [me, qc]);
+
+  return useQuery({
+    queryKey: ['notifications', me],
+    enabled: !!me,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('notifications')
+        .select('*')
+        .eq('user_id', me!)
+        .order('created_at', { ascending: false })
+        .limit(100);
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export function useUnreadCount() {
+  const { data } = useNotifications();
+  return data?.filter((n) => !n.read_at).length ?? 0;
+}
+
+export function useMarkNotificationsRead() {
+  const { session } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (ids?: string[]) => {
+      let q = supabase
+        .from('notifications')
+        .update({ read_at: new Date().toISOString() })
+        .eq('user_id', session!.user.id)
+        .is('read_at', null);
+      if (ids) q = q.in('id', ids);
+      const { error } = await q;
+      if (error) throw error;
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
+  });
+}
+
+/** Where a notification leads in the app. */
+export function notificationTarget(n: Notification): { pathname: string; params: Record<string, string> } | null {
+  const payload = (n.payload ?? {}) as Record<string, unknown>;
+  if (typeof payload.activity_id === 'string')
+    return {
+      pathname: '/(app)/activities/[id]',
+      params: { id: payload.activity_id },
+    };
+  if (typeof payload.tribe_id === 'string') return { pathname: '/(app)/tribes/[id]', params: { id: payload.tribe_id } };
+  return null;
+}
