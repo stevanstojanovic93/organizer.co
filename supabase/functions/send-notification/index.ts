@@ -7,6 +7,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 import * as Sentry from 'npm:@sentry/deno@9.46.0';
+import { deliverWebPush, webPushPath } from './web-push.ts';
 import en from '../_shared/i18n/en/notifications.json' with { type: 'json' };
 import srLatn from '../_shared/i18n/sr-Latn/notifications.json' with { type: 'json' };
 
@@ -71,40 +72,86 @@ Deno.serve(async (req) => {
     ]);
 
     if (prefs && prefs.enabled === false) return Response.json({ skipped: 'disabled' });
-    if (!tokens?.length) return Response.json({ skipped: 'no_tokens' });
-
     const text = render(profile?.locale ?? 'en', record.type, record.payload);
     if (!text) return Response.json({ skipped: 'no_template' });
 
-    const messages = tokens.map(({ token }) => ({
-      to: token,
-      title: text.title,
-      body: text.body,
-      sound: 'default',
-      data: { notificationId: record.id, type: record.type, ...record.payload },
-    }));
+    const publicKey = Deno.env.get('WEB_PUSH_PUBLIC_KEY');
+    const privateKey = Deno.env.get('WEB_PUSH_PRIVATE_KEY');
+    const subject = Deno.env.get('WEB_PUSH_SUBJECT');
+    const vapid = publicKey && privateKey && subject ? { publicKey, privateKey, subject } : null;
 
-    const res = await fetch('https://exp.host/--/api/v2/push/send', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(Deno.env.get('EXPO_ACCESS_TOKEN') ? { Authorization: `Bearer ${Deno.env.get('EXPO_ACCESS_TOKEN')}` } : {}),
-      },
-      body: JSON.stringify(messages),
-    });
+    const [expo, browser] = await Promise.allSettled([
+      sendExpo(tokens ?? [], text, record),
+      vapid ? sendWeb(record, text, vapid) : Promise.resolve({ sent: 0, removed: 0, failed: 0 }),
+    ]);
 
-    // Remove tokens Expo reports as no longer registered.
-    const result = await res.json();
-    const stale = (result.data ?? [])
-      .map((r: { status: string; details?: { error?: string } }, i: number) =>
-        r.status === 'error' && r.details?.error === 'DeviceNotRegistered' ? messages[i]!.to : null,
-      )
-      .filter(Boolean);
-    if (stale.length) await supabase.from('push_tokens').delete().in('token', stale);
-
-    return Response.json({ sent: messages.length, removed: stale.length });
+    for (const outcome of [expo, browser]) {
+      if (outcome.status === 'rejected') Sentry.captureException(outcome.reason);
+    }
+    if (browser.status === 'fulfilled' && browser.value.failed) {
+      Sentry.captureMessage('Web push delivery failed for one or more subscriptions', 'warning');
+    }
+    return Response.json({
+      expo: expo.status === 'fulfilled' ? expo.value : { failed: true },
+      web: browser.status === 'fulfilled' ? browser.value : { failed: true },
+    }, { status: expo.status === 'rejected' || browser.status === 'rejected' ? 500 : 200 });
   } catch (error) {
     Sentry.captureException(error);
     return new Response('error', { status: 500 });
   }
 });
+
+
+async function sendExpo(tokens: { token: string }[], text: { title: string; body: string }, record: NotificationRow) {
+  const messages = tokens.map(({ token }) => ({
+    to: token,
+    ...text,
+    sound: 'default',
+    data: { notificationId: record.id, type: record.type, ...record.payload },
+  }));
+  if (!messages.length) return { sent: 0, removed: 0 };
+
+  const res = await fetch('https://exp.host/--/api/v2/push/send', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(Deno.env.get('EXPO_ACCESS_TOKEN') ? { Authorization: `Bearer ${Deno.env.get('EXPO_ACCESS_TOKEN')}` } : {}),
+    },
+    body: JSON.stringify(messages),
+  });
+  if (!res.ok) throw new Error(`Expo push returned HTTP ${res.status}`);
+
+  const result = await res.json();
+  const stale = (result.data ?? [])
+    .map((r: { status: string; details?: { error?: string } }, i: number) =>
+      r.status === 'error' && r.details?.error === 'DeviceNotRegistered' ? messages[i]?.to : null,
+    )
+    .filter(Boolean);
+  if (stale.length) await supabase.from('push_tokens').delete().in('token', stale);
+  return { sent: messages.length, removed: stale.length };
+}
+
+async function sendWeb(
+  record: NotificationRow,
+  text: { title: string; body: string },
+  vapid: { publicKey: string; privateKey: string; subject: string },
+) {
+  const { data, error } = await supabase.from('web_push_subscriptions')
+    .select('endpoint, p256dh, auth').eq('user_id', record.user_id);
+  if (error) throw new Error('Could not read web push subscriptions');
+  const message = JSON.stringify({ id: record.id, ...text, path: webPushPath(record.type, record.payload) });
+  const counts = { sent: 0, removed: 0, failed: 0 };
+  for (let offset = 0; offset < data.length; offset += 20) {
+    await Promise.all(data.slice(offset, offset + 20).map(async (subscription) => {
+      const result = await deliverWebPush(subscription, message, vapid);
+      if (result === 'expired') {
+        const { error: removeError } = await supabase.from('web_push_subscriptions').delete()
+          .eq('user_id', record.user_id).eq('endpoint', subscription.endpoint).eq('p256dh', subscription.p256dh);
+        counts[removeError ? 'failed' : 'removed']++;
+      } else {
+        counts[result]++;
+      }
+    }));
+  }
+  return counts;
+}

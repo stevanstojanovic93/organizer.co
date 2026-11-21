@@ -6,7 +6,7 @@ import { Button, Card, Input, Text } from '@organizer/ui';
 import { Screen } from '@/components/screen';
 import { errorMessageKey } from '@/lib/errors';
 import { useCreateOrganization, useMemberships, type Membership } from '@/lib/org';
-import { supabase } from '@/lib/supabase';
+import { signOut } from '@/lib/web-push';
 import { useAuth } from '@/providers/auth-provider';
 
 /** Shown to signed-in people without an active organization. */
@@ -29,7 +29,7 @@ export function Onboarding({ memberships }: { memberships: Membership[] }) {
       ) : null}
       <CreateOrganizationCard />
 
-      <Button variant="ghost" onPress={() => void supabase.auth.signOut()}>
+      <Button variant="ghost" onPress={() => void signOut()}>
         <Text>{t('auth:signOut')}</Text>
       </Button>
     </Screen>

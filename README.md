@@ -55,6 +55,14 @@ pnpm dev
 
 Demo accounts (local): `ana@demo.organizer.test`, `marko@…`, `jelena@…`, `nikola@…`, `milica@…`, `stefan@…`; password `Organizer-local-demo1`. Sign-in links sent locally appear in Mailpit at http://localhost:54324.
 
+### Browser push notifications
+
+The web app offers an opt-in under Settings in browsers that support Web Push on HTTPS or localhost. Open a notification to go to its chat, activity, or group. Push delivery honors the user's existing push preferences.
+
+Generate a VAPID key pair with `npx web-push@3.6.7 generate-vapid-keys`. In each GitHub environment, set `WEB_PUSH_PUBLIC_KEY` and `WEB_PUSH_SUBJECT` as variables and `WEB_PUSH_PRIVATE_KEY` as a secret. Use a `mailto:` address or an HTTPS contact URL for the subject. The deploy workflow publishes the public key with the web build and configures the notification Edge Function. Keep the pair stable so existing browser subscriptions keep working.
+
+For local testing, set `EXPO_PUBLIC_WEB_PUSH_PUBLIC_KEY` in `apps/mobile/.env.local` and supply the three `WEB_PUSH_*` values and `NOTIFICATION_WEBHOOK_SECRET` to the local Edge Function. Set `project_url` and `notification_webhook_secret` in the **local** Vault using the same values as the function and the local stack's reachable API URL. Real browser delivery requires access to its push provider.
+
 ### Everyday commands
 
 | Command | What it does |
