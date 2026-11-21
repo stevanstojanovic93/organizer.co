@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bell, CalendarDays, MessageCircle, Users } from 'lucide-react-native';
 
 import { cn, palette, Text } from '@organizer/ui';
+import { notificationBadge } from '@/lib/notification-groups';
 import { useUnreadCount } from '@/lib/notifications';
 import { useTheme } from '@/providers/theme-provider';
 
@@ -46,7 +47,7 @@ export function BottomNav() {
                 <Icon size={22} color={color} />
                 {item.href === '/notifications' && unread > 0 ? (
                   <View className="absolute -right-2 -top-1 min-w-4 items-center rounded-full bg-destructive px-1">
-                    <Text className="text-[10px] font-bold text-destructive-foreground">{unread > 9 ? '9+' : unread}</Text>
+                    <Text className="text-[10px] font-bold text-destructive-foreground">{notificationBadge(unread)}</Text>
                   </View>
                 ) : null}
               </View>
