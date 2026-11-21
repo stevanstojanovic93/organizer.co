@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
 
-import { platformActivityTypes, type ActivityTypeDefinition, type Enums, type Json, type Tables } from '@organizer/schemas';
+import { platformActivityTypes, savedActivityTypeDefinitions, type ActivityTypeDefinition, type Enums, type Json, type Tables } from '@organizer/schemas';
 import { profileNames } from '@/lib/org';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
@@ -41,22 +41,25 @@ function customDefinition(row: { key: string; modules: string[]; defaults: Json 
 }
 
 /** Activity types available to the org: platform types (with their form definition) and approved custom ones. */
-export function useActivityTypes(orgId: string | undefined) {
+export function useActivityTypes(orgId: string | undefined, existingTypeId?: string) {
   return useQuery({
-    queryKey: ['activity-types', orgId],
+    queryKey: ['activity-types', orgId, existingTypeId],
     enabled: !!orgId,
     staleTime: 10 * 60_000,
     queryFn: async (): Promise<ActivityType[]> => {
-      const { data, error } = await supabase
+      const query = supabase
         .from('activity_types')
         .select('id, key, organization_id, ui_schema, defaults, modules')
-        .eq('status', 'active')
         .or(`organization_id.is.null,organization_id.eq.${orgId}`);
+      const { data, error } = await (existingTypeId
+        ? query.eq('id', existingTypeId)
+        : query.eq('status', 'active'));
       if (error) throw error;
       const order = new Map(platformActivityTypes.map((t, i) => [t.key, i]));
       return data
         .map((t) => {
-          const platform = t.organization_id ? undefined : platformActivityTypes.find((d) => d.key === t.key);
+          const definitions = existingTypeId ? savedActivityTypeDefinitions : platformActivityTypes;
+          const platform = t.organization_id ? undefined : definitions.find((d) => d.key === t.key);
           if (platform) return { id: t.id, key: t.key, isCustom: false, definition: platform };
           if (!t.organization_id) return { id: t.id, key: t.key, isCustom: false, definition: undefined };
           return { id: t.id, key: t.key, isCustom: true, name: (t.ui_schema as CustomUiSchema)?.name ?? t.key, definition: customDefinition(t) };

@@ -1,0 +1,21 @@
+{
+  "key": "pauza",
+  "icon": "coffee",
+  "sortOrder": 50,
+  "schemaVersion": 1,
+  "modules": [],
+  "defaults": {
+    "min_participants": 2,
+    "max_participants": null
+  },
+  "detailsSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  },
+  "uiSchema": {
+    "nameKey": "activityTypes.pauza.name",
+    "descriptionKey": "activityTypes.pauza.description",
+    "fields": []
+  }
+}

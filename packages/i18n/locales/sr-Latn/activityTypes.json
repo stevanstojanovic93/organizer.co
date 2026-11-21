@@ -93,7 +93,7 @@
     }
   },
   "food_order": {
-    "name": "Naručivanje hrane",
+    "name": "Hrana",
     "description": "Zajednička porudžbina hrane.",
     "fields": {
       "restaurant": {
@@ -212,5 +212,9 @@
         "label": "Adresa"
       }
     }
+  },
+  "pauza": {
+    "name": "Pauza",
+    "description": "Napravite pauzu zajedno."
   }
 }

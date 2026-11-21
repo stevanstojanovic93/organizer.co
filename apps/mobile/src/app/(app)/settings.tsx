@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { supportedLocales, type Locale } from '@organizer/i18n';
 import { Button, Card, CardContent, Text } from '@organizer/ui';
 import { SubHeader } from '@/components/main-screen';
+import { CreateOrganizationCard } from '@/components/onboarding';
 import { Screen } from '@/components/screen';
 import { SegmentedControl } from '@/components/segmented-control';
 import { setLocale } from '@/lib/i18n';
@@ -55,6 +56,8 @@ export default function SettingsScreen() {
           </Button>
         </CardContent>
       </Card>
+
+      <CreateOrganizationCard />
 
       <Button variant="destructive" onPress={() => void supabase.auth.signOut()}>
         <Text>{t('auth:signOut')}</Text>

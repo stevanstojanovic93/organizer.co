@@ -6,6 +6,7 @@ import { EyeOff, Plus } from 'lucide-react-native';
 import { Badge, Button, Card, palette, Text } from '@organizer/ui';
 import { LoadingScreen } from '@/components/loading-screen';
 import { MainScreen } from '@/components/main-screen';
+import { CreateOrganizationCard } from '@/components/onboarding';
 import { errorMessageKey } from '@/lib/errors';
 import { useMyOrg } from '@/lib/org';
 import { useTribes, type TribeListItem } from '@/lib/tribes';
@@ -33,6 +34,7 @@ export default function Tribes() {
           </Button>
         </Link>
       ) : null}
+      <CreateOrganizationCard />
       {tribes.error ? <Text role="alert">{t(errorMessageKey(tribes.error))}</Text> : null}
       {tribes.data?.length === 0 ? <Text variant="muted">{t('tribes:empty')}</Text> : null}
       {mine.length ? (

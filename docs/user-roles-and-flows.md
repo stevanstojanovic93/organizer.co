@@ -104,7 +104,7 @@ Everyone signs in with an emailed magic link. Which organization they land in de
 3. They become `active` with the invited role. If they were already pending, they become active.
 4. Wrong email, expired or already-used link → "invitation is invalid or expired" or "sent to another email address".
 
-**No organization.** Signed-in users without an active organization land on Groups. Pikado, Pauza, Hrana and Stoni tenis are open to all signed-in users. Joining gives access to the group's chat.
+**No organization.** Signed-in users without an active organization land on Groups. Users with no memberships can create an organization from Groups or Settings. Creating an organization makes them its owner, and they can then create groups.
 
 **Creating an organization.** Create an organization to become its owner. Add a domain and verify it using the DNS TXT record `organizer-verification=<token>` to enable domain enrollment.
 
@@ -125,7 +125,7 @@ Full members post and join without anyone's approval. Guests can browse, chat wh
 
 **Post an activity.**
 
-1. Choose an activity type: one of the 7 platform types (pikado, table tennis, lunch out, food order, night out, gaming, celebration) or an approved custom type of the org.
+1. Choose an activity type: one of the four platform types (pikado, table tennis, food, break) or an approved custom type of the org.
 2. Fill in title (2–120 characters), description, schedule, location, capacity and join rules. The type-specific details must match that type's schema.
 3. Save as `draft` (only hosts and moderators see it) or `published`. A host can later publish a draft themselves.
 4. The poster automatically becomes **main host** and is counted as **going**. An activity chat is created with them in it.

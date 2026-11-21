@@ -1,6 +1,6 @@
 # Organizer.co
 
-A mobile-first app (iOS, Android, web) where colleagues across a company post, find and join social activities: pikado, table tennis, lunches, food orders, nights out, gaming, celebrations. Built from the product and technical specification.
+A mobile-first app (iOS, Android, web) where colleagues across a company post, find and join social activities: pikado, table tennis, food and breaks. Built from the product and technical specification.
 
 This repository is the **foundation**: monorepo, database with row-level security, seed data, tests, design system, i18n (English and Serbian), theming, error reporting, and pipelines that create the dev, staging and production environments. Feature screens (feed, activity create and join, tribes, chat) are built on top of it next.
 
@@ -38,7 +38,7 @@ Prerequisites: Node 22 (`nvm use`), pnpm 10, Docker, the [Supabase CLI](https://
 pnpm install
 
 # 1. Start Supabase locally and build the database from the migrations.
-#    `db reset` also loads reference data (plans, activity types) and creates the four standalone groups.
+#    `db reset` also loads reference data (plans, activity types).
 supabase start
 supabase db reset
 
@@ -72,15 +72,15 @@ Demo accounts (local): `ana@demo.organizer.test`, `marko@…`, `jelena@…`, `ni
 
 | File | Environments | Contents |
 | --- | --- | --- |
-| `00_reference.sql` | all | Plans (free active; pro and enterprise ready but inactive) and the 7 platform activity types. Generated from `packages/schemas/activity-types/*.json`. |
+| `00_reference.sql` | all | Plans (free active; pro and enterprise ready but inactive) and the four platform activity types. Generated from `packages/schemas/activity-types/*.json`. |
 
-The standalone groups are installed by the database migration. Local and dev also seed Auth demo accounts.
+Local and dev also seed Auth demo accounts.
 
 To add an activity type: add a JSON file in `packages/schemas/activity-types/`, add its texts to both languages in `packages/i18n/locales/*/activityTypes.json`, then run the generator. CI fails if any of these is missing.
 
 ## Reset the dev database
 
-In GitHub Actions, run **Deploy dev** from `main` with `reset_dev_database` checked. This deletes dev application data, including groups, memberships, activities and messages. The workflow reapplies migrations, creates the four standalone groups and runs the regular dev seed. Ordinary pushes to `main` use incremental migrations.
+In GitHub Actions, run **Deploy dev** from `main` with `reset_dev_database` checked. This deletes dev application data, including groups, memberships, activities and messages. The workflow reapplies migrations and runs the regular dev seed. Ordinary pushes to `main` use incremental migrations.
 
 ## Environments and pipelines
 
