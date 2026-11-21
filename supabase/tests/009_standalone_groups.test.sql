@@ -13,10 +13,9 @@ insert into public.tribes (name, slug) values ('Standalone test group', 'standal
 -- Test RLS independently of the API grants installed by the local stack.
 grant select on public.tribes to anon;
 select tests.login_anon();
-select throws_ok(
+select is_empty(
   $$select id from public.tribes where organization_id is null$$,
-  '42501', null,
-  'standalone groups require sign-in'
+  'anonymous users cannot see standalone groups'
 );
 
 select tests.login('standalone@example.test');
