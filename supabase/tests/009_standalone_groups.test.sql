@@ -5,7 +5,11 @@ select plan(10);
 select tests.create_user('standalone@example.test');
 
 select tests.login_anon();
-select is_empty($$select id from public.tribes where organization_id is null$$, 'standalone groups require sign-in');
+select throws_ok(
+  $$select id from public.tribes where organization_id is null$$,
+  '42501', null,
+  'standalone groups require sign-in'
+);
 
 select tests.login('standalone@example.test');
 select results_eq(
