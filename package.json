@@ -1,9 +1,9 @@
 {
   "name": "organizer-co",
   "private": true,
-  "packageManager": "pnpm@10.28.0",
+  "packageManager": "pnpm@10.34.9",
   "engines": {
-    "node": ">=22"
+    "node": "^26.13.1"
   },
   "scripts": {
     "dev": "turbo run dev --filter=@organizer/mobile",
@@ -15,7 +15,7 @@
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
-    "db:types": "supabase gen types typescript --local > packages/schemas/src/database.types.ts",
+    "db:types": "supabase gen types typescript > packages/schemas/src/database.types.ts",
     "seed": "bash scripts/seed.sh",
     "i18n:sync": "pnpm --filter @organizer/i18n sync"
   },
@@ -23,10 +23,5 @@
     "turbo": "^2.5.0",
     "typescript": "~6.0.3",
     "prettier": "^3.5.3"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "@sentry/cli"
-    ]
   }
 }

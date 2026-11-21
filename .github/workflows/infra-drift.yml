@@ -33,12 +33,13 @@ jobs:
       TF_VAR_azure_client_id: ${{ secrets.AZURE_CLIENT_ID }}
       TF_VAR_azure_client_secret: ${{ secrets.AZURE_CLIENT_SECRET }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: hashicorp/setup-terraform@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
         with:
+          terraform_version: 1.17.2
           terraform_wrapper: false
       - run: >
-          terraform init -input=false
+          terraform init -input=false -lockfile=readonly
           -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
           -backend-config="region=${{ vars.TF_STATE_REGION }}"
           -backend-config="endpoints={s3=\"${{ vars.TF_STATE_ENDPOINT }}\"}"
