@@ -11,7 +11,7 @@ import { deliverWebPush, webPushPath } from './web-push.ts';
 import en from '../_shared/i18n/en/notifications.json' with { type: 'json' };
 import srLatn from '../_shared/i18n/sr-Latn/notifications.json' with { type: 'json' };
 
-type Catalog = Record<string, { title: string; body: string }>;
+type Catalog = Record<string, { title: string; body: string; namedTitle?: string }>;
 const catalogs: Record<string, Catalog> = { en: en as Catalog, 'sr-Latn': srLatn as Catalog };
 
 Sentry.init({
@@ -35,7 +35,13 @@ interface NotificationRow {
 function render(locale: string, type: string, payload: Record<string, unknown>) {
   const entry = catalogs[locale]?.[type] ?? catalogs.en[type];
   if (!entry) return null;
-  const fill = (s: string) => s.replace(/\{\{(\w+)\}\}/g, (_, k) => String(payload[k] ?? ''));
+  const fill = (s: string) => s.replace(/\{(\w+)\}/g, (_, k) => String(payload[k] ?? ''));
+  if (entry.namedTitle && typeof payload.subject_name === 'string') {
+    return {
+      title: fill(entry.namedTitle),
+      body: typeof payload.actor_name === 'string' ? payload.actor_name : fill(entry.body),
+    };
+  }
   return { title: fill(entry.title), body: fill(entry.body) };
 }
 

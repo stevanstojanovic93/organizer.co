@@ -8,7 +8,7 @@ import { MainScreen } from '@/components/main-screen';
 import { errorMessageKey } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
 import { groupNotifications, notificationBadge } from '@/lib/notification-groups';
-import { notificationSubject, notificationTarget, useMarkNotificationsRead, useNotifications } from '@/lib/notifications';
+import { membershipNotification, notificationSubject, notificationTarget, useMarkNotificationsRead, useNotifications } from '@/lib/notifications';
 
 export default function Inbox() {
   const { t } = useTranslation(['settings', 'notifications', 'chat', 'errors']);
@@ -40,13 +40,21 @@ export default function Inbox() {
         {items.map(({ key, latest: n, chat, unreadCount }) => {
           const target = notificationTarget(n);
           const subject = notificationSubject(n);
-          const title = t(`notifications:${n.type}.title`, { defaultValue: n.type });
+          const membership = membershipNotification(n);
+          const title = membership
+            ? t(`notifications:${n.type}.namedTitle`, { subject_name: membership.subjectName })
+            : t(`notifications:${n.type}.title`, { defaultValue: n.type });
+          const payload = (n.payload ?? {}) as Record<string, unknown>;
+          const body = t(`notifications:${n.type}.body`, {
+            defaultValue: '',
+            subject_name: typeof payload.subject_name === 'string' ? payload.subject_name : '',
+          });
           return (
             <Pressable
               key={key}
               role={target ? 'link' : undefined}
               onPress={() => {
-                if (unreadCount) markRead.mutate(chat ? { chat, through: n.created_at } : { id: n.id });
+                if (unreadCount) markRead.mutate(chat ? { chat, through: n.created_at } : { id: n.id, through: n.created_at });
                 if (target) router.push(target as never);
               }}
               className="rounded-xl active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring"
@@ -55,9 +63,9 @@ export default function Inbox() {
                 <View className="flex-row items-start gap-2">
                   {!chat && unreadCount > 0 ? <View className="mt-2 h-2 w-2 rounded-full bg-primary" /> : null}
                   <View className="min-w-0 flex-1 gap-1">
-                    <Text role="heading" className="font-semibold">{chat ? subject ?? title : title}</Text>
+                    <Text role="heading" className="font-semibold" wrapLongWords>{chat ? subject ?? title : title}</Text>
                     <Text variant="muted" wrapLongWords>
-                      {chat ? t(chat.kind === 'activity' ? 'chat:list.activity' : 'chat:list.group') : subject ?? t(`notifications:${n.type}.body`, { defaultValue: '' })}
+                      {chat ? t(chat.kind === 'activity' ? 'chat:list.activity' : 'chat:list.group') : membership?.names.length ? membership.names.join(', ') : subject ?? body}
                     </Text>
                     <Text variant="muted" className="text-xs">
                       {formatDateTime(n.created_at)}

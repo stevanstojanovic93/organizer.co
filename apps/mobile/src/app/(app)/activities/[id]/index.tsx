@@ -175,8 +175,8 @@ export default function ActivityScreen() {
               {t('activities:detail.requests')} ({requested.length})
             </Text>
             {requested.map((p) => (
-              <View key={p.userId} className="flex-row items-center gap-2">
-                <Text wrapLongWords className="flex-1">{p.displayName}</Text>
+              <View key={p.userId} className="flex-row flex-wrap items-center gap-2">
+                <Text wrapLongWords className="min-w-0 grow basis-32">{p.displayName}</Text>
                 <Button size="sm" onPress={() => decide.mutate({ userId: p.userId, accept: true })}>
                   <Text>{t('activities:detail.accept')}</Text>
                 </Button>
@@ -339,12 +339,12 @@ function Orders({ data }: { data: ActivityDetail }) {
       </Text>
       {data.orders.length === 0 ? <Text variant="muted">{t('activities:detail.noOrders')}</Text> : null}
       {data.orders.map((o) => (
-        <View key={o.id} className="flex-row items-center gap-2 border-b border-border pb-2">
-          <View className="flex-1">
-            <Text variant="small">
+        <View key={o.id} className="flex-row flex-wrap items-center gap-2 border-b border-border pb-2">
+          <View className="min-w-0 grow basis-40">
+            <Text variant="small" wrapLongWords>
               {o.displayName}: {o.item}
             </Text>
-            {o.note ? <Text variant="muted">{o.note}</Text> : null}
+            {o.note ? <Text variant="muted" wrapLongWords>{o.note}</Text> : null}
           </View>
           {o.price_cents !== null ? <Text variant="small">{(o.price_cents / 100).toFixed(0)} {o.currency}</Text> : null}
           {o.user_id === data.me.userId || data.me.isHost ? (
@@ -359,9 +359,9 @@ function Orders({ data }: { data: ActivityDetail }) {
       {canOrder ? (
         <View className="gap-2">
           <Input value={item} onChangeText={setItem} placeholder={t('activities:detail.orderItem')} aria-label={t('activities:detail.orderItem')} maxLength={200} />
-          <View className="flex-row gap-2">
-            <Input className="flex-1" value={note} onChangeText={setNote} placeholder={t('activities:detail.orderNote')} aria-label={t('activities:detail.orderNote')} maxLength={300} />
-            <Input className="w-32" value={price} onChangeText={setPrice} keyboardType="number-pad" placeholder={t('activities:detail.orderPrice')} aria-label={t('activities:detail.orderPrice')} />
+          <View className="flex-row flex-wrap gap-2">
+            <Input className="min-w-0 grow basis-44" value={note} onChangeText={setNote} placeholder={t('activities:detail.orderNote')} aria-label={t('activities:detail.orderNote')} maxLength={300} />
+            <Input className="min-w-0 grow basis-40" value={price} onChangeText={setPrice} keyboardType="number-pad" placeholder={t('activities:detail.orderPrice')} aria-label={t('activities:detail.orderPrice')} />
           </View>
           {add.error ? (
             <Text role="alert" className="text-destructive">
@@ -409,8 +409,8 @@ function CoHosts({ data }: { data: ActivityDetail }) {
     <Card>
       <Text variant="h3">{t('activities:edit.coHosts')}</Text>
       {coHosts.map((h) => (
-        <View key={h.userId} className="flex-row items-center gap-2">
-          <Text wrapLongWords className="flex-1">{h.displayName}</Text>
+        <View key={h.userId} className="flex-row flex-wrap items-center gap-2">
+          <Text wrapLongWords className="min-w-0 grow basis-32">{h.displayName}</Text>
           <Button size="sm" variant="ghost" onPress={() => removeCoHost.mutate(h.userId)}>
             <Text>{t('activities:edit.removeCoHost')}</Text>
           </Button>
