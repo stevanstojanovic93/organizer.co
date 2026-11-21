@@ -4,7 +4,7 @@ import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Lock, MessageCircle, Pencil, Trash2 } from 'lucide-react-native';
 
-import { platformActivityTypes, type Json } from '@organizer/schemas';
+import { savedActivityTypeDefinitions, type Json } from '@organizer/schemas';
 import { Badge, Button, Card, Input, palette, Text } from '@organizer/ui';
 import { ConfirmButton } from '@/components/confirm-button';
 import { nsKey } from '@/components/details-fields';
@@ -60,7 +60,7 @@ export default function ActivityScreen() {
   }
 
   const { activity: a, me } = data;
-  const definition = platformActivityTypes.find((d) => d.key === data.typeKey);
+  const definition = savedActivityTypeDefinitions.find((d) => d.key === data.typeKey);
   const going = data.participants.filter((p) => p.status === 'going');
   const waitlisted = data.participants.filter((p) => p.status === 'waitlisted');
   const requested = data.participants.filter((p) => p.status === 'requested');
@@ -243,7 +243,7 @@ function formatValue(value: Json, optionsPrefix: string | undefined, tr: (key: s
 
 function DetailsCard({ data }: { data: ActivityDetail }) {
   const { t } = useTranslation(['activities', 'activityTypes', 'common']);
-  const definition = platformActivityTypes.find((d) => d.key === data.typeKey);
+  const definition = savedActivityTypeDefinitions.find((d) => d.key === data.typeKey);
   if (!definition) return null;
   const details = (data.activity.details ?? {}) as Record<string, Json>;
   const rows = definition.uiSchema.fields

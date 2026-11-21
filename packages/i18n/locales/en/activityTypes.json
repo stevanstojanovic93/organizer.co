@@ -93,7 +93,7 @@
     }
   },
   "food_order": {
-    "name": "Food order",
+    "name": "Food",
     "description": "Order food together.",
     "fields": {
       "restaurant": {
@@ -212,5 +212,9 @@
         "label": "Address"
       }
     }
+  },
+  "pauza": {
+    "name": "Break",
+    "description": "Take a break together."
   }
 }

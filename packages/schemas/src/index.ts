@@ -1,10 +1,11 @@
 import { z } from 'zod';
 
-import celebration from '../activity-types/celebration.json';
+import celebration from '../retired-activity-types/celebration.json';
 import foodOrder from '../activity-types/food_order.json';
-import gaming from '../activity-types/gaming.json';
-import lunchOut from '../activity-types/lunch_out.json';
-import nightOut from '../activity-types/night_out.json';
+import gaming from '../retired-activity-types/gaming.json';
+import lunchOut from '../retired-activity-types/lunch_out.json';
+import nightOut from '../retired-activity-types/night_out.json';
+import pauza from '../activity-types/pauza.json';
 import pikado from '../activity-types/pikado.json';
 import tableTennis from '../activity-types/table_tennis.json';
 import type { DetailsSchema } from './details';
@@ -35,8 +36,14 @@ export interface ActivityTypeDefinition {
 
 /** Platform activity types, in display order. The same files feed the database seed. */
 export const platformActivityTypes = (
-  [pikado, tableTennis, lunchOut, foodOrder, nightOut, gaming, celebration] as unknown as ActivityTypeDefinition[]
+  [pikado, tableTennis, foodOrder, pauza] as unknown as ActivityTypeDefinition[]
 ).sort((a, b) => a.sortOrder - b.sortOrder);
+
+/** Includes previously offered types so saved activities retain their details and edit forms. */
+export const savedActivityTypeDefinitions = [
+  ...platformActivityTypes,
+  ...([lunchOut, nightOut, gaming, celebration] as unknown as ActivityTypeDefinition[]),
+];
 
 // Core fields shared by every activity type (mirrors public.activities constraints).
 export const locationSchema = z.object({

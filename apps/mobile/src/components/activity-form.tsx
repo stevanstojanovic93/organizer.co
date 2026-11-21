@@ -32,7 +32,7 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
   const { t } = useTranslation(['activities', 'activityTypes', 'common', 'errors', 'tribes']);
   const { session } = useAuth();
   const org = useMyOrg();
-  const types = useActivityTypes(org.data?.id);
+  const types = useActivityTypes(org.data?.id, existing?.activity.type_id);
   const members = useOrgMembers(org.data?.id);
   const tribe = useTribe(tribeId);
   const customTypes = useHasFeature(org.data?.id, 'custom_activity_types');
