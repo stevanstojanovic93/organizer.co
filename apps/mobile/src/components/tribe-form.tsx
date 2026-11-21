@@ -32,7 +32,8 @@ export function TribeForm({
     <Card>
       <View className="gap-2">
         <Text variant="label">{t('tribes:name')} *</Text>
-        <Input value={name} onChangeText={setName} maxLength={60} aria-label={t('tribes:name')} />
+        <Input value={name} onChangeText={setName} maxLength={60} aria-label={t('tribes:name')} aria-describedby="group-name-hint" />
+        <Text variant="muted" nativeID="group-name-hint">{t('tribes:nameHint')}</Text>
       </View>
       <View className="gap-2">
         <Text variant="label">{t('tribes:description')}</Text>
@@ -54,8 +55,9 @@ export function TribeForm({
         onChange={(v) => setJoinPolicy(v ?? 'open')}
         required
       />
+      <Text variant="label" className="mt-2">{t('tribes:visibilityLabel')}</Text>
       <ChoiceChips
-        label={t('tribes:listed')}
+        label={t('tribes:visibilityLabel')}
         options={[
           { value: true, label: t('tribes:listed') },
           { value: false, label: t('tribes:unlisted') },

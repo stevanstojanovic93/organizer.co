@@ -16,8 +16,8 @@ export function ActivityCard({ item }: { item: FeedItem }) {
 
   return (
     <Link href={{ pathname: '/(app)/activities/[id]', params: { id: item.id } }} asChild>
-      <Pressable role="link" aria-label={item.title} className="active:opacity-80">
-        <Card>
+      <Pressable role="link" aria-label={item.title} className="rounded-xl active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring">
+        <Card className="gap-3">
           <View className="flex-row flex-wrap items-center gap-2">
             <Badge variant="outline">
               <Text>{item.typeName ?? t(`activityTypes:${item.typeKey}.name`, { defaultValue: item.typeKey })}</Text>
@@ -36,7 +36,7 @@ export function ActivityCard({ item }: { item: FeedItem }) {
           <Text variant="muted">
             {[item.startsAt ? formatDateTime(item.startsAt) : t('activities:feed.noDate'), where].filter(Boolean).join(' · ')}
           </Text>
-          <View className="flex-row flex-wrap items-center gap-2">
+          <View className="flex-row flex-wrap items-center gap-2 border-t border-border pt-3">
             <Text variant="small">{t('common:participants', { count: item.going })}</Text>
             {spotsLeft !== null ? <Text variant="muted">· {t('common:spotsLeft', { count: spotsLeft })}</Text> : null}
             {item.isHost ? (

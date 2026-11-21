@@ -43,10 +43,10 @@
   "cancelConfirm": "Cancel this activity? Everyone going will be notified.",
   "create": {
     "title": "New activity",
-    "chooseType": "What are you organizing?",
+    "chooseType": "Choose an activity type",
     "details": "Details",
     "when": "When",
-    "noTime": "No fixed time yet",
+    "noTime": "Leave the date and time blank if they’re still to be decided.",
     "where": "Where",
     "locationKind": {
       "office": "Office",
@@ -55,9 +55,11 @@
       "tbd": "To be decided"
     },
     "locationName": "Place name or link",
-    "people": "People",
+    "people": "Participants",
     "unlimited": "No limit",
-    "waitlist": "Waitlist when full",
+    "optional": "Optional",
+    "waitlist": "Waitlist",
+    "waitlistHint": "When all spots are taken, people can join the waitlist. The first person in line gets the next available spot.",
     "privacy": "Who can see it",
     "private": "Private",
     "privateHint": "Only the people you invite can see it. They can invite others too.",
@@ -68,7 +70,9 @@
     "invalidDate": "Use the format YYYY-MM-DD HH:MM",
     "required": "Required",
     "privateField": "Only people who are going see this.",
-    "mustInvite": "Invite at least one colleague for a private activity."
+    "mustInvite": "Invite at least one colleague for a private activity.",
+    "chooseTypeHint": "Choose a type to see the fields for your activity.",
+    "basics": "Activity details"
   },
   "detail": {
     "hostedBy": "Hosted by {name}",

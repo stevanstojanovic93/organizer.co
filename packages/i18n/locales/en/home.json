@@ -5,6 +5,7 @@
   "thisWeek": "This week",
   "openInvitations": "Open invitations",
   "emptyTitle": "Nothing planned yet",
-  "emptyBody": "Start something: darts, table tennis, food, or a break.",
-  "createActivity": "Post an activity"
+  "emptyBody": "Post an activity to get something going with your colleagues.",
+  "createActivity": "Post an activity",
+  "noOrganization": "Join a group or accept an organization invite to find activities."
 }

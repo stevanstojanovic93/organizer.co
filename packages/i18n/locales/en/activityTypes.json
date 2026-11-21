@@ -216,5 +216,9 @@
   "pauza": {
     "name": "Break",
     "description": "Take a break together."
+  },
+  "freeform": {
+    "name": "Freeform activity",
+    "description": "Use your own title and description for any activity."
   }
 }

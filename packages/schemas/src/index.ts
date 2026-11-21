@@ -5,6 +5,7 @@ import foodOrder from '../activity-types/food_order.json';
 import gaming from '../retired-activity-types/gaming.json';
 import lunchOut from '../retired-activity-types/lunch_out.json';
 import nightOut from '../retired-activity-types/night_out.json';
+import freeform from '../activity-types/freeform.json';
 import pauza from '../activity-types/pauza.json';
 import pikado from '../activity-types/pikado.json';
 import tableTennis from '../activity-types/table_tennis.json';
@@ -36,7 +37,7 @@ export interface ActivityTypeDefinition {
 
 /** Platform activity types, in display order. The same files feed the database seed. */
 export const platformActivityTypes = (
-  [pikado, tableTennis, foodOrder, pauza] as unknown as ActivityTypeDefinition[]
+  [pikado, tableTennis, foodOrder, pauza, freeform] as unknown as ActivityTypeDefinition[]
 ).sort((a, b) => a.sortOrder - b.sortOrder);
 
 /** Includes previously offered types so saved activities retain their details and edit forms. */

@@ -35,8 +35,7 @@ export default function Moderation() {
   const pending = (members.data ?? []).filter((m) => m.status === 'pending');
 
   return (
-    <Screen>
-      <SubHeader title={t('settings:moderation.title')} fallback="/profile" />
+    <Screen header={<SubHeader title={t('settings:moderation.title')} fallback="/profile" />}>
 
       <Card>
         <Text variant="h3">

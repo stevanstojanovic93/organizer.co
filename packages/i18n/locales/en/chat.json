@@ -1,11 +1,22 @@
 {
   "list": {
-    "empty": "Your group and activity chats will appear here.",
+    "empty": "Join a group or activity to find its chat here.",
     "noMessages": "No messages yet",
     "showMore": "Show more chats",
     "group": "Group chat",
     "activity": "Activity chat",
     "unread": "Unread"
+  },
+  "activityInGroup": "Activity chat · Group: {group}",
+  "activityWithoutGroup": "Activity chat · No group",
+  "emojiPicker": "Choose an emoji",
+  "emojiCategories": {
+    "faces": "Faces",
+    "gestures": "Gestures",
+    "food": "Food",
+    "activities": "Activities",
+    "nature": "Nature",
+    "symbols": "Symbols"
   },
   "placeholder": "Message",
   "send": "Send",

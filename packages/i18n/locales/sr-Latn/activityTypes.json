@@ -216,5 +216,9 @@
   "pauza": {
     "name": "Pauza",
     "description": "Napravite pauzu zajedno."
+  },
+  "freeform": {
+    "name": "Slobodna aktivnost",
+    "description": "Upiši svoj naslov i opiši šta želiš da organizuješ."
   }
 }

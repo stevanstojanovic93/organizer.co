@@ -15,8 +15,7 @@ export default function EditActivity() {
 
   if (query.isLoading) return <LoadingScreen />;
   return (
-    <Screen>
-      <SubHeader title={t('activities:edit.title')} />
+    <Screen header={<SubHeader title={t('activities:edit.title')} />}>
       {query.data?.me.isHost ? <ActivityForm existing={query.data} /> : <Text>{t('activities:detail.notFound')}</Text>}
     </Screen>
   );

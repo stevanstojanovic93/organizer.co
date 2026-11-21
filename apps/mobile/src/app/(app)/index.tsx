@@ -52,16 +52,18 @@ export default function Home() {
   const order: SectionKey[] = ['happeningNow', 'today', 'thisWeek', 'later', 'noDate'];
 
   return (
-    <MainScreen title={t('home:title')} refreshing={feed.isRefetching} onRefresh={() => void feed.refetch()}>
-          {org.data ? (
-            <Link href="/(app)/activities/new" asChild>
-              <Button>
-                <Plus color={palette[scheme].primaryForeground} size={18} />
-                <Text>{t('home:createActivity')}</Text>
-              </Button>
-            </Link>
-          ) : null}
-
+    <MainScreen
+      title={t('home:title')}
+      refreshing={feed.isRefetching}
+      onRefresh={() => void feed.refetch()}
+      compactAction={org.data ? (
+        <Link href="/(app)/activities/new" asChild>
+          <Button size="icon" className="rounded-full" aria-label={t('home:createActivity')}>
+            <Plus color={palette[scheme].primaryForeground} size={22} />
+          </Button>
+        </Link>
+      ) : undefined}
+    >
           {feed.error ? (
             <Card>
               <Text role="alert">{t(errorMessageKey(feed.error))}</Text>
@@ -75,7 +77,7 @@ export default function Home() {
             <Card>
               <CardHeader>
                 <CardTitle>{t('home:emptyTitle')}</CardTitle>
-                <CardDescription>{t('home:emptyBody')}</CardDescription>
+                <CardDescription>{org.data ? t('home:emptyBody') : t('home:noOrganization')}</CardDescription>
               </CardHeader>
               <View className="flex-row flex-wrap gap-2">
                 {platformActivityTypes.map((type) => (
@@ -92,7 +94,7 @@ export default function Home() {
             if (!items?.length) return null;
             return (
               <View key={key} className="gap-3">
-                <Text variant="h3">{t(sectionTitle[key])}</Text>
+                <Text variant="h3" className="text-lg tracking-tight">{t(sectionTitle[key])}</Text>
                 {items.map((item) => (
                   <ActivityCard key={item.id} item={item} />
                 ))}

@@ -13,8 +13,7 @@ export default function NewTribe() {
   const create = useCreateTribe(org.data?.id);
 
   return (
-    <Screen>
-      <SubHeader title={t('tribes:create')} fallback="/tribes" />
+    <Screen header={<SubHeader title={t('tribes:create')} fallback="/tribes" />}>
       <TribeForm
         submitLabel={t('tribes:createButton')}
         loading={create.isPending}

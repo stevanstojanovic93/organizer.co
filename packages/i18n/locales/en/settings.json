@@ -7,7 +7,7 @@
   "deleteAccount": "Delete my account",
   "inbox": {
     "title": "Inbox",
-    "empty": "Nothing new.",
+    "empty": "You’re all caught up. New notifications will appear here.",
     "markAllRead": "Mark all as read"
   },
   "profile": {
@@ -20,7 +20,7 @@
     "photoFormatError": "Choose a JPEG, PNG, or WebP image.",
     "title": "Profile",
     "displayName": "Name",
-    "department": "Department",
+    "occupation": "Occupation",
     "office": "Office",
     "noOffice": "No office",
     "role": "Role in {org}",

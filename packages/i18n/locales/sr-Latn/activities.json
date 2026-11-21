@@ -43,10 +43,10 @@
   "cancelConfirm": "Otkazati ovu aktivnost? Svi koji dolaze biće obavešteni.",
   "create": {
     "title": "Nova aktivnost",
-    "chooseType": "Šta organizuješ?",
+    "chooseType": "Izaberi vrstu aktivnosti",
     "details": "Detalji",
     "when": "Kada",
-    "noTime": "Još bez tačnog vremena",
+    "noTime": "Ostavi datum i vreme prazne ako termin još nije dogovoren.",
     "where": "Gde",
     "locationKind": {
       "office": "Kancelarija",
@@ -55,9 +55,11 @@
       "tbd": "Biće dogovoreno"
     },
     "locationName": "Naziv mesta ili link",
-    "people": "Ljudi",
+    "people": "Učesnici",
     "unlimited": "Bez ograničenja",
-    "waitlist": "Lista čekanja kad je puno",
+    "optional": "Opciono",
+    "waitlist": "Lista čekanja",
+    "waitlistHint": "Kad se sva mesta popune, ljudi mogu da se upišu na listu čekanja. Prva osoba na listi dobija sledeće slobodno mesto.",
     "privacy": "Ko može da vidi",
     "private": "Privatno",
     "privateHint": "Vide je samo ljudi koje pozoveš. I oni mogu da pozovu druge.",
@@ -68,7 +70,9 @@
     "invalidDate": "Koristi format GGGG-MM-DD SS:MM",
     "required": "Obavezno",
     "privateField": "Ovo vide samo oni koji idu.",
-    "mustInvite": "Za privatnu aktivnost pozovi bar jednu koleginicu ili kolegu."
+    "mustInvite": "Za privatnu aktivnost pozovi bar jednu koleginicu ili kolegu.",
+    "chooseTypeHint": "Izaberi vrstu da se prikažu polja za unos aktivnosti.",
+    "basics": "Opis aktivnosti"
   },
   "detail": {
     "hostedBy": "Organizuje {name}",

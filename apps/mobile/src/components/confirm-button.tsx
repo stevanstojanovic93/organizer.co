@@ -13,6 +13,7 @@ export function ConfirmButton({
   onConfirm,
   loading,
   variant = 'destructive',
+  triggerVariant,
   size,
   message,
 }: {
@@ -20,6 +21,7 @@ export function ConfirmButton({
   onConfirm: () => void;
   loading?: boolean;
   variant?: ButtonProps['variant'];
+  triggerVariant?: ButtonProps['variant'];
   size?: ButtonProps['size'];
   message?: string;
 }) {
@@ -28,7 +30,7 @@ export function ConfirmButton({
 
   if (!asking) {
     return (
-      <Button variant={variant === 'destructive' ? 'outline' : variant} size={size} onPress={() => setAsking(true)} loading={loading}>
+      <Button variant={triggerVariant ?? (variant === 'destructive' ? 'outline' : variant)} size={size} onPress={() => setAsking(true)} loading={loading}>
         {children}
       </Button>
     );
