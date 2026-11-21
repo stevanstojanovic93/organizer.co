@@ -4,6 +4,6 @@
   "forbidden": "You don't have permission to do that.",
   "notFound": "This no longer exists.",
   "full": "This activity is full.",
-  "rateLimit": "Slow down a little and try again.",
+  "rateLimit": "Too many requests. Wait a moment, then try again.",
   "invalidDetails": "Some details are missing or invalid."
 }

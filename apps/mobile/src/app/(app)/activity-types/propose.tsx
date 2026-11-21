@@ -27,8 +27,7 @@ export default function ProposeActivityType() {
   const valid = name.trim().length >= 2 && Number.isInteger(minN) && minN >= 1 && (maxN === null || (Number.isInteger(maxN) && maxN >= minN));
 
   return (
-    <Screen>
-      <SubHeader title={t('activities:propose.title')} />
+    <Screen header={<SubHeader title={t('activities:propose.title')} />}>
       {propose.isSuccess ? (
         <Card>
           <Text>{isAdmin ? t('activities:propose.added') : t('activities:propose.sent')}</Text>

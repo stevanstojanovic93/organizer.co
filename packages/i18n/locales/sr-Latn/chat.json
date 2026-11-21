@@ -1,11 +1,22 @@
 {
   "list": {
-    "empty": "Ovde ćeš videti četove svojih grupa i aktivnosti.",
+    "empty": "Kada se pridružiš grupi ili aktivnosti, njen razgovor će se pojaviti ovde.",
     "noMessages": "Još nema poruka",
     "showMore": "Prikaži još četova",
-    "group": "Čet grupe",
-    "activity": "Čet aktivnosti",
+    "group": "Čet",
+    "activity": "Razgovor o aktivnosti",
     "unread": "Nepročitano"
+  },
+  "activityInGroup": "Razgovor o aktivnosti · Grupa: {group}",
+  "activityWithoutGroup": "Razgovor o aktivnosti · Bez grupe",
+  "emojiPicker": "Izaberi emoji",
+  "emojiCategories": {
+    "faces": "Lica",
+    "gestures": "Gestovi",
+    "food": "Hrana",
+    "activities": "Aktivnosti",
+    "nature": "Priroda",
+    "symbols": "Simboli"
   },
   "placeholder": "Poruka",
   "send": "Pošalji",
@@ -14,7 +25,7 @@
   "deleted": "Poruka je obrisana",
   "reportMessage": "Prijavi poruku",
   "empty": "Još nema poruka. Pozdravite ekipu!",
-  "title": "Chat",
+  "title": "Čet",
   "notMember": "Pridruži se da vidiš chat.",
   "edit": "Izmeni",
   "delete": "Obriši",

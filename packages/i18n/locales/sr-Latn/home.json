@@ -5,6 +5,7 @@
   "thisWeek": "Ove nedelje",
   "openInvitations": "Otvoreni pozivi",
   "emptyTitle": "Još ništa nije zakazano",
-  "emptyBody": "Pokrenite nešto: pikado, stoni tenis, hranu ili pauzu.",
-  "createActivity": "Objavi aktivnost"
+  "emptyBody": "Objavi aktivnost i pozovi kolege da se pridruže.",
+  "createActivity": "Objavi aktivnost",
+  "noOrganization": "Pridruži se grupi ili prihvati pozivnicu za organizaciju da pronađeš aktivnosti."
 }

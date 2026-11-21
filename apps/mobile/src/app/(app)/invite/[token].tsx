@@ -13,8 +13,7 @@ export default function AcceptInvite() {
   const accept = useAcceptInvitation();
 
   return (
-    <Screen>
-      <SubHeader title={t('settings:invite.title')} />
+    <Screen header={<SubHeader title={t('settings:invite.title')} />}>
       <Card>
         {accept.isSuccess ? (
           <>

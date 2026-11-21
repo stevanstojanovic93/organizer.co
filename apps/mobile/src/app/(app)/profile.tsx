@@ -92,7 +92,7 @@ function ProfilePhoto({ name, path }: { name: string; path: string | null }) {
   return (
     <Card>
       <View className="flex-row flex-wrap items-center gap-4">
-        <View className="h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-accent">
+        <View className="h-[72px] w-[72px] items-center justify-center overflow-hidden rounded-full border border-border bg-accent">
           {avatar.data ? (
             <Image source={{ uri: avatar.data }} className="h-full w-full" resizeMode="cover" accessibilityLabel={t('settings:profile.photo')} />
           ) : (
@@ -145,7 +145,7 @@ function ProfileForm(props: { orgId?: string; displayName: string; department: s
   const offices = useOffices(props.orgId);
   const update = useUpdateProfile(props.orgId);
   const [displayName, setDisplayName] = useState(props.displayName);
-  const [department, setDepartment] = useState(props.department);
+  const [occupation, setOccupation] = useState(props.department);
   const [officeId, setOfficeId] = useState<string | null>(props.officeId);
 
   return (
@@ -159,8 +159,8 @@ function ProfileForm(props: { orgId?: string; displayName: string; department: s
         <Input value={displayName} onChangeText={setDisplayName} maxLength={80} aria-label={t('settings:profile.displayName')} />
       </View>
       <View className="gap-2">
-        <Text variant="label">{t('settings:profile.department')}</Text>
-        <Input value={department} onChangeText={setDepartment} maxLength={80} aria-label={t('settings:profile.department')} />
+        <Text variant="label">{t('settings:profile.occupation')}</Text>
+        <Input value={occupation} onChangeText={setOccupation} maxLength={80} aria-label={t('settings:profile.occupation')} />
       </View>
       {offices.data?.length ? (
         <View className="gap-2">
@@ -180,7 +180,7 @@ function ProfileForm(props: { orgId?: string; displayName: string; department: s
         </Text>
       ) : null}
       {update.isSuccess ? <Text variant="muted">{t('common:saved')}</Text> : null}
-      <Button disabled={displayName.trim().length < 1} loading={update.isPending} onPress={() => update.mutate({ displayName, department, officeId })}>
+      <Button disabled={displayName.trim().length < 1} loading={update.isPending} onPress={() => update.mutate({ displayName, department: occupation, officeId })}>
         <Text>{t('common:save')}</Text>
       </Button>
     </Card>

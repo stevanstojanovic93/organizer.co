@@ -39,3 +39,9 @@ test('table tennis: integer enum', () => {
   assert.equal(schema.safeParse({ format: 'singles', bestOf: 3 }).success, true);
   assert.equal(schema.safeParse({ format: 'singles', bestOf: 2 }).success, false);
 });
+
+test('freeform: activity details can be empty', () => {
+  const definition = load('freeform');
+  assert.deepEqual(definition.uiSchema.fields, []);
+  assert.equal(detailsSchemaToZod(definition.detailsSchema).safeParse({}).success, true);
+});

@@ -72,7 +72,7 @@ Demo accounts (local): `ana@demo.organizer.test`, `marko@…`, `jelena@…`, `ni
 
 | File | Environments | Contents |
 | --- | --- | --- |
-| `00_reference.sql` | all | Plans (free active; pro and enterprise ready but inactive) and the four platform activity types. Generated from `packages/schemas/activity-types/*.json`. |
+| `00_reference.sql` | all | Plans (free active; pro and enterprise ready but inactive) and the five platform activity types. Generated from `packages/schemas/activity-types/*.json`. |
 
 Local and dev also seed Auth demo accounts.
 

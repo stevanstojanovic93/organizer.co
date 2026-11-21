@@ -16,8 +16,7 @@ export default function SettingsScreen() {
   const { preference, setPreference } = useTheme();
 
   return (
-    <Screen>
-      <SubHeader title={t('settings:title')} fallback="/profile" showProfile={false} />
+    <Screen header={<SubHeader title={t('settings:title')} fallback="/profile" showProfile={false} />}>
 
       <Card>
         <CardContent className="gap-3">

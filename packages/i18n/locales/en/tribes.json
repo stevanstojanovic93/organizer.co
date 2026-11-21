@@ -15,8 +15,8 @@
   "decline": "Decline",
   "transferLeadership": "Hand over leadership",
   "mine": "My groups",
-  "discover": "Discover",
-  "empty": "No groups yet. Start one!",
+  "discover": "Groups you can join",
+  "empty": "No groups to show yet.",
   "members": "{count, plural, one {# member} other {# members}}",
   "name": "Name",
   "description": "Description",
@@ -48,5 +48,7 @@
   "requestMessage": "Message to the leader (optional)",
   "noActivities": "No upcoming activities.",
   "notFound": "This group does not exist or you cannot see it.",
-  "report": "Report group"
+  "report": "Report group",
+  "nameHint": "Use at least 2 characters.",
+  "visibilityLabel": "Group visibility"
 }

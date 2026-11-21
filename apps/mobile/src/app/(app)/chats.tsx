@@ -22,7 +22,9 @@ export default function ChatsScreen() {
     <MainScreen title={t('common:nav.chats')} onRefresh={() => void conversations.refetch()} refreshing={conversations.isRefetching}>
       {conversations.isLoading ? <LoadingScreen /> : null}
       {conversations.error ? <Text role="alert">{t(errorMessageKey(conversations.error))}</Text> : null}
-      {conversations.isSuccess && items.length === 0 && !conversations.hasNextPage ? <Text variant="muted">{t('chat:list.empty')}</Text> : null}
+      {conversations.isSuccess && items.length === 0 && !conversations.hasNextPage ? (
+        <Card><Text variant="muted">{t('chat:list.empty')}</Text></Card>
+      ) : null}
       <View className="gap-2">
         {items.map((chat) => {
           const group = chat.kind === 'tribe';
@@ -38,7 +40,7 @@ export default function ChatsScreen() {
                 className="rounded-xl active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring"
               >
                 <Card className={cn('flex-row items-center gap-3', chat.unread && 'border-primary')}>
-                  <View className="h-10 w-10 items-center justify-center rounded-full bg-muted">
+                  <View className="h-11 w-11 items-center justify-center rounded-xl bg-muted">
                     <Icon size={19} color={palette[scheme].foreground} />
                   </View>
                   <View className="min-w-0 flex-1 gap-1">

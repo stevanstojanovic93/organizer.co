@@ -15,8 +15,8 @@
   "decline": "Odbij",
   "transferLeadership": "Predaj vođstvo",
   "mine": "Moje grupe",
-  "discover": "Otkrij",
-  "empty": "Još nema grupa. Napravi prvu!",
+  "discover": "Grupe kojima možeš da se pridružiš",
+  "empty": "Trenutno nema grupa za prikaz.",
   "members": "{count, plural, one {# član} few {# člana} other {# članova}}",
   "name": "Naziv",
   "description": "Opis",
@@ -48,5 +48,7 @@
   "requestMessage": "Poruka vođi (opciono)",
   "noActivities": "Nema predstojećih aktivnosti.",
   "notFound": "Ova grupa ne postoji ili nemaš pristup.",
-  "report": "Prijavi grupu"
+  "report": "Prijavi grupu",
+  "nameHint": "Unesi najmanje 2 znaka.",
+  "visibilityLabel": "Vidljivost grupe"
 }

@@ -7,7 +7,7 @@
   "deleteAccount": "Obriši moj nalog",
   "inbox": {
     "title": "Obaveštenja",
-    "empty": "Ništa novo.",
+    "empty": "Nema novih obaveštenja. Kada stignu, videćeš ih ovde.",
     "markAllRead": "Označi sve kao pročitano"
   },
   "profile": {
@@ -20,7 +20,7 @@
     "photoFormatError": "Izaberi sliku u formatu JPEG, PNG ili WebP.",
     "title": "Profil",
     "displayName": "Ime",
-    "department": "Odeljenje",
+    "occupation": "Zanimanje",
     "office": "Kancelarija",
     "noOffice": "Bez kancelarije",
     "role": "Uloga u {org}",

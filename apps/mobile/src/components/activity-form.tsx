@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Link, router } from 'expo-router';
+import { Users } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 
 import { detailsSchemaToZod, type Json } from '@organizer/schemas';
-import { Button, Card, Input, Text } from '@organizer/ui';
+import { Button, Card, Input, palette, Text } from '@organizer/ui';
 import { ChoiceChips } from '@/components/choice-chips';
 import { DateTimeField } from '@/components/date-time-field';
 import { DetailsFields, type DetailsValues } from '@/components/details-fields';
@@ -21,6 +22,7 @@ import { errorMessageKey } from '@/lib/errors';
 import { useHasFeature, useMyOrg, useOrgMembers } from '@/lib/org';
 import { useTribe } from '@/lib/tribes';
 import { useAuth } from '@/providers/auth-provider';
+import { useTheme } from '@/providers/theme-provider';
 
 type LocationKind = 'office' | 'venue' | 'online' | 'tbd';
 
@@ -31,6 +33,7 @@ type LocationKind = 'office' | 'venue' | 'online' | 'tbd';
 export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail; tribeId?: string }) {
   const { t } = useTranslation(['activities', 'activityTypes', 'common', 'errors', 'tribes']);
   const { session } = useAuth();
+  const { scheme } = useTheme();
   const org = useMyOrg();
   const types = useActivityTypes(org.data?.id, existing?.activity.type_id);
   const members = useOrgMembers(org.data?.id);
@@ -48,7 +51,7 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
   const [startsValid, setStartsValid] = useState(true);
   const [locationKind, setLocationKind] = useState<LocationKind>(loc.kind);
   const [locationName, setLocationName] = useState(loc.name ?? '');
-  const [min, setMin] = useState(String(a?.min_participants ?? 2));
+  const [min, setMin] = useState(a ? String(a.min_participants) : '');
   const [max, setMax] = useState(a?.max_participants ? String(a.max_participants) : '');
   const [joinPolicy, setJoinPolicy] = useState<JoinPolicy>(a?.join_policy ?? 'open');
   const [waitlist, setWaitlist] = useState(a?.waitlist_enabled ?? true);
@@ -72,7 +75,6 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
     setErrors({});
     const def = types.data?.find((x) => x.id === id)?.definition;
     if (def) {
-      setMin(String(def.defaults.min_participants));
       setMax(def.defaults.max_participants ? String(def.defaults.max_participants) : '');
     }
   };
@@ -84,7 +86,7 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
 
     if (title.trim().length < 2) next.title = required;
     if (!startsValid) next.startsAt = t('activities:create.invalidDate');
-    const minN = Number(min);
+    const minN = min.trim() === '' ? 1 : Number(min);
     const maxN = max.trim() === '' ? null : Number(max);
     if (!Number.isInteger(minN) || minN < 1) next.min = t('errors:invalidDetails');
     if (maxN !== null && (!Number.isInteger(maxN) || maxN < minN)) next.max = t('errors:invalidDetails');
@@ -162,7 +164,8 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
 
       {!existing ? (
         <Card>
-          <Text variant="label">{t('activities:create.chooseType')}</Text>
+          <Text variant="h3">{t('activities:create.chooseType')}</Text>
+          {!definition ? <Text variant="muted">{t('activities:create.chooseTypeHint')}</Text> : null}
           <ChoiceChips
             label={t('activities:create.chooseType')}
             options={(types.data ?? []).map((x) => ({ value: x.id, label: x.name ?? t(`activityTypes:${x.key}.name`, { defaultValue: x.key }) }))}
@@ -183,6 +186,8 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
       {definition ? (
         <>
           <Card>
+            <Text variant="h3">{t('activities:create.basics')}</Text>
+            {type.key === 'freeform' ? <Text variant="muted">{t('activityTypes:freeform.description')}</Text> : null}
             <View className="gap-2">
               <Text variant="label">{t('activities:fields.title')} *</Text>
               <Input value={title} onChangeText={setTitle} invalid={!!errors.title} aria-label={t('activities:fields.title')} maxLength={120} />
@@ -228,7 +233,7 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
             {!startsAt ? <Text variant="muted">{t('activities:create.noTime')}</Text> : null}
             {fieldError('startsAt')}
 
-            <Text variant="h3">{t('activities:create.where')}</Text>
+            <Text variant="h3" className="mt-2 border-t border-border pt-4">{t('activities:create.where')}</Text>
             <ChoiceChips
               label={t('activities:create.where')}
               options={(['office', 'venue', 'online', 'tbd'] as const).map((k) => ({ value: k, label: t(`activities:create.locationKind.${k}`) }))}
@@ -252,7 +257,8 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
             <View className="flex-row gap-3">
               <View className="flex-1 gap-2">
                 <Text variant="label">{t('activities:fields.minParticipants')}</Text>
-                <Input value={min} onChangeText={setMin} keyboardType="number-pad" invalid={!!errors.min} aria-label={t('activities:fields.minParticipants')} />
+                <Input value={min} onChangeText={setMin} keyboardType="number-pad" placeholder={t('activities:create.optional')} invalid={!!errors.min} aria-label={t('activities:fields.minParticipants')} />
+                {fieldError('min')}
               </View>
               <View className="flex-1 gap-2">
                 <Text variant="label">{t('activities:fields.maxParticipants')}</Text>
@@ -264,11 +270,18 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
                   invalid={!!errors.max}
                   aria-label={t('activities:fields.maxParticipants')}
                 />
+                {fieldError('max')}
               </View>
             </View>
-            {fieldError('min')}
-            {fieldError('max')}
-            <Text variant="label">{t('activities:fields.joinPolicy')}</Text>
+          </Card>
+
+          <Card>
+            <View className="flex-row items-center gap-3">
+              <View accessible={false} className="h-9 w-9 items-center justify-center rounded-lg bg-muted">
+                <Users size={19} color={palette[scheme].foreground} />
+              </View>
+              <Text variant="h3" className="min-w-0 flex-1">{t('activities:fields.joinPolicy')}</Text>
+            </View>
             <ChoiceChips
               label={t('activities:fields.joinPolicy')}
               options={(['open', 'approval'] as const).map((k) => ({ value: k, label: t(`activities:joinPolicy.${k}`) }))}
@@ -276,17 +289,22 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
               onChange={(v) => setJoinPolicy(v ?? 'open')}
               required
             />
-            <Text variant="label">{t('activities:create.waitlist')}</Text>
-            <ChoiceChips
-              label={t('activities:create.waitlist')}
-              options={[
-                { value: true, label: t('common:yes') },
-                { value: false, label: t('common:no') },
-              ]}
-              value={waitlist}
-              onChange={(v) => setWaitlist(v ?? true)}
-              required
-            />
+            {max.trim() !== '' && joinPolicy !== 'approval' ? (
+              <View className="gap-2 border-t border-border pt-3">
+                <Text variant="label">{t('activities:create.waitlist')}</Text>
+                <Text variant="muted">{t('activities:create.waitlistHint')}</Text>
+                <ChoiceChips
+                  label={t('activities:create.waitlist')}
+                  options={[
+                    { value: true, label: t('common:yes') },
+                    { value: false, label: t('common:no') },
+                  ]}
+                  value={waitlist}
+                  onChange={(v) => setWaitlist(v ?? true)}
+                  required
+                />
+              </View>
+            ) : null}
           </Card>
 
           {!existing && !tribeId ? (

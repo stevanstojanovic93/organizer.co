@@ -61,17 +61,22 @@ export default function Admin() {
   const isOwner = org.data.role === 'owner';
 
   return (
-    <Screen>
-      <SubHeader title={t('settings:admin.title')} fallback="/profile" />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <ChoiceChips
-          label={t('settings:admin.title')}
-          options={sections.map((s) => ({ value: s, label: t(`settings:admin.sections.${s}`) }))}
-          value={section}
-          onChange={(v) => setSection(v ?? 'members')}
-          required
-        />
-      </ScrollView>
+    <Screen
+      header={
+        <>
+          <SubHeader title={t('settings:admin.title')} fallback="/profile" />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <ChoiceChips
+              label={t('settings:admin.title')}
+              options={sections.map((s) => ({ value: s, label: t(`settings:admin.sections.${s}`) }))}
+              value={section}
+              onChange={(v) => setSection(v ?? 'members')}
+              required
+            />
+          </ScrollView>
+        </>
+      }
+    >
       {section === 'members' ? <Members orgId={orgId} isOwner={isOwner} /> : null}
       {section === 'invites' ? <Invites orgId={orgId} isOwner={isOwner} /> : null}
       {section === 'offices' ? <Offices orgId={orgId} /> : null}

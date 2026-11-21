@@ -1,20 +1,21 @@
 import type { ReactNode } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ArrowLeft } from 'lucide-react-native';
 
-import { Button, palette, Text } from '@organizer/ui';
+import { Button, cn, palette, Text } from '@organizer/ui';
 import { BottomNav } from '@/components/bottom-nav';
 import { ProfileLink } from '@/components/profile-link';
+import { Screen } from '@/components/screen';
 import { useTheme } from '@/providers/theme-provider';
 
 /** A top-level screen: title, optional right-side action, scrollable content, bottom navigation. */
 export function MainScreen({
   title,
   action,
+  compactAction,
   back = false,
   children,
   refreshing,
@@ -22,31 +23,34 @@ export function MainScreen({
 }: {
   title: string;
   action?: ReactNode;
+  compactAction?: ReactNode;
   back?: boolean;
   children: ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
 }) {
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-background">
-      <ScrollView
-        contentContainerClassName="grow"
-        refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} /> : undefined}
-      >
-        <View className="w-full max-w-2xl self-center gap-6 px-5 py-6">
-          <View className="flex-row items-center justify-between gap-3">
-            {back ? <BackButton /> : null}
-            <Text variant="h1" className="flex-1">
+    <Screen
+      className="gap-7"
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      header={
+        <View className={cn('flex-row gap-3 border-b border-border pb-4', action ? 'items-start' : 'items-center')}>
+          {back ? <BackButton /> : null}
+          <View className="min-h-11 min-w-0 flex-1 flex-row flex-wrap items-center gap-3">
+            <Text variant="h1" className="min-w-0 max-w-full grow shrink web:flex web:min-h-11 web:items-center">
               {title}
             </Text>
-            {action}
-            {!back ? <ProfileLink /> : null}
+            {action ? <View className="max-w-full items-start">{action}</View> : null}
           </View>
-          {children}
+          {compactAction ? <View className="mr-1">{compactAction}</View> : null}
+          {!back ? <ProfileLink /> : null}
         </View>
-      </ScrollView>
-      <BottomNav />
-    </SafeAreaView>
+      }
+      footer={<BottomNav />}
+    >
+      {children}
+    </Screen>
   );
 }
 
@@ -55,8 +59,9 @@ function BackButton({ fallback = '/' }: { fallback?: Href }) {
   const { scheme } = useTheme();
   return (
     <Button
-      variant="ghost"
+      variant="outline"
       size="icon"
+      className="rounded-full"
       aria-label={t('actions.back')}
       onPress={() => (router.canGoBack() ? router.back() : router.replace(fallback))}
     >
@@ -68,21 +73,27 @@ function BackButton({ fallback = '/' }: { fallback?: Href }) {
 /** A secondary screen with an accessible back arrow and profile shortcut. */
 export function SubHeader({
   title,
+  subtitle,
+  actions,
   fallback,
   showProfile = true,
 }: {
   title?: string;
+  subtitle?: string;
+  actions?: ReactNode;
   fallback?: Href;
   showProfile?: boolean;
 }) {
   return (
-    <View className="flex-row items-center justify-between gap-2">
+    <View className={cn('flex-row justify-between gap-2 border-b border-border pb-3', subtitle ? 'items-start' : 'items-center')}>
       <BackButton fallback={fallback} />
       {title ? (
-        <Text variant="h2" className="flex-1">
-          {title}
-        </Text>
+        <View className="min-w-0 flex-1 gap-1">
+          <Text variant="h2">{title}</Text>
+          {subtitle ? <Text variant="muted">{subtitle}</Text> : null}
+        </View>
       ) : null}
+      {actions ? <View className="ml-auto mr-2 flex-row items-center gap-2">{actions}</View> : null}
       {showProfile ? <ProfileLink /> : null}
     </View>
   );

@@ -32,7 +32,9 @@ export default function Inbox() {
       }
     >
       {notifications.error ? <Text role="alert">{t(errorMessageKey(notifications.error))}</Text> : null}
-      {items.length === 0 ? <Text variant="muted">{t('settings:inbox.empty')}</Text> : null}
+      {!notifications.error && items.length === 0 ? (
+        <Card><Text variant="muted">{t('settings:inbox.empty')}</Text></Card>
+      ) : null}
       <View className="gap-2">
         {items.map((n) => {
           const target = notificationTarget(n);
@@ -44,13 +46,13 @@ export default function Inbox() {
                 if (!n.read_at) markRead.mutate([n.id]);
                 if (target) router.push(target as never);
               }}
-              className="active:opacity-80"
+              className="rounded-xl active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring"
             >
               <Card className={cn(!n.read_at && 'border-primary')}>
                 <View className="flex-row items-start gap-2">
                   {!n.read_at ? <View className="mt-2 h-2 w-2 rounded-full bg-primary" /> : null}
                   <View className="flex-1 gap-1">
-                    <Text variant="small">{t(`notifications:${n.type}.title`, { defaultValue: n.type })}</Text>
+                    <Text className="font-semibold">{t(`notifications:${n.type}.title`, { defaultValue: n.type })}</Text>
                     <Text variant="muted">{notificationSubject(n) ?? t(`notifications:${n.type}.body`, { defaultValue: '' })}</Text>
                     <Text variant="muted" className="text-xs">
                       {formatDateTime(n.created_at)}

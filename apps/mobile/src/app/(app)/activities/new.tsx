@@ -9,8 +9,7 @@ export default function NewActivity() {
   const { t } = useTranslation(['activities']);
   const { tribeId } = useLocalSearchParams<{ tribeId?: string }>();
   return (
-    <Screen>
-      <SubHeader title={t('activities:create.title')} />
+    <Screen header={<SubHeader title={t('activities:create.title')} />}>
       <ActivityForm tribeId={tribeId} />
     </Screen>
   );

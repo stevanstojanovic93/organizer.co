@@ -17,7 +17,6 @@ import {
   useActivity,
   useAddCoHost,
   useAddOrder,
-  useCancelActivity,
   useDecideParticipation,
   useDeleteOrder,
   useInvite,
@@ -40,7 +39,6 @@ export default function ActivityScreen() {
   const query = useActivity(id);
   const join = useJoinActivity(id);
   const leave = useLeaveActivity(id);
-  const cancel = useCancelActivity(id);
   const decide = useDecideParticipation(id);
   const remove = useRemoveActivity(id);
   const report = useReport();
@@ -52,8 +50,7 @@ export default function ActivityScreen() {
   const data = query.data;
   if (!data) {
     return (
-      <Screen>
-        <SubHeader />
+      <Screen header={<SubHeader />}>
         <Text>{query.error ? t(errorMessageKey(query.error)) : t('activities:detail.notFound')}</Text>
       </Screen>
     );
@@ -66,9 +63,10 @@ export default function ActivityScreen() {
   const requested = data.participants.filter((p) => p.status === 'requested');
   const mainHost = data.hosts.find((h) => h.role === 'host');
   const closed = a.status === 'cancelled' || a.status === 'completed';
+  const canChat = me.isHost || me.status === 'going';
   const active = me.status === 'going' || me.status === 'waitlisted' || me.status === 'requested';
   const location = a.location as { kind?: string; name?: string } | null;
-  const mutationError = join.error ?? leave.error ?? cancel.error ?? decide.error ?? remove.error;
+  const mutationError = join.error ?? leave.error ?? decide.error;
   const reportPerson = org.data
     ? {
         currentUserId: me.userId,
@@ -86,8 +84,33 @@ export default function ActivityScreen() {
     : undefined;
 
   return (
-    <Screen>
-      <SubHeader />
+    <Screen
+      header={
+        <>
+          <SubHeader
+            actions={canChat || (!closed && me.isHost) ? (
+              <>
+                {canChat ? (
+                  <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'activity', id: a.id } }} asChild>
+                    <Button variant="outline" size="icon" className="rounded-full" aria-label={t('activities:chat')}>
+                      <MessageCircle size={19} color={palette[scheme].foreground} />
+                    </Button>
+                  </Link>
+                ) : null}
+                {!closed && me.isHost ? (
+                  <Link href={{ pathname: '/(app)/activities/[id]/edit', params: { id: a.id } }} asChild>
+                    <Button variant="outline" size="icon" className="rounded-full" aria-label={t('activities:edit.title')}>
+                      <Pencil size={19} color={palette[scheme].foreground} />
+                    </Button>
+                  </Link>
+                ) : null}
+              </>
+            ) : undefined}
+          />
+
+        </>
+      }
+    >
 
       <View className="gap-2">
         <View className="flex-row flex-wrap items-center gap-2">
@@ -117,7 +140,7 @@ export default function ActivityScreen() {
         {a.description ? <Text>{a.description}</Text> : null}
       </View>
 
-      {!closed ? (
+      {!closed && (!me.isMainHost || mutationError) ? (
         <View className="gap-2">
           {!me.isMainHost && !active ? (
             <Button onPress={() => join.mutate(undefined)} loading={join.isPending}>
@@ -133,34 +156,12 @@ export default function ActivityScreen() {
               </Button>
             </View>
           ) : null}
-          {me.isHost ? (
-            <Link href={{ pathname: '/(app)/activities/[id]/edit', params: { id: a.id } }} asChild>
-              <Button variant="outline">
-                <Pencil size={18} color={palette[scheme].foreground} />
-                <Text>{t('activities:edit.title')}</Text>
-              </Button>
-            </Link>
-          ) : null}
-          {me.isMainHost ? (
-            <ConfirmButton onConfirm={() => cancel.mutate(undefined)} loading={cancel.isPending} message={t('activities:cancelConfirm')}>
-              <Text>{t('activities:detail.cancel')}</Text>
-            </ConfirmButton>
-          ) : null}
           {mutationError ? (
             <Text role="alert" className="text-destructive">
               {t(errorMessageKey(mutationError))}
             </Text>
           ) : null}
         </View>
-      ) : null}
-
-      {me.isHost || me.status === 'going' ? (
-        <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'activity', id: a.id } }} asChild>
-          <Button variant="secondary">
-            <MessageCircle size={18} color={palette[scheme].foreground} />
-            <Text>{t('activities:chat')}</Text>
-          </Button>
-        </Link>
       ) : null}
 
       <DetailsCard data={data} />
@@ -196,7 +197,11 @@ export default function ActivityScreen() {
       {me.isMainHost && !closed ? <CoHosts data={data} /> : null}
 
       {me.isMainHost ? (
-        <ConfirmButton onConfirm={() => remove.mutate(undefined, { onSuccess: () => router.replace('/') })} loading={remove.isPending}>
+        <ConfirmButton
+          triggerVariant="destructive"
+          onConfirm={() => remove.mutate(undefined, { onSuccess: () => router.replace('/') })}
+          loading={remove.isPending}
+        >
           <Text>{t('activities:edit.delete')}</Text>
         </ConfirmButton>
       ) : null}

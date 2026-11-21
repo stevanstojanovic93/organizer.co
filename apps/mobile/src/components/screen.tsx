@@ -1,15 +1,47 @@
 import type { ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { cn } from '@organizer/ui';
 
 /** Standard screen frame: safe area, background token, readable max width on web. */
-export function Screen({ children, scroll = true, className }: { children: ReactNode; scroll?: boolean; className?: string }) {
-  const content = <View className={cn('w-full max-w-2xl self-center gap-6 px-5 py-6', className)}>{children}</View>;
+export function Screen({
+  children,
+  header,
+  footer,
+  refreshing,
+  onRefresh,
+  scroll = true,
+  className,
+}: {
+  children: ReactNode;
+  header?: ReactNode;
+  footer?: ReactNode;
+  refreshing?: boolean;
+  onRefresh?: () => void;
+  scroll?: boolean;
+  className?: string;
+}) {
+  const content = (
+    <View className={cn('w-full max-w-2xl self-center gap-6 px-5 pb-8 sm:px-8', header ? 'pt-6' : 'pt-5 sm:pt-8', className)}>
+      {children}
+    </View>
+  );
   return (
-    <SafeAreaView className="flex-1 bg-background">
-      {scroll ? <ScrollView contentContainerClassName="grow">{content}</ScrollView> : content}
+    <SafeAreaView edges={footer ? ['top', 'left', 'right'] : undefined} className="flex-1 bg-background">
+      {header ? (
+        <View className="w-full max-w-2xl self-center gap-4 px-5 pt-5 sm:px-8 sm:pt-8">{header}</View>
+      ) : null}
+      {scroll ? (
+        <ScrollView
+          className="flex-1"
+          contentContainerClassName="grow"
+          refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} /> : undefined}
+        >
+          {content}
+        </ScrollView>
+      ) : content}
+      {footer}
     </SafeAreaView>
   );
 }

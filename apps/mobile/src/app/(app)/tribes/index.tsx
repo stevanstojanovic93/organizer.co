@@ -25,18 +25,23 @@ export default function Tribes() {
   const canCreate = org.data && org.data.role !== 'guest';
 
   return (
-    <MainScreen title={t('tribes:title')} refreshing={tribes.isRefetching} onRefresh={() => void tribes.refetch()}>
-      {canCreate ? (
+    <MainScreen
+      title={t('tribes:title')}
+      refreshing={tribes.isRefetching}
+      onRefresh={() => void tribes.refetch()}
+      compactAction={canCreate ? (
         <Link href="/(app)/tribes/new" asChild>
-          <Button>
-            <Plus color={palette[scheme].primaryForeground} size={18} />
-            <Text>{t('tribes:create')}</Text>
+          <Button size="icon" className="rounded-full" aria-label={t('tribes:create')}>
+            <Plus color={palette[scheme].primaryForeground} size={22} />
           </Button>
         </Link>
-      ) : null}
+      ) : undefined}
+    >
       <CreateOrganizationCard />
       {tribes.error ? <Text role="alert">{t(errorMessageKey(tribes.error))}</Text> : null}
-      {tribes.data?.length === 0 ? <Text variant="muted">{t('tribes:empty')}</Text> : null}
+      {tribes.data?.length === 0 ? (
+        <Card><Text variant="muted">{t('tribes:empty')}</Text></Card>
+      ) : null}
       {mine.length ? (
         <View className="gap-3">
           <Text variant="h3">{t('tribes:mine')}</Text>
@@ -62,7 +67,7 @@ function TribeCard({ tribe }: { tribe: TribeListItem }) {
   const { scheme } = useTheme();
   return (
     <Link href={{ pathname: '/(app)/tribes/[id]', params: { id: tribe.id } }} asChild>
-      <Pressable role="link" aria-label={tribe.name} className="active:opacity-80">
+      <Pressable role="link" aria-label={tribe.name} className="rounded-xl active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring">
         <Card>
           <View className="flex-row flex-wrap items-center gap-2">
             <Text variant="h3" className="flex-1">

@@ -52,8 +52,7 @@ export default function TribeScreen() {
   const data = query.data;
   if (!data) {
     return (
-      <Screen>
-        <SubHeader fallback="/tribes" />
+      <Screen header={<SubHeader fallback="/tribes" />}>
         <Text>{query.error ? t(errorMessageKey(query.error)) : t('tribes:notFound')}</Text>
       </Screen>
     );
@@ -71,8 +70,7 @@ export default function TribeScreen() {
   const error = join.error ?? leave.error;
 
   return (
-    <Screen>
-      <SubHeader fallback="/tribes" />
+    <Screen header={<SubHeader fallback="/tribes" />}>
       {editing ? (
         <TribeForm
           initial={{ name: tribe.name, description: tribe.description ?? '', joinPolicy: tribe.join_policy, isListed: tribe.is_listed }}

@@ -43,4 +43,10 @@ on conflict (organization_id, key) do update set icon = excluded.icon, details_s
   ui_schema = excluded.ui_schema, schema_version = excluded.schema_version, modules = excluded.modules,
   defaults = excluded.defaults, sort_order = excluded.sort_order, status = 'active';
 
+insert into public.activity_types (organization_id, key, icon, details_schema, ui_schema, schema_version, modules, defaults, sort_order, status)
+values (null, 'freeform', 'sparkles', '{"type":"object","additionalProperties":false,"properties":{}}'::jsonb, '{"nameKey":"activityTypes.freeform.name","descriptionKey":"activityTypes.freeform.description","fields":[]}'::jsonb, 1, array[]::text[], '{"min_participants":1,"max_participants":null}'::jsonb, 60, 'active')
+on conflict (organization_id, key) do update set icon = excluded.icon, details_schema = excluded.details_schema,
+  ui_schema = excluded.ui_schema, schema_version = excluded.schema_version, modules = excluded.modules,
+  defaults = excluded.defaults, sort_order = excluded.sort_order, status = 'active';
+
 commit;

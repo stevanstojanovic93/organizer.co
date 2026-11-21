@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CheckCheck, Send } from 'lucide-react-native';
+import { CheckCheck, Send, Smile } from 'lucide-react-native';
 
 import { Button, cn, Input, palette, Text } from '@organizer/ui';
 import { BottomNav } from '@/components/bottom-nav';
@@ -30,6 +30,21 @@ import { useReport } from '@/lib/admin';
 import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
 
+const composerEmojis = {
+  faces: '😀 😃 😄 😁 😆 😅 😂 🤣 🙂 🙃 😉 😊 😇 🥰 😍 🤩 😘 😋 😛 😜 🤪 🤔 🤭 🫢 🤫 🤨 😐 😏 😬 🙄 😴 😎 🤓 🥳 😮 😱 😳 🥹 😢 😭 😤 😡 🤯 🤗 🫠'.split(' '),
+  gestures: '👍 👎 👏 🙌 👐 🤝 🙏 ✌️ 🤞 🤟 👌 🤌 🤏 👊 ✊ 💪 👋 ✋ 🖐️ 🫶 👈 👉 👆 👇 🫡 👀'.split(' '),
+  food: '☕ 🍵 🧋 🥤 🍺 🍻 🍷 🍕 🍔 🍟 🌭 🥪 🌮 🍜 🍣 🍝 🥗 🍿 🍩 🍪 🎂 🍰 🍫 🍎 🍓 🍉 🍌 🥑'.split(' '),
+  activities: '⚽ 🏀 🏐 🏈 🎾 🏓 🏸 🎯 🎱 🎳 🏆 🥇 🎮 🎲 ♟️ 🧩 🎸 🎤 🎧 🎨 🎬 🏃 🚴 🏊 🧘 🏕️'.split(' '),
+  nature: '🐶 🐱 🐭 🦊 🐻 🐼 🐸 🐵 🐝 🦋 🐢 🐙 🦄 🌱 🌿 🌵 🌷 🌻 🌴 🍀 🍂 ☀️ 🌙 ⭐ 🌈 ⛈️ ❄️ 🌊'.split(' '),
+  symbols: '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 💕 💯 ✅ ❌ ⚠️ ❗ ❓ 🔥 ✨ 💫 🎉 🎊 🎈 🎁 💡 📌 📣 🚀 ⏰'.split(' '),
+};
+const emojiCategories = Object.keys(composerEmojis) as (keyof typeof composerEmojis)[];
+const messageLimit = 4000;
+const composerLineHeight = 24;
+const composerMinHeight = 44;
+const composerMaxHeight = composerMinHeight + composerLineHeight * 3;
+const isWeb = Platform.OS === 'web';
+
 export default function ChatScreen() {
   const { kind, id } = useLocalSearchParams<{ kind: ConversationKind; id: string }>();
   const { t } = useTranslation(['chat', 'common', 'errors']);
@@ -46,11 +61,15 @@ export default function ChatScreen() {
   const del = useDeleteMessage(conversationId);
   const report = useReportMessage();
   const userReport = useReport();
-  const tribe = useTribe(kind === 'tribe' ? id : undefined);
   const activity = useActivity(kind === 'activity' ? id : undefined);
+  const groupId = activity.data?.activity.tribe_id;
+  const tribe = useTribe(kind === 'tribe' ? id : groupId ?? undefined);
   useChatView(conversationId, messages.data?.at(-1)?.id);
 
   const [text, setText] = useState('');
+  const [composerHeight, setComposerHeight] = useState(composerMinHeight);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [emojiCategory, setEmojiCategory] = useState<keyof typeof composerEmojis>('faces');
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [editing, setEditing] = useState<ChatMessage | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
@@ -60,12 +79,42 @@ export default function ChatScreen() {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const composer = useRef<ComponentRef<typeof TextInput>>(null);
 
+  useLayoutEffect(() => {
+    if (!isWeb || !composer.current) return;
+    const textarea = composer.current as unknown as HTMLTextAreaElement;
+    const resize = () => {
+      textarea.style.height = '0px';
+      const height = textarea.scrollHeight + 2;
+      textarea.style.height = `${Math.max(composerMinHeight, Math.min(height, composerMaxHeight))}px`;
+      textarea.style.overflowY = height > composerMaxHeight ? 'auto' : 'hidden';
+    };
+    resize();
+
+    let width = textarea.clientWidth;
+    const observer = new ResizeObserver(() => {
+      const nextWidth = textarea.clientWidth;
+      if (nextWidth === width) return;
+      width = nextWidth;
+      resize();
+    });
+    observer.observe(textarea);
+    return () => observer.disconnect();
+  }, [text, conversationId]);
+
   const count = messages.data?.length ?? 0;
   useEffect(() => {
     scroll.current?.scrollToEnd({ animated: false });
   }, [count]);
 
-  const title = kind === 'tribe' ? tribe.data?.tribe.name : activity.data?.activity.title;
+  const groupName = tribe.data?.tribe.name;
+  const title = kind === 'tribe' ? groupName : activity.data?.activity.title;
+  const subtitle = kind === 'tribe'
+    ? t('chat:list.group')
+    : groupName
+      ? t('chat:activityInGroup', { group: groupName })
+      : groupId === null
+        ? t('chat:activityWithoutGroup')
+        : t('chat:list.activity');
   const byId = new Map((messages.data ?? []).map((m) => [m.id, m]));
   const seenThrough = receipts.data ? Date.parse(receipts.data) : -Infinity;
 
@@ -80,15 +129,17 @@ export default function ChatScreen() {
       setReplyTo(null);
     }
     setText('');
+    setShowEmojiPicker(false);
   };
 
   const error = send.error ?? edit.error ?? del.error;
+  const isSubmitting = send.isPending || edit.isPending;
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-background">
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View className="w-full max-w-2xl self-center px-5 pt-4">
-          <SubHeader title={title ?? t('chat:title')} fallback="/chats" />
+          <SubHeader title={title ?? t('chat:title')} subtitle={subtitle} fallback="/chats" />
         </View>
         {conversation.isLoading ? <LoadingScreen /> : !conversationId ? (
           <View className="w-full max-w-2xl flex-1 self-center px-5 py-6">
@@ -103,7 +154,7 @@ export default function ChatScreen() {
                 const deleted = !!m.deleted_at;
                 const parent = m.reply_to_id ? byId.get(m.reply_to_id) : undefined;
                 return (
-                  <View key={m.id} className={cn('max-w-[85%] gap-1', mine ? 'self-end items-end' : 'self-start')}>
+                  <View key={m.id} className={cn('min-w-0 max-w-[85%] gap-1', mine ? 'self-end items-end' : 'self-start')}>
                     <Text variant="muted" className="text-xs">
                       {mine ? '' : `${m.authorName} · `}
                       {formatDateTime(m.created_at)}
@@ -111,14 +162,14 @@ export default function ChatScreen() {
                     </Text>
                     <Pressable
                       onPress={() => !deleted && setMenu(menu === m.id ? null : m.id)}
-                      className={cn('rounded-lg px-3 py-2', mine ? 'bg-primary' : 'bg-muted')}
+                      className={cn('min-w-0 max-w-full rounded-2xl px-4 py-2.5', mine ? 'rounded-br-md bg-primary' : 'rounded-bl-md bg-muted')}
                     >
                       {parent ? (
-                        <Text className={cn('mb-1 border-l-2 pl-2 text-xs', mine ? 'border-primary-foreground text-primary-foreground' : 'border-border text-muted-foreground')} numberOfLines={2}>
+                        <Text className={cn('mb-1 border-l-2 pl-2 text-xs web:[overflow-wrap:anywhere]', mine ? 'border-primary-foreground text-primary-foreground' : 'border-border text-muted-foreground')} numberOfLines={2}>
                           {parent.authorName}: {parent.deleted_at ? t('chat:deleted') : parent.body}
                         </Text>
                       ) : null}
-                      <Text className={cn(mine ? 'text-primary-foreground' : 'text-foreground', deleted && 'italic opacity-70')}>
+                      <Text className={cn('web:[overflow-wrap:anywhere]', mine ? 'text-primary-foreground' : 'text-foreground', deleted && 'italic opacity-70')}>
                         {deleted ? t('chat:deleted') : m.body}
                       </Text>
                     </Pressable>
@@ -211,7 +262,7 @@ export default function ChatScreen() {
               })}
             </ScrollView>
 
-            <View className="w-full max-w-2xl self-center gap-2 border-t border-border px-5 py-3">
+            <View className="w-full max-w-2xl self-center gap-2 border-t border-border bg-card px-3 py-3">
               {replyTo || editing ? (
                 <View className="flex-row items-center gap-2">
                   <Text variant="muted" className="flex-1" numberOfLines={1}>
@@ -227,22 +278,94 @@ export default function ChatScreen() {
                   {t(errorMessageKey(error))}
                 </Text>
               ) : null}
-              <View className="flex-row items-end gap-2">
+              {showEmojiPicker ? (
+                <View
+                  className="gap-2 rounded-xl border border-border bg-background p-2"
+                >
+                  <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false}>
+                    <View role="radiogroup" aria-label={t('chat:emojiPicker')} className="flex-row gap-1">
+                      {emojiCategories.map((category) => {
+                        const selected = emojiCategory === category;
+                        return (
+                          <Pressable
+                            key={category}
+                            role="radio"
+                            aria-checked={selected}
+                            onPress={() => setEmojiCategory(category)}
+                            className={cn(
+                              'min-h-7 justify-center rounded-full px-2 web:focus-visible:ring-2 web:focus-visible:ring-ring',
+                              selected ? 'bg-primary' : 'bg-muted',
+                            )}
+                          >
+                            <Text className={cn('text-xs font-medium', selected && 'text-primary-foreground')}>
+                              {t(`chat:emojiCategories.${category}`)}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </ScrollView>
+                  <ScrollView
+                    key={emojiCategory}
+                    className="max-h-40"
+                    contentContainerClassName="flex-row flex-wrap gap-1"
+                    keyboardShouldPersistTaps="handled"
+                  >
+                    {composerEmojis[emojiCategory].map((emoji) => (
+                      <Button
+                        key={emoji}
+                        variant="ghost"
+                        size="icon"
+                        aria-label={emoji}
+                        disabled={text.length + emoji.length > messageLimit}
+                        onPress={() => {
+                          setText((draft) => draft + emoji);
+                          setShowEmojiPicker(false);
+                          composer.current?.focus();
+                        }}
+                      >
+                        <Text className="text-xl">{emoji}</Text>
+                      </Button>
+                    ))}
+                  </ScrollView>
+                </View>
+              ) : null}
+              <View className="flex-row items-end gap-1.5">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t('chat:emojiPicker')}
+                  aria-expanded={showEmojiPicker}
+                  onPress={() => setShowEmojiPicker((open) => !open)}
+                >
+                  <Smile size={21} color={palette[scheme].foreground} />
+                </Button>
                 <Input
                   ref={composer}
-                  className="flex-1"
+                  className="min-w-0 flex-1 web:resize-none web:[overflow-wrap:anywhere]"
+                  style={{ height: isWeb ? composerMinHeight : text ? composerHeight : composerMinHeight, lineHeight: composerLineHeight, paddingVertical: 9 }}
+                  multiline
+                  textAlignVertical="top"
+                  scrollEnabled={isWeb || composerHeight === composerMaxHeight}
+                  onContentSizeChange={isWeb ? undefined : ({ nativeEvent }) => {
+                    setComposerHeight(Math.max(composerMinHeight, Math.min(nativeEvent.contentSize.height, composerMaxHeight)));
+                  }}
                   value={text}
                   onChangeText={setText}
                   placeholder={t('chat:placeholder')}
                   aria-label={t('chat:placeholder')}
-                  maxLength={4000}
-                  onSubmitEditing={submit}
-                  submitBehavior="submit"
-                  blurOnSubmit={false}
-                  returnKeyType="send"
+                  maxLength={messageLimit}
+                  onKeyPress={isWeb ? (event) => {
+                    const key = event.nativeEvent as unknown as KeyboardEvent;
+                    if (key.key === 'Enter' && !key.shiftKey && !key.isComposing && key.keyCode !== 229) {
+                      event.preventDefault();
+                      submit();
+                    }
+                  } : undefined}
+                  submitBehavior="newline"
                 />
-                <Button size="icon" aria-label={t('chat:send')} disabled={!text.trim()} loading={send.isPending || edit.isPending} onPress={submit}>
-                  <Send size={18} color={palette[scheme].primaryForeground} />
+                <Button size="icon" aria-label={t('chat:send')} disabled={!text.trim()} loading={isSubmitting} onPress={submit}>
+                  {isSubmitting ? null : <Send size={18} color={palette[scheme].primaryForeground} />}
                 </Button>
               </View>
             </View>

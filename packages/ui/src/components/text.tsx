@@ -37,7 +37,7 @@ export function Text({ className, variant, ...props }: TextProps) {
     <RNText
       role={variant ? roleByVariant[variant] : undefined}
       maxFontSizeMultiplier={1.8}
-      className={cn(textVariants({ variant }), contextClass, className)}
+      className={cn(textVariants({ variant }), 'web:[overflow-wrap:normal]', contextClass, className)}
       {...props}
     />
   );

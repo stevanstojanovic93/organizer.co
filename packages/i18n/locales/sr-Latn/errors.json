@@ -4,6 +4,6 @@
   "forbidden": "Nemate dozvolu za ovu radnju.",
   "notFound": "Ovo više ne postoji.",
   "full": "Ova aktivnost je popunjena.",
-  "rateLimit": "Malo usporite pa pokušajte ponovo.",
+  "rateLimit": "Previše zahteva. Sačekaj malo pa pokušaj ponovo.",
   "invalidDetails": "Neki podaci nedostaju ili nisu ispravni."
 }

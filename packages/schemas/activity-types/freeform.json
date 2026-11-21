@@ -1,0 +1,21 @@
+{
+  "key": "freeform",
+  "icon": "sparkles",
+  "sortOrder": 60,
+  "schemaVersion": 1,
+  "modules": [],
+  "defaults": {
+    "min_participants": 1,
+    "max_participants": null
+  },
+  "detailsSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  },
+  "uiSchema": {
+    "nameKey": "activityTypes.freeform.name",
+    "descriptionKey": "activityTypes.freeform.description",
+    "fields": []
+  }
+}
