@@ -20,7 +20,7 @@ export function ActivityCard({ item }: { item: FeedItem }) {
         <Card className="gap-3">
           <View className="flex-row flex-wrap items-center gap-2">
             <Badge variant="outline">
-              <Text>{item.typeName ?? t(`activityTypes:${item.typeKey}.name`, { defaultValue: item.typeKey })}</Text>
+              <Text wrapLongWords>{item.typeName ?? t(`activityTypes:${item.typeKey}.name`, { defaultValue: item.typeKey })}</Text>
             </Badge>
             <Badge variant={item.status === 'confirmed' ? 'default' : 'secondary'}>
               <Text>{t(`activities:status.${item.status}`)}</Text>

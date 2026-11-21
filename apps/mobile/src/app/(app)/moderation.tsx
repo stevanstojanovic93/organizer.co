@@ -44,7 +44,7 @@ export default function Moderation() {
         {pending.length === 0 ? <Text variant="muted">{t('settings:moderation.noPending')}</Text> : null}
         {pending.map((m) => (
           <View key={m.userId} className="flex-row items-center gap-2">
-            <Text className="flex-1">{m.displayName}</Text>
+            <Text wrapLongWords className="flex-1">{m.displayName}</Text>
             <Button size="sm" onPress={() => decide.mutate({ userId: m.userId, approve: true })}>
               <Text>{t('settings:moderation.approve')}</Text>
             </Button>
@@ -96,7 +96,7 @@ function ReportCard({ report, orgId, isAdmin }: { report: QueueReport; orgId: st
       </View>
       {report.messageBody !== undefined ? <Text className="italic">“{report.messageBody}”</Text> : null}
       <Text>{report.reason}</Text>
-      <Text variant="muted">{t('settings:moderation.reportedBy', { name: report.reporter })}</Text>
+      <Text variant="muted" wrapLongWords>{t('settings:moderation.reportedBy', { name: report.reporter })}</Text>
       {error ? (
         <Text role="alert" className="text-destructive">
           {t(errorMessageKey(error))}

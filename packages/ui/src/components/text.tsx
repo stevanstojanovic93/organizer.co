@@ -23,7 +23,10 @@ export const textVariants = cva('text-base text-foreground', {
   defaultVariants: { variant: 'default' },
 });
 
-export type TextProps = RNTextProps & VariantProps<typeof textVariants> & { className?: string };
+export type TextProps = RNTextProps & VariantProps<typeof textVariants> & {
+  className?: string;
+  wrapLongWords?: boolean;
+};
 
 const roleByVariant: Partial<Record<NonNullable<TextProps['variant']>, RNTextProps['role']>> = {
   h1: 'heading',
@@ -31,13 +34,19 @@ const roleByVariant: Partial<Record<NonNullable<TextProps['variant']>, RNTextPro
   h3: 'heading',
 };
 
-export function Text({ className, variant, ...props }: TextProps) {
+export function Text({ className, variant, role = variant ? roleByVariant[variant] : undefined, wrapLongWords = role === 'heading', ...props }: TextProps) {
   const contextClass = useContext(TextClassContext);
   return (
     <RNText
-      role={variant ? roleByVariant[variant] : undefined}
+      role={role}
       maxFontSizeMultiplier={1.8}
-      className={cn(textVariants({ variant }), 'web:[overflow-wrap:normal]', contextClass, className)}
+      className={cn(
+        textVariants({ variant }),
+        'web:[overflow-wrap:normal]',
+        wrapLongWords && 'min-w-0 max-w-full web:[word-break:break-word]',
+        contextClass,
+        className,
+      )}
       {...props}
     />
   );

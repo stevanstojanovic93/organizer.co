@@ -155,7 +155,7 @@ export default function ChatScreen() {
                 const parent = m.reply_to_id ? byId.get(m.reply_to_id) : undefined;
                 return (
                   <View key={m.id} className={cn('min-w-0 max-w-[85%] gap-1', mine ? 'self-end items-end' : 'self-start')}>
-                    <Text variant="muted" className="text-xs">
+                    <Text variant="muted" className="text-xs" wrapLongWords>
                       {mine ? '' : `${m.authorName} · `}
                       {formatDateTime(m.created_at)}
                       {m.edited_at && !deleted ? ` · ${t('chat:edited')}` : ''}

@@ -45,7 +45,7 @@ export default function ChatsScreen() {
                   </View>
                   <View className="min-w-0 flex-1 gap-1">
                     <View className="flex-row items-start gap-2">
-                      <Text numberOfLines={1} className={cn('min-w-0 flex-1', chat.unread && 'font-bold')}>{chat.title}</Text>
+                      <Text wrapLongWords className={cn('min-w-0 flex-1', chat.unread && 'font-bold')}>{chat.title}</Text>
                       {chat.lastMessageAt ? (
                         <Text variant="muted" className="text-xs">{formatDateTime(chat.lastMessageAt)}</Text>
                       ) : null}

@@ -35,7 +35,7 @@ export function MainScreen({
       refreshing={refreshing}
       onRefresh={onRefresh}
       header={
-        <View className={cn('flex-row gap-3 border-b border-border pb-4', action ? 'items-start' : 'items-center')}>
+        <View className="flex-row items-start gap-3 border-b border-border pb-4">
           {back ? <BackButton /> : null}
           <View className="min-h-11 min-w-0 flex-1 flex-row flex-wrap items-center gap-3">
             <Text variant="h1" className="min-w-0 max-w-full grow shrink web:flex web:min-h-11 web:items-center">
@@ -90,7 +90,7 @@ export function SubHeader({
       {title ? (
         <View className="min-w-0 flex-1 gap-1">
           <Text variant="h2">{title}</Text>
-          {subtitle ? <Text variant="muted">{subtitle}</Text> : null}
+          {subtitle ? <Text variant="muted" wrapLongWords>{subtitle}</Text> : null}
         </View>
       ) : null}
       {actions ? <View className="ml-auto mr-2 flex-row items-center gap-2">{actions}</View> : null}
