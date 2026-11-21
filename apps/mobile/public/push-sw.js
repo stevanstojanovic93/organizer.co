@@ -1,3 +1,10 @@
+// Keep navigation on the network so the installed app loads the current web build.
+self.addEventListener('fetch', (event) => {
+  if (event.request.mode === 'navigate') {
+    event.respondWith(fetch(event.request));
+  }
+});
+
 self.addEventListener('push', (event) => {
   if (!event.data) return;
   let message;

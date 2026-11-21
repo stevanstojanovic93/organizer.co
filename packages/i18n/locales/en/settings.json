@@ -137,5 +137,9 @@
     "createHint": "You become its owner and can invite colleagues.",
     "orgName": "Organization name",
     "create": "Create organization"
+  },
+  "webInstall": {
+    "title": "Install app",
+    "iosInstructions": "Open the Share menu and choose Add to Home Screen."
   }
 }
