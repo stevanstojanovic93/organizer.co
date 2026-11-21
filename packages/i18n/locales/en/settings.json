@@ -14,6 +14,7 @@
   "privacy": "Privacy",
   "deleteAccount": "Delete my account",
   "inbox": {
+    "unreadCount": "{count, plural, one {# unread notification} other {# unread notifications}}",
     "title": "Inbox",
     "empty": "You’re all caught up. New notifications will appear here.",
     "markAllRead": "Mark all as read"

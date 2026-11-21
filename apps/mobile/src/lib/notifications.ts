@@ -3,10 +3,29 @@ import { AppState } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { Tables } from '@organizer/schemas';
+import { notificationChat, type NotificationChat } from '@/lib/notification-groups';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 
 export type Notification = Tables<'notifications'>;
+type MarkReadTarget = { id: string } | { chat: NotificationChat; through: string };
+
+async function unreadNotifications(userId: string) {
+  const rows: Notification[] = [];
+  const pageSize = 100;
+  let cursor: string | undefined;
+  do {
+    let query = supabase.from('notifications').select('*')
+      .eq('user_id', userId).is('read_at', null)
+      .order('id', { ascending: false }).limit(pageSize);
+    if (cursor) query = query.lt('id', cursor);
+    const { data, error } = await query;
+    if (error) throw error;
+    rows.push(...data);
+    cursor = data.length === pageSize ? data[data.length - 1]?.id : undefined;
+  } while (cursor);
+  return rows;
+}
 
 /**
  * Keeps the notification list live. Call once, in the signed-in layout: Supabase returns the
@@ -44,14 +63,14 @@ export function useNotifications() {
     queryKey: ['notifications', me],
     enabled: !!me,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('notifications')
-        .select('*')
-        .eq('user_id', me!)
-        .order('created_at', { ascending: false })
-        .limit(100);
-      if (error) throw error;
-      return data;
+      const [recent, unread] = await Promise.all([
+        supabase.from('notifications').select('*').eq('user_id', me!)
+          .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100),
+        unreadNotifications(me!),
+      ]);
+      if (recent.error) throw recent.error;
+      return [...new Map([...unread, ...recent.data].map((row) => [row.id, row])).values()]
+        .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id.localeCompare(a.id));
     },
   });
 }
@@ -65,13 +84,18 @@ export function useMarkNotificationsRead() {
   const { session } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (ids?: string[]) => {
+    mutationFn: async (target?: MarkReadTarget) => {
       let q = supabase
         .from('notifications')
         .update({ read_at: new Date().toISOString() })
         .eq('user_id', session!.user.id)
         .is('read_at', null);
-      if (ids) q = q.in('id', ids);
+      if (target && 'id' in target) q = q.eq('id', target.id);
+      if (target && 'chat' in target) {
+        q = q.eq('type', 'chat_message')
+          .contains('payload', { kind: target.chat.kind, subject_id: target.chat.subjectId })
+          .lte('created_at', target.through);
+      }
       const { error } = await q;
       if (error) throw error;
     },
@@ -82,9 +106,8 @@ export function useMarkNotificationsRead() {
 /** Where a notification leads in the app. */
 export function notificationTarget(n: Notification): { pathname: string; params: Record<string, string> } | null {
   const payload = (n.payload ?? {}) as Record<string, unknown>;
-  if (n.type === 'chat_message' && (payload.kind === 'tribe' || payload.kind === 'activity') && typeof payload.subject_id === 'string') {
-    return { pathname: '/(app)/chat/[kind]/[id]', params: { kind: payload.kind, id: payload.subject_id } };
-  }
+  const chat = notificationChat(n);
+  if (chat) return { pathname: '/(app)/chat/[kind]/[id]', params: { kind: chat.kind, id: chat.subjectId } };
   if (typeof payload.activity_id === 'string')
     return {
       pathname: '/(app)/activities/[id]',
