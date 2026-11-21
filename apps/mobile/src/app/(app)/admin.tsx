@@ -115,7 +115,7 @@ function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
         <View key={m.userId} className="gap-2 border-b border-border pb-2">
           <View className="flex-row flex-wrap items-center gap-2">
             <View className="flex-1">
-              <Text>{m.displayName}</Text>
+              <Text wrapLongWords>{m.displayName}</Text>
               {m.department ? <Text variant="muted">{m.department}</Text> : null}
             </View>
             <Badge variant="secondary">
@@ -251,7 +251,7 @@ function Offices({ orgId }: { orgId: string }) {
       <ErrorText error={add.error ?? remove.error} />
       {(offices.data ?? []).map((o) => (
         <View key={o.id} className="flex-row items-center gap-2 border-b border-border pb-2">
-          <Text className="flex-1">
+          <Text className="flex-1" wrapLongWords>
             {o.name}
             {o.city ? ` · ${o.city}` : ''}
           </Text>
@@ -342,8 +342,8 @@ function Types({ orgId }: { orgId: string }) {
       {(types.data ?? []).map((x) => (
         <View key={x.id} className="flex-row items-center gap-2">
           <View className="flex-1">
-            <Text>{x.name}</Text>
-            <Text variant="muted">{t('settings:admin.proposedBy', { name: x.proposer })}</Text>
+            <Text wrapLongWords>{x.name}</Text>
+            <Text variant="muted" wrapLongWords>{t('settings:admin.proposedBy', { name: x.proposer })}</Text>
           </View>
           <Button size="sm" onPress={() => decide.mutate({ id: x.id, approve: true })}>
             <Text>{t('tribes:accept')}</Text>

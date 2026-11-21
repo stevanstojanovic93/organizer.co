@@ -215,7 +215,7 @@ function Requests({ tribeId, requests }: { tribeId: string; requests: TribeMembe
       {requests.map((r) => (
         <View key={r.userId} className="gap-1 border-b border-border pb-2">
           <View className="flex-row items-center gap-2">
-            <Text className="flex-1">{r.displayName}</Text>
+            <Text wrapLongWords className="flex-1">{r.displayName}</Text>
             <Button size="sm" onPress={() => decide.mutate({ userId: r.userId, accept: true })}>
               <Text>{t('tribes:accept')}</Text>
             </Button>

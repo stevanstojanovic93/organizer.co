@@ -52,8 +52,8 @@ export default function Inbox() {
                 <View className="flex-row items-start gap-2">
                   {!n.read_at ? <View className="mt-2 h-2 w-2 rounded-full bg-primary" /> : null}
                   <View className="flex-1 gap-1">
-                    <Text className="font-semibold">{t(`notifications:${n.type}.title`, { defaultValue: n.type })}</Text>
-                    <Text variant="muted">{notificationSubject(n) ?? t(`notifications:${n.type}.body`, { defaultValue: '' })}</Text>
+                    <Text role="heading" className="font-semibold">{t(`notifications:${n.type}.title`, { defaultValue: n.type })}</Text>
+                    <Text variant="muted" wrapLongWords>{notificationSubject(n) ?? t(`notifications:${n.type}.body`, { defaultValue: '' })}</Text>
                     <Text variant="muted" className="text-xs">
                       {formatDateTime(n.created_at)}
                     </Text>

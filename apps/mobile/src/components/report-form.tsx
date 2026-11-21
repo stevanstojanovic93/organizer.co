@@ -34,7 +34,7 @@ export function ReportablePerson({
   return (
     <View className="flex-1 gap-1">
       <View className="flex-row items-center gap-2">
-        <Text className="flex-1">{displayName}</Text>
+        <Text wrapLongWords className="flex-1">{displayName}</Text>
         {reportable && selectedUserId !== userId ? (
           <Button size="sm" variant="ghost" onPress={() => onSelect(userId)}>
             <Text className="text-muted-foreground">{t('common:report.person')}</Text>

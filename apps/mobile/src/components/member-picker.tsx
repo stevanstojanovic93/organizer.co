@@ -61,7 +61,7 @@ export function MemberPicker({
                   {checked ? <Check size={14} color={palette[scheme].primaryForeground} /> : null}
                 </View>
                 <View className="flex-1">
-                  <Text>{m.displayName}</Text>
+                  <Text wrapLongWords>{m.displayName}</Text>
                   {m.department ? <Text variant="muted">{m.department}</Text> : null}
                 </View>
               </Pressable>

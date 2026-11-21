@@ -37,7 +37,7 @@ export function ChatNotificationBanner({ notification, pathname }: { notificatio
           <MessageCircle size={20} color={palette[scheme].foreground} />
           <View className="flex-1" accessibilityLiveRegion="polite">
             <Text variant="small">{t('chat_message.title')}</Text>
-            <Text variant="muted" className="font-normal text-muted-foreground" numberOfLines={1}>
+            <Text variant="muted" wrapLongWords className="font-normal text-muted-foreground" numberOfLines={2}>
               {notificationSubject(notification) ?? t('chat_message.body')}
             </Text>
           </View>

@@ -157,7 +157,7 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
   return (
     <>
       {tribeId && tribe.data ? (
-        <Text variant="muted">
+        <Text variant="muted" wrapLongWords>
           {t('activities:tribe')}: {tribe.data.tribe.name}
         </Text>
       ) : null}

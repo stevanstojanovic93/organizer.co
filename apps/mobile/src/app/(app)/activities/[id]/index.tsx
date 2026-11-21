@@ -115,7 +115,7 @@ export default function ActivityScreen() {
       <View className="gap-2">
         <View className="flex-row flex-wrap items-center gap-2">
           <Badge variant="outline">
-            <Text>{data.typeName ?? t(`activityTypes:${data.typeKey}.name`, { defaultValue: data.typeKey })}</Text>
+            <Text wrapLongWords>{data.typeName ?? t(`activityTypes:${data.typeKey}.name`, { defaultValue: data.typeKey })}</Text>
           </Badge>
           <Badge variant={a.status === 'confirmed' ? 'default' : 'secondary'}>
             <Text>{t(`activities:status.${a.status}`)}</Text>
@@ -136,7 +136,7 @@ export default function ActivityScreen() {
             .filter(Boolean)
             .join(' · ')}
         </Text>
-        {mainHost ? <Text variant="small">{me.isMainHost ? t('activities:detail.youAreHost') : t('activities:detail.hostedBy', { name: mainHost.displayName })}</Text> : null}
+        {mainHost ? <Text variant="small" wrapLongWords>{me.isMainHost ? t('activities:detail.youAreHost') : t('activities:detail.hostedBy', { name: mainHost.displayName })}</Text> : null}
         {a.description ? <Text>{a.description}</Text> : null}
       </View>
 
@@ -176,7 +176,7 @@ export default function ActivityScreen() {
             </Text>
             {requested.map((p) => (
               <View key={p.userId} className="flex-row items-center gap-2">
-                <Text className="flex-1">{p.displayName}</Text>
+                <Text wrapLongWords className="flex-1">{p.displayName}</Text>
                 <Button size="sm" onPress={() => decide.mutate({ userId: p.userId, accept: true })}>
                   <Text>{t('activities:detail.accept')}</Text>
                 </Button>
@@ -410,7 +410,7 @@ function CoHosts({ data }: { data: ActivityDetail }) {
       <Text variant="h3">{t('activities:edit.coHosts')}</Text>
       {coHosts.map((h) => (
         <View key={h.userId} className="flex-row items-center gap-2">
-          <Text className="flex-1">{h.displayName}</Text>
+          <Text wrapLongWords className="flex-1">{h.displayName}</Text>
           <Button size="sm" variant="ghost" onPress={() => removeCoHost.mutate(h.userId)}>
             <Text>{t('activities:edit.removeCoHost')}</Text>
           </Button>
