@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { WebInstallProvider } from '@/components/web-install';
 import { AuthProvider } from '@/providers/auth-provider';
 import { QueryProvider } from '@/providers/query-provider';
 import { ThemeProvider, useTheme } from '@/providers/theme-provider';
@@ -28,7 +29,9 @@ function RootLayout() {
         <QueryProvider>
           <AuthProvider>
             <ThemeProvider>
-              <ThemedStack />
+              <WebInstallProvider>
+                <ThemedStack />
+              </WebInstallProvider>
             </ThemeProvider>
           </AuthProvider>
         </QueryProvider>

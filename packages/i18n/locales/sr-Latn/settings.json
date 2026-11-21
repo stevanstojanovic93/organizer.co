@@ -137,5 +137,9 @@
     "createHint": "Postaješ vlasnik i možeš da pozoveš kolege.",
     "orgName": "Naziv organizacije",
     "create": "Napravi organizaciju"
+  },
+  "webInstall": {
+    "title": "Instaliraj aplikaciju",
+    "iosInstructions": "Otvori meni Deli i izaberi Dodaj na početni ekran."
   }
 }
