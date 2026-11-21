@@ -4,8 +4,9 @@
     "body": "Otvori čet da je pročitaš."
   },
   "tribe_join_request": {
-    "title": "Novi zahtev za pridruživanje grupi",
-    "body": "Neko želi da se pridruži. Otvorite grupu i odlučite."
+    "title": "Zahtevi za pristup grupi",
+    "body": "Neko želi da se pridruži. Otvori grupu da odlučiš.",
+    "namedTitle": "Zahtevi za pristup · {subject_name}"
   },
   "tribe_request_accepted": {
     "title": "Primljeni ste!",
@@ -24,12 +25,14 @@
     "body": "Otvori aktivnost da vidiš detalje i da se pridružiš."
   },
   "activity_join_request": {
-    "title": "Novi zahtev za učešće",
-    "body": "Neko želi da se pridruži vašoj aktivnosti."
+    "title": "Zahtevi za pristup aktivnosti",
+    "body": "Neko je zatražio pristup tvojoj aktivnosti.",
+    "namedTitle": "Zahtevi za pristup · {subject_name}"
   },
   "activity_joined": {
-    "title": "Neko se pridružio",
-    "body": "Kolega se pridružio vašoj aktivnosti."
+    "title": "Novi učesnici aktivnosti",
+    "body": "Neko se pridružio tvojoj aktivnosti.",
+    "namedTitle": "Novi učesnici · {subject_name}"
   },
   "activity_waitlist_promoted": {
     "title": "Oslobodilo se mesto",
@@ -74,5 +77,18 @@
   "tribe_archived_by_moderator": {
     "title": "Grupa je arhivirana",
     "body": "Moderator je arhivirao vašu grupu nakon prijave."
+  },
+  "tribe_joined": {
+    "title": "Novi članovi grupe",
+    "body": "Neko se pridružio tvojoj grupi.",
+    "namedTitle": "Novi članovi · {subject_name}"
+  },
+  "activity_reported": {
+    "title": "Aktivnost je prijavljena",
+    "body": "{subject_name}"
+  },
+  "tribe_reported": {
+    "title": "Grupa je prijavljena",
+    "body": "{subject_name}"
   }
 }

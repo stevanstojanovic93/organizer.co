@@ -8,7 +8,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 
 export type Notification = Tables<'notifications'>;
-type MarkReadTarget = { id: string } | { chat: NotificationChat; through: string };
+type MarkReadTarget = { id: string; through: string } | { chat: NotificationChat; through: string };
 
 async function unreadNotifications(userId: string) {
   const rows: Notification[] = [];
@@ -90,7 +90,7 @@ export function useMarkNotificationsRead() {
         .update({ read_at: new Date().toISOString() })
         .eq('user_id', session!.user.id)
         .is('read_at', null);
-      if (target && 'id' in target) q = q.eq('id', target.id);
+      if (target && 'id' in target) q = q.eq('id', target.id).lte('created_at', target.through);
       if (target && 'chat' in target) {
         q = q.eq('type', 'chat_message')
           .contains('payload', { kind: target.chat.kind, subject_id: target.chat.subjectId })
@@ -106,6 +106,9 @@ export function useMarkNotificationsRead() {
 /** Where a notification leads in the app. */
 export function notificationTarget(n: Notification): { pathname: string; params: Record<string, string> } | null {
   const payload = (n.payload ?? {}) as Record<string, unknown>;
+  if (typeof payload.report_id === 'string' && n.organization_id) {
+    return { pathname: '/(app)/moderation', params: { organizationId: n.organization_id } };
+  }
   const chat = notificationChat(n);
   if (chat) return { pathname: '/(app)/chat/[kind]/[id]', params: { kind: chat.kind, id: chat.subjectId } };
   if (typeof payload.activity_id === 'string')
@@ -122,4 +125,14 @@ export function notificationSubject(n: Notification): string | null {
   if (n.type === 'chat_message' && typeof payload.conversation_name === 'string') return payload.conversation_name;
   if (n.type === 'tribe_activity_published' && typeof payload.activity_title === 'string') return payload.activity_title;
   return null;
+}
+
+export function membershipNotification(n: Notification) {
+  const payload = (n.payload ?? {}) as Record<string, unknown>;
+  if (typeof payload.membership_subject_id !== 'string' || typeof payload.subject_name !== 'string') return null;
+  const actors = payload.actors && typeof payload.actors === 'object' ? Object.values(payload.actors) : [];
+  return {
+    subjectName: payload.subject_name,
+    names: actors.filter((name): name is string => typeof name === 'string'),
+  };
 }

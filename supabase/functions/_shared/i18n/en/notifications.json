@@ -4,8 +4,9 @@
     "body": "Open the chat to read it."
   },
   "tribe_join_request": {
-    "title": "New request to join your group",
-    "body": "Someone wants to join. Open the group to decide."
+    "title": "Group join requests",
+    "body": "Someone wants to join. Open the group to decide.",
+    "namedTitle": "Requests to join {subject_name}"
   },
   "tribe_request_accepted": {
     "title": "You're in!",
@@ -24,12 +25,14 @@
     "body": "Open the activity to see the details and join."
   },
   "activity_join_request": {
-    "title": "New join request",
-    "body": "Someone asked to join your activity."
+    "title": "Activity join requests",
+    "body": "Someone asked to join your activity.",
+    "namedTitle": "Requests to join {subject_name}"
   },
   "activity_joined": {
-    "title": "Someone joined",
-    "body": "A colleague joined your activity."
+    "title": "New activity participants",
+    "body": "A colleague joined your activity.",
+    "namedTitle": "New participants · {subject_name}"
   },
   "activity_waitlist_promoted": {
     "title": "A spot opened up",
@@ -74,5 +77,18 @@
   "tribe_archived_by_moderator": {
     "title": "Group archived",
     "body": "A moderator archived your group after a report."
+  },
+  "tribe_joined": {
+    "title": "New group members",
+    "body": "Someone joined your group.",
+    "namedTitle": "New group members · {subject_name}"
+  },
+  "activity_reported": {
+    "title": "Activity reported",
+    "body": "{subject_name}"
+  },
+  "tribe_reported": {
+    "title": "Group reported",
+    "body": "{subject_name}"
   }
 }

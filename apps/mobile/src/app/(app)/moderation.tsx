@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { Badge, Button, Card, Text } from '@organizer/ui';
@@ -21,12 +21,16 @@ import {
 } from '@/lib/admin';
 import { errorMessageKey } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
-import { useMyOrg } from '@/lib/org';
+import { useMemberships, useMyOrg } from '@/lib/org';
 
 export default function Moderation() {
   const { t } = useTranslation(['settings', 'errors']);
+  const { organizationId } = useLocalSearchParams<{ organizationId?: string }>();
   const org = useMyOrg();
-  const orgId = org.data?.id;
+  const memberships = useMemberships();
+  const requestedOrg = memberships.data?.find((m) => m.id === organizationId && m.status === 'active'
+    && (m.role === 'owner' || m.role === 'admin' || m.role === 'moderator'));
+  const orgId = organizationId ? requestedOrg?.id : org.data?.id;
   const queue = useReportQueue(orgId);
   const members = useAdminMembers(orgId);
   const decide = useDecideMember(orgId);
