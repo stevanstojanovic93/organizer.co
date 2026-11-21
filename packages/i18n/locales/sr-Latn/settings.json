@@ -1,4 +1,12 @@
 {
+  "webPush": {
+    "title": "Obaveštenja iz pregledača",
+    "hint": "Primaj obaveštenja iz Organizera u ovom pregledaču i kad aplikacija nije otvorena.",
+    "enable": "Uključi obaveštenja iz pregledača",
+    "disable": "Isključi obaveštenja iz pregledača",
+    "blocked": "Pregledač blokira obaveštenja. Dozvoli ih u podešavanjima sajta i osveži aplikaciju.",
+    "error": "Podešavanje obaveštenja nije uspelo. Pokušaj ponovo."
+  },
   "title": "Podešavanja",
   "notifications": "Obaveštenja",
   "reportProblem": "Prijavi problem",

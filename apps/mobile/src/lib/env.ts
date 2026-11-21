@@ -10,5 +10,6 @@ export const env = {
   appEnv: (process.env.EXPO_PUBLIC_APP_ENV ?? 'local') as 'local' | 'dev' | 'stg' | 'prod',
   supabaseUrl: required('EXPO_PUBLIC_SUPABASE_URL', process.env.EXPO_PUBLIC_SUPABASE_URL),
   supabaseAnonKey: required('EXPO_PUBLIC_SUPABASE_ANON_KEY', process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY),
+  webPushPublicKey: process.env.EXPO_PUBLIC_WEB_PUSH_PUBLIC_KEY || undefined,
   sentryDsn: process.env.EXPO_PUBLIC_SENTRY_DSN || undefined,
 } as const;

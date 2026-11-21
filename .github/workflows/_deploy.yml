@@ -133,6 +133,26 @@ jobs:
           NOTIFICATION_WEBHOOK_SECRET=${{ secrets.NOTIFICATION_WEBHOOK_SECRET }}
           EXPO_ACCESS_TOKEN=${{ secrets.EXPO_PUSH_ACCESS_TOKEN }}
 
+      - name: Web push credentials
+        env:
+          WEB_PUSH_PUBLIC_KEY: ${{ vars.WEB_PUSH_PUBLIC_KEY }}
+          WEB_PUSH_PRIVATE_KEY: ${{ secrets.WEB_PUSH_PRIVATE_KEY }}
+          WEB_PUSH_SUBJECT: ${{ vars.WEB_PUSH_SUBJECT }}
+        run: |
+          if [[ -z "$WEB_PUSH_PUBLIC_KEY" && -z "$WEB_PUSH_PRIVATE_KEY" && -z "$WEB_PUSH_SUBJECT" ]]; then
+            exit 0
+          fi
+          : "${WEB_PUSH_PUBLIC_KEY:?Missing WEB_PUSH_PUBLIC_KEY}"
+          : "${WEB_PUSH_PRIVATE_KEY:?Missing WEB_PUSH_PRIVATE_KEY}"
+          : "${WEB_PUSH_SUBJECT:?Missing WEB_PUSH_SUBJECT}"
+          umask 077
+          push_env=$(mktemp)
+          trap 'rm -f "$push_env"' EXIT
+          printf '%s\n' "WEB_PUSH_PUBLIC_KEY=$WEB_PUSH_PUBLIC_KEY" \
+            "WEB_PUSH_PRIVATE_KEY=$WEB_PUSH_PRIVATE_KEY" \
+            "WEB_PUSH_SUBJECT=$WEB_PUSH_SUBJECT" > "$push_env"
+          supabase secrets set --remote="$PROJECT_REF" --yes --env-file "$push_env"
+
       - name: Vault secrets used by the notification dispatcher
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -178,6 +198,7 @@ jobs:
       EXPO_PUBLIC_APP_ENV: ${{ inputs.environment }}
       EXPO_PUBLIC_SUPABASE_URL: ${{ needs.infrastructure.outputs.api_url }}
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+      EXPO_PUBLIC_WEB_PUSH_PUBLIC_KEY: ${{ vars.WEB_PUSH_PUBLIC_KEY }}
       EXPO_PUBLIC_SENTRY_DSN: ${{ vars.SENTRY_DSN }}
       EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}

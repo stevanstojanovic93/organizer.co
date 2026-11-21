@@ -1,4 +1,12 @@
 {
+  "webPush": {
+    "title": "Browser notifications",
+    "hint": "Receive notifications from Organizer in this browser, even when the app is closed.",
+    "enable": "Enable browser notifications",
+    "disable": "Disable browser notifications",
+    "blocked": "Notifications are blocked. Allow them in this browser’s site settings and reload the app.",
+    "error": "Could not update browser notifications. Try again."
+  },
   "title": "Settings",
   "notifications": "Notifications",
   "reportProblem": "Report a problem",

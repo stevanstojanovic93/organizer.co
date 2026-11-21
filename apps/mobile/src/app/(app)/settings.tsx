@@ -8,7 +8,8 @@ import { Screen } from '@/components/screen';
 import { SegmentedControl } from '@/components/segmented-control';
 import { setLocale } from '@/lib/i18n';
 import { openBugReport } from '@/lib/sentry';
-import { supabase } from '@/lib/supabase';
+import { WebPushSettings } from '@/components/web-push-settings';
+import { signOut } from '@/lib/web-push';
 import { useTheme, type ThemePreference } from '@/providers/theme-provider';
 
 export default function SettingsScreen() {
@@ -56,9 +57,10 @@ export default function SettingsScreen() {
         </CardContent>
       </Card>
 
+      <WebPushSettings />
       <CreateOrganizationCard />
 
-      <Button variant="destructive" onPress={() => void supabase.auth.signOut()}>
+      <Button variant="destructive" onPress={() => void signOut()}>
         <Text>{t('auth:signOut')}</Text>
       </Button>
     </Screen>
