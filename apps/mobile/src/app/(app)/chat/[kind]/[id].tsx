@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CheckCheck, Send, Smile } from 'lucide-react-native';
 
 import { Button, cn, Input, palette, Text } from '@organizer/ui';
+import { ConfirmButton } from '@/components/confirm-button';
 import { BottomNav } from '@/components/bottom-nav';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SubHeader } from '@/components/main-screen';
@@ -116,6 +117,8 @@ export default function ChatScreen() {
         ? t('chat:activityWithoutGroup')
         : t('chat:list.activity');
   const byId = new Map((messages.data ?? []).map((m) => [m.id, m]));
+  const selectedMessage = menu ? byId.get(menu) : undefined;
+  const deletable = selectedMessage && selectedMessage.author_id === me && !selectedMessage.deleted_at ? selectedMessage : null;
   const seenThrough = receipts.data ? Date.parse(receipts.data) : -Infinity;
 
   const submit = () => {
@@ -140,6 +143,20 @@ export default function ChatScreen() {
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View className="w-full max-w-2xl self-center px-5 pt-4">
           <SubHeader title={title ?? t('chat:title')} subtitle={subtitle} fallback="/chats" />
+          {deletable ? (
+            <View className="flex-row flex-wrap gap-2 py-2">
+              <ConfirmButton key={deletable.id} size="sm" loading={del.isPending}
+                onConfirm={() => del.mutate(deletable.id, { onSuccess: () => {
+                  setMenu(null);
+                  if (editing?.id === deletable.id) {
+                    setEditing(null);
+                    setText('');
+                  }
+                } })}>
+                <Text>{t('chat:delete')}</Text>
+              </ConfirmButton>
+            </View>
+          ) : null}
         </View>
         {conversation.isLoading ? <LoadingScreen /> : !conversationId ? (
           <View className="w-full max-w-2xl flex-1 self-center px-5 py-6">
@@ -162,7 +179,7 @@ export default function ChatScreen() {
                     </Text>
                     <Pressable
                       onPress={() => !deleted && setMenu(menu === m.id ? null : m.id)}
-                      className={cn('min-w-0 max-w-full rounded-2xl px-4 py-2.5', mine ? 'rounded-br-md bg-primary' : 'rounded-bl-md bg-muted')}
+                      className={cn('min-w-0 max-w-full rounded-2xl px-4 py-2.5', mine ? 'rounded-br-md bg-primary' : 'rounded-bl-md bg-muted', menu === m.id && 'border-2 border-ring')}
                     >
                       {parent ? (
                         <Text className={cn('mb-1 border-l-2 pl-2 text-xs web:[overflow-wrap:anywhere]', mine ? 'border-primary-foreground text-primary-foreground' : 'border-border text-muted-foreground')} numberOfLines={2}>
@@ -196,11 +213,6 @@ export default function ChatScreen() {
                         {mine ? (
                           <Button size="sm" variant="ghost" onPress={() => { setEditing(m); setReplyTo(null); setText(m.body); setMenu(null); }}>
                             <Text>{t('chat:edit')}</Text>
-                          </Button>
-                        ) : null}
-                        {mine ? (
-                          <Button size="sm" variant="ghost" onPress={() => { del.mutate(m.id); setMenu(null); }}>
-                            <Text className="text-destructive">{t('chat:delete')}</Text>
                           </Button>
                         ) : null}
                         {!mine ? (

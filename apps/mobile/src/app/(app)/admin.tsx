@@ -260,9 +260,9 @@ function Offices({ orgId }: { orgId: string }) {
           </ConfirmButton>
         </View>
       ))}
-      <View className="flex-row gap-2">
-        <Input className="flex-1" value={name} onChangeText={setName} placeholder={t('settings:admin.officeName')} aria-label={t('settings:admin.officeName')} />
-        <Input className="w-32" value={city} onChangeText={setCity} placeholder={t('settings:admin.city')} aria-label={t('settings:admin.city')} />
+      <View className="flex-row flex-wrap gap-2">
+        <Input className="min-w-0 max-w-full grow basis-44" value={name} onChangeText={setName} placeholder={t('settings:admin.officeName')} aria-label={t('settings:admin.officeName')} />
+        <Input className="min-w-0 max-w-full grow basis-40" value={city} onChangeText={setCity} placeholder={t('settings:admin.city')} aria-label={t('settings:admin.city')} />
       </View>
       <Button
         disabled={!name.trim()}

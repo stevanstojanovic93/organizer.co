@@ -16,6 +16,7 @@ export function MainScreen({
   title,
   action,
   compactAction,
+  toolbar,
   back = false,
   children,
   refreshing,
@@ -24,6 +25,7 @@ export function MainScreen({
   title: string;
   action?: ReactNode;
   compactAction?: ReactNode;
+  toolbar?: ReactNode;
   back?: boolean;
   children: ReactNode;
   refreshing?: boolean;
@@ -35,17 +37,20 @@ export function MainScreen({
       refreshing={refreshing}
       onRefresh={onRefresh}
       header={
-        <View className="flex-row items-start gap-3 border-b border-border pb-4">
-          {back ? <BackButton /> : null}
-          <View className="min-h-11 min-w-0 flex-1 flex-row flex-wrap items-center gap-3">
-            <Text variant="h1" className="min-w-0 max-w-full grow shrink web:flex web:min-h-11 web:items-center">
-              {title}
-            </Text>
-            {action ? <View className="max-w-full items-start">{action}</View> : null}
+        <>
+          <View className="flex-row items-start gap-3 border-b border-border pb-4">
+            {back ? <BackButton /> : null}
+            <View className="min-h-11 min-w-0 flex-1 flex-row flex-wrap items-center gap-3">
+              <Text variant="h1" className="min-w-0 max-w-full grow shrink web:flex web:min-h-11 web:items-center">
+                {title}
+              </Text>
+              {action ? <View className="max-w-full items-start">{action}</View> : null}
+            </View>
+            {compactAction ? <View className="mr-1">{compactAction}</View> : null}
+            {!back ? <ProfileLink /> : null}
           </View>
-          {compactAction ? <View className="mr-1">{compactAction}</View> : null}
-          {!back ? <ProfileLink /> : null}
-        </View>
+          {toolbar}
+        </>
       }
       footer={<BottomNav />}
     >

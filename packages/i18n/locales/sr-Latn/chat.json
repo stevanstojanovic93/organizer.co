@@ -1,5 +1,6 @@
 {
   "list": {
+    "select": "Izaberi čet",
     "empty": "Kada se pridružiš grupi ili aktivnosti, njen razgovor će se pojaviti ovde.",
     "noMessages": "Još nema poruka",
     "showMore": "Prikaži još četova",

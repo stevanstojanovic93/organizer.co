@@ -40,7 +40,7 @@ export function useMyConversations() {
     queryFn: async ({ pageParam }) => {
       const conversations = await ok(supabase
         .from('conversations')
-        .select('id, kind, subject_id, last_message_at, messages(body, deleted_at), conversation_members!inner(last_read_at)')
+        .select('id, kind, subject_id, last_message_at, messages(id, body, deleted_at), conversation_members!inner(last_read_at)')
         .eq('conversation_members.user_id', me!)
         .order('last_message_at', { ascending: false, nullsFirst: false })
         .order('id', { ascending: false })
@@ -77,6 +77,26 @@ export function useMyConversations() {
       return { items, nextOffset: rows.length === conversationPageSize ? pageParam + conversationPageSize : undefined };
     },
     getNextPageParam: (page) => page.nextOffset,
+  });
+}
+
+export function useMarkConversationRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, messageId }: { id: string; messageId: string }) => {
+      const view = randomUUID();
+      await ok(supabase.rpc('set_chat_view', {
+        p_conversation: id,
+        p_view: view,
+        p_viewing: true,
+        p_message: messageId,
+      }));
+      await ok(supabase.rpc('set_chat_view', { p_conversation: id, p_view: view, p_viewing: false }));
+    },
+    onSettled: () => Promise.all([
+      qc.invalidateQueries({ queryKey: ['my-conversations'] }),
+      qc.invalidateQueries({ queryKey: ['notifications'] }),
+    ]),
   });
 }
 

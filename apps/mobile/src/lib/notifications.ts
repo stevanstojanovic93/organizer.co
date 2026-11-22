@@ -4,11 +4,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { Tables } from '@organizer/schemas';
 import { notificationChat, type NotificationChat } from '@/lib/notification-groups';
+import { useNotificationSound } from '@/lib/notification-sound';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 
 export type Notification = Tables<'notifications'>;
-type MarkReadTarget = { id: string; through: string } | { chat: NotificationChat; through: string };
+export type NotificationSelection = { id: string; through: string } | { chat: NotificationChat; through: string };
 
 async function unreadNotifications(userId: string) {
   const rows: Notification[] = [];
@@ -35,12 +36,19 @@ export function useNotificationsRealtime(onChatMessage: (notification: Notificat
   const { session } = useAuth();
   const me = session?.user.id;
   const qc = useQueryClient();
+  const playSound = useNotificationSound();
   useEffect(() => {
     if (!me) return;
     const channel = supabase
       .channel(`notifications:${me}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${me}` }, (event) => {
         void qc.invalidateQueries({ queryKey: ['notifications', me] });
+        if (event.eventType === 'INSERT' && event.new.read_at === null) playSound();
+        // A grouped join uses the same row and marks it unread again for each new arrival.
+        if (event.eventType === 'UPDATE' && event.new.read_at === null &&
+          membershipNotification(event.new as Notification)) {
+          playSound();
+        }
         if (event.eventType === 'INSERT' && event.new.type === 'chat_message') {
           void qc.invalidateQueries({ queryKey: ['my-conversations', me] });
           if (AppState.currentState === 'active') onChatMessage(event.new as Notification);
@@ -52,7 +60,7 @@ export function useNotificationsRealtime(onChatMessage: (notification: Notificat
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [me, qc, onChatMessage]);
+  }, [me, qc, onChatMessage, playSound]);
 }
 
 /** The user's latest notifications. */
@@ -84,7 +92,7 @@ export function useMarkNotificationsRead() {
   const { session } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (target?: MarkReadTarget) => {
+    mutationFn: async (target?: NotificationSelection) => {
       let q = supabase
         .from('notifications')
         .update({ read_at: new Date().toISOString() })
@@ -97,6 +105,26 @@ export function useMarkNotificationsRead() {
           .lte('created_at', target.through);
       }
       const { error } = await q;
+      if (error) throw error;
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
+  });
+}
+
+export function useDeleteNotification() {
+  const { session } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (target: NotificationSelection) => {
+      let query = supabase.from('notifications').delete().eq('user_id', session!.user.id)
+        .lte('created_at', target.through);
+      if ('id' in target) {
+        query = query.eq('id', target.id);
+      } else {
+        query = query.eq('type', 'chat_message')
+          .contains('payload', { kind: target.chat.kind, subject_id: target.chat.subjectId });
+      }
+      const { error } = await query;
       if (error) throw error;
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ['notifications'] }),

@@ -14,6 +14,8 @@
   "privacy": "Privatnost",
   "deleteAccount": "Obriši moj nalog",
   "inbox": {
+    "select": "Izaberi obaveštenje",
+    "markRead": "Označi kao pročitano",
     "unreadCount": "{count, plural, one {# nepročitano obaveštenje} few {# nepročitana obaveštenja} other {# nepročitanih obaveštenja}}",
     "title": "Obaveštenja",
     "empty": "Nema novih obaveštenja. Kada stignu, videćeš ih ovde.",
