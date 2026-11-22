@@ -7,17 +7,21 @@ import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AnimatedSplash } from '@/components/brand/animated-splash';
 import { WebInstallProvider } from '@/components/web-install';
-import { AuthProvider } from '@/providers/auth-provider';
+import { AuthProvider, useAuth } from '@/providers/auth-provider';
 import { QueryProvider } from '@/providers/query-provider';
 import { ThemeProvider, useTheme } from '@/providers/theme-provider';
 
 function ThemedStack() {
   const { scheme } = useTheme();
+  const { loading } = useAuth();
   return (
     <>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false }} />
+      <AnimatedSplash isAppReady={!loading}>
+        <Stack screenOptions={{ headerShown: false }} />
+      </AnimatedSplash>
     </>
   );
 }

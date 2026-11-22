@@ -59,11 +59,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-splash-screen',
       {
-        image: './assets/branding/full-circle-light.png',
-        imageWidth: 128,
-        backgroundColor: BRAND_BEIGE,
+        image: './assets/branding/splash-blank.png',
+        imageWidth: 64,
+        backgroundColor: '#FFFFFF',
         dark: {
-          image: './assets/branding/full-circle-dark.png',
+          image: './assets/branding/splash-blank.png',
           backgroundColor: BRAND_ANTHRACITE,
         },
       },
