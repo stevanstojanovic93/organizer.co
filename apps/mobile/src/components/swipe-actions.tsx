@@ -1,9 +1,13 @@
 import { createContext, useContext, useRef, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
+import { remapProps } from 'nativewind';
 import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { Button, palette, Text } from '@organizer/ui';
 import { useTheme } from '@/providers/theme-provider';
+
+// Gesture Handler sets touch-action inline on web, so the row's CSS must take precedence.
+const SwipeableRow = remapProps(Swipeable, { className: 'containerStyle' });
 
 type Action = { label: string; run: () => void; destructive?: boolean };
 
@@ -45,7 +49,8 @@ export function SwipeActions({ children, actions, busy, direction = 'left' }: {
   );
 
   return (
-    <Swipeable
+    <SwipeableRow
+      className="web:![touch-action:pan-y_pinch-zoom]"
       containerStyle={{ width: '100%' }}
       childrenContainerStyle={{ backgroundColor: palette[scheme].background }}
       overshootRight={false}
@@ -66,6 +71,6 @@ export function SwipeActions({ children, actions, busy, direction = 'left' }: {
       }}>
         {children}
       </SwipePressContext.Provider>
-    </Swipeable>
+    </SwipeableRow>
   );
 }
