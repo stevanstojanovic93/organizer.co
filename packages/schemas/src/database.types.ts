@@ -417,6 +417,7 @@ export type Database = {
       conversation_members: {
         Row: {
           conversation_id: string;
+          dismissed_through: string | null;
           joined_at: string;
           last_read_at: string | null;
           muted_until: string | null;
@@ -425,6 +426,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           conversation_id: string;
+          dismissed_through?: string | null;
           joined_at?: string;
           last_read_at?: string | null;
           muted_until?: string | null;
@@ -432,6 +434,7 @@ export type Database = {
         };
         Update: {
           conversation_id?: string;
+          dismissed_through?: string | null;
           joined_at?: string;
           last_read_at?: string | null;
           muted_until?: string | null;
@@ -524,6 +527,21 @@ export type Database = {
             columns: ["organization_id"];
             isOneToOne: false;
             referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      hidden_deleted_messages: {
+        Row: { message_id: string; user_id: string };
+        ComputedFields: never;
+        Insert: { message_id: string; user_id: string };
+        Update: { message_id?: string; user_id?: string };
+        Relationships: [
+          {
+            foreignKeyName: "hidden_deleted_messages_message_id_fkey";
+            columns: ["message_id"];
+            isOneToOne: false;
+            referencedRelation: "messages";
             referencedColumns: ["id"];
           },
         ];
@@ -1298,6 +1316,7 @@ export type Database = {
         Returns: undefined;
       };
       delete_message: { Args: { p_message: string }; Returns: undefined };
+      dismiss_conversation: { Args: { p_conversation: string; p_through: string | null }; Returns: undefined };
       handle_message_report: {
         Args: {
           p_report: string;

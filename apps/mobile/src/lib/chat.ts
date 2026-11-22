@@ -13,6 +13,7 @@ export type ConversationKind = 'tribe' | 'activity';
 
 export interface ChatMessage extends Tables<'messages'> {
   authorName: string;
+  hiddenForMe: boolean;
 }
 
 async function ok<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<T> {
@@ -40,7 +41,7 @@ export function useMyConversations() {
     queryFn: async ({ pageParam }) => {
       const conversations = await ok(supabase
         .from('conversations')
-        .select('id, kind, subject_id, last_message_at, messages(id, body, deleted_at), conversation_members!inner(last_read_at)')
+        .select('id, kind, subject_id, last_message_at, messages(id, body, deleted_at), conversation_members!inner(last_read_at, dismissed_through)')
         .eq('conversation_members.user_id', me!)
         .order('last_message_at', { ascending: false, nullsFirst: false })
         .order('id', { ascending: false })
@@ -64,6 +65,8 @@ export function useMyConversations() {
         if (!title) return [];
         const lastReadAt = row.conversation_members[0]?.last_read_at;
         const lastMessageAt = row.last_message_at;
+        const dismissedThrough = row.conversation_members[0]?.dismissed_through;
+        if (dismissedThrough === (lastMessageAt ?? '-infinity')) return [];
         return [{
           id: row.id,
           kind: row.kind,
@@ -77,6 +80,15 @@ export function useMyConversations() {
       return { items, nextOffset: rows.length === conversationPageSize ? pageParam + conversationPageSize : undefined };
     },
     getNextPageParam: (page) => page.nextOffset,
+  });
+}
+
+export function useDismissConversation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, through }: { id: string; through: string | null }) =>
+      ok(supabase.rpc('dismiss_conversation', { p_conversation: id, p_through: through })),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['my-conversations'] }),
   });
 }
 
@@ -115,7 +127,8 @@ export function useConversation(kind: ConversationKind, subjectId: string | unde
 /** The latest 200 messages, oldest first, kept live with Realtime. */
 export function useMessages(conversationId: string | undefined) {
   const qc = useQueryClient();
-  const key = ['messages', conversationId];
+  const { session } = useAuth();
+  const key = ['messages', conversationId, session?.user.id];
 
   useFocusEffect(useCallback(() => {
     if (!conversationId) return;
@@ -154,11 +167,15 @@ export function useMessages(conversationId: string | undefined) {
     queryFn: async (): Promise<ChatMessage[]> => {
       const rows =
         (await ok(
-          supabase.from('messages').select('*').eq('conversation_id', conversationId!)
+          supabase.from('messages').select('*, hidden_deleted_messages(user_id)').eq('conversation_id', conversationId!)
             .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(200),
         )) ?? [];
       const names = await profileNames(rows.map((r) => r.author_id));
-      return rows.reverse().map((r) => ({ ...r, authorName: names.get(r.author_id) ?? '?' }));
+      return rows.reverse().map(({ hidden_deleted_messages: hidden, ...message }) => ({
+        ...message,
+        authorName: names.get(message.author_id) ?? '?',
+        hiddenForMe: hidden.length > 0,
+      }));
     },
   });
 }
@@ -263,6 +280,18 @@ export const useEditMessage = (conversationId: string | undefined) =>
 
 export const useDeleteMessage = (conversationId: string | undefined) =>
   useChatMutation(conversationId, (id: string) => ok(supabase.rpc('delete_message', { p_message: id })));
+
+export function useHideDeletedMessage(conversationId: string | undefined) {
+  const { session } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (messageId: string) => ok(supabase.from('hidden_deleted_messages').upsert(
+      { message_id: messageId, user_id: session!.user.id },
+      { onConflict: 'user_id,message_id', ignoreDuplicates: true },
+    )),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['messages', conversationId] }),
+  });
+}
 
 export function useReportMessage() {
   const { session } = useAuth();

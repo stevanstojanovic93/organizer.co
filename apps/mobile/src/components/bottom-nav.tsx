@@ -25,8 +25,8 @@ export function BottomNav() {
   const insets = useSafeAreaInsets();
 
   return (
-    <View role="navigation" className="border-t border-border bg-card" style={{ paddingBottom: insets.bottom }}>
-      <View className="w-full max-w-2xl flex-row gap-0.5 self-center px-2 py-1 sm:gap-1 sm:px-3">
+    <View className="w-full items-center bg-background px-3 pt-3" style={{ paddingBottom: insets.bottom + 12 }}>
+      <View role="navigation" className="w-full max-w-lg flex-row gap-0.5 rounded-full border border-border bg-card p-1 shadow-sm sm:gap-1 sm:px-2">
         {items.map((item) => {
           const active = item.match(pathname);
           const color = active ? palette[scheme].foreground : palette[scheme].mutedForeground;
@@ -39,7 +39,7 @@ export function BottomNav() {
               aria-label={t(item.label)}
               onPress={() => router.navigate(item.href)}
               className={cn(
-                "min-h-touch min-w-0 flex-1 items-center justify-center gap-0.5 rounded-xl py-2 active:bg-muted web:focus-visible:ring-2 web:focus-visible:ring-ring",
+                "min-h-touch min-w-0 flex-1 items-center justify-center gap-0.5 rounded-full py-2 active:bg-muted web:focus-visible:ring-2 web:focus-visible:ring-ring",
                 active && "bg-muted",
               )}
             >
@@ -53,7 +53,7 @@ export function BottomNav() {
               </View>
               <Text
                 numberOfLines={1}
-                className={cn('max-w-full text-center text-xs', active ? 'font-semibold text-foreground' : 'text-muted-foreground')}
+                className={cn('max-w-full text-center text-[11px] sm:text-xs', active ? 'font-semibold text-foreground' : 'text-muted-foreground')}
               >
                 {t(item.label)}
               </Text>

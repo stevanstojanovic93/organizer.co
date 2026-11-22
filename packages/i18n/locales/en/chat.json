@@ -23,6 +23,7 @@
   "send": "Send",
   "edited": "edited",
   "seen": "Seen",
+  "hideDeleted": "Remove",
   "deleted": "Message deleted",
   "reportMessage": "Report message",
   "empty": "No messages yet. Say hi!",

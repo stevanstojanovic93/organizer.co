@@ -17,6 +17,7 @@
     "select": "Izaberi obaveštenje",
     "selectAll": "Izaberi sve",
     "clearSelection": "Poništi izbor",
+    "deleteSelected": "Obriši izabrano",
     "markRead": "Označi kao pročitano",
     "unreadCount": "{count, plural, one {# nepročitano obaveštenje} few {# nepročitana obaveštenja} other {# nepročitanih obaveštenja}}",
     "title": "Obaveštenja",

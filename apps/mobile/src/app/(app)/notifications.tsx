@@ -1,17 +1,21 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Card, cn, Text } from '@organizer/ui';
 import { SelectionCheckbox } from '@/components/selection-checkbox';
-import { SwipeToDelete } from '@/components/swipe-to-delete';
+import { SwipeActions, SwipePressable } from '@/components/swipe-actions';
+import { ConfirmButton } from '@/components/confirm-button';
 import { LoadingScreen } from '@/components/loading-screen';
 import { MainScreen } from '@/components/main-screen';
 import { errorMessageKey } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
 import { groupNotifications, notificationBadge } from '@/lib/notification-groups';
-import { membershipNotification, notificationSubject, notificationTarget, useDeleteNotification, useMarkNotificationsRead, useNotifications } from '@/lib/notifications';
+import { membershipNotification, notificationSubject, notificationTarget, useDeleteNotification, useMarkNotificationsRead, useNotifications, type NotificationSelection, type Notification } from '@/lib/notifications';
+
+const selectNotification = (latest: Notification, chat: ReturnType<typeof groupNotifications>[number]['chat']): NotificationSelection =>
+  chat ? { chat, through: latest.created_at } : { id: latest.id, through: latest.created_at };
 
 export default function Inbox() {
   const { t } = useTranslation(['settings', 'notifications', 'chat', 'errors', 'common']);
@@ -24,7 +28,8 @@ export default function Inbox() {
   if (notifications.isLoading) return <LoadingScreen />;
   const items = groupNotifications(notifications.data ?? []);
   const allSelected = items.length > 0 && items.every(({ key }) => selectedKeys.includes(key));
-  const selectedUnread = items.filter(({ key, unreadCount }) => unreadCount > 0 && selectedKeys.includes(key));
+  const selected = items.filter(({ key }) => selectedKeys.includes(key));
+  const selectedUnread = selected.filter(({ unreadCount }) => unreadCount > 0);
   const pending = markRead.isPending || remove.isPending;
 
   const toggleSelection = () => {
@@ -49,11 +54,13 @@ export default function Inbox() {
                 <Text>{t(allSelected ? 'settings:inbox.clearSelection' : 'settings:inbox.selectAll')}</Text>
               </Button>
               <Button size="sm" variant="outline" loading={markRead.isPending} disabled={!selectedUnread.length || pending}
-                onPress={() => markRead.mutate(selectedUnread.map(({ chat, latest }) => chat
-                  ? { chat, through: latest.created_at }
-                  : { id: latest.id, through: latest.created_at }), { onSuccess: toggleSelection })}>
+                onPress={() => markRead.mutate(selectedUnread.map(({ chat, latest }) => selectNotification(latest, chat)), { onSuccess: toggleSelection })}>
                 <Text>{t('settings:inbox.markRead')}</Text>
               </Button>
+              <ConfirmButton size="sm" disabled={!selected.length || pending} loading={remove.isPending}
+                onConfirm={() => remove.mutate(selected.map(({ chat, latest }) => selectNotification(latest, chat)), { onSuccess: toggleSelection })}>
+                <Text>{t('settings:inbox.deleteSelected')}</Text>
+              </ConfirmButton>
             </>
           ) : null}
         </View>
@@ -78,9 +85,9 @@ export default function Inbox() {
             subject_name: typeof payload.subject_name === 'string' ? payload.subject_name : '',
           });
           const checked = selectedKeys.includes(key);
-          const selection = chat ? { chat, through: n.created_at } : { id: n.id, through: n.created_at };
+          const selection = selectNotification(n, chat);
           const row = (
-            <Pressable
+            <SwipePressable
               role={selecting ? 'checkbox' : target ? 'link' : undefined}
               aria-checked={selecting ? checked : undefined}
               onPress={() => {
@@ -95,7 +102,7 @@ export default function Inbox() {
             >
               <Card className={cn(unreadCount > 0 && 'border-primary', selecting && checked && 'border-primary bg-accent')}>
                 <View className="flex-row items-start gap-2">
-                  {selecting ? <SelectionCheckbox checked={checked} /> : !chat && unreadCount > 0
+                  {!selecting && !chat && unreadCount > 0
                     ? <View className="mt-2 h-2 w-2 rounded-full bg-primary" /> : null}
                   <View className="min-w-0 flex-1 gap-1">
                     <Text role="heading" className="font-semibold" wrapLongWords>{chat ? subject ?? title : title}</Text>
@@ -113,14 +120,18 @@ export default function Inbox() {
                       </Text>
                     </View>
                   ) : null}
+                  {selecting ? <View className="self-center"><SelectionCheckbox checked={checked} /></View> : null}
                 </View>
               </Card>
-            </Pressable>
+            </SwipePressable>
           );
           return selecting ? <View key={key}>{row}</View> : (
-            <SwipeToDelete key={key} busy={pending} onDelete={() => remove.mutate(selection)}>
+            <SwipeActions key={key} busy={pending} actions={[
+              ...(unreadCount ? [{ label: t('settings:inbox.markRead'), run: () => markRead.mutate([selection]) }] : []),
+              { label: t('common:actions.delete'), destructive: true, run: () => remove.mutate([selection]) },
+            ]}>
               {row}
-            </SwipeToDelete>
+            </SwipeActions>
           );
         })}
       </View>

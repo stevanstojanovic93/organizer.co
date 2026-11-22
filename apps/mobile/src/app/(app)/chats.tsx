@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Link } from 'expo-router';
+import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { CalendarDays, Users } from 'lucide-react-native';
 
 import { Button, Card, cn, palette, Text } from '@organizer/ui';
 import { MainScreen } from '@/components/main-screen';
+import { SwipeActions, SwipePressable } from '@/components/swipe-actions';
 import { SelectionCheckbox } from '@/components/selection-checkbox';
 import { LoadingScreen } from '@/components/loading-screen';
-import { useMarkConversationRead, useMyConversations } from '@/lib/chat';
+import { useDismissConversation, useMarkConversationRead, useMyConversations } from '@/lib/chat';
 import { errorMessageKey } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
 import { useTheme } from '@/providers/theme-provider';
@@ -17,6 +18,7 @@ export default function ChatsScreen() {
   const { t } = useTranslation(['chat', 'common', 'errors', 'settings']);
   const { scheme } = useTheme();
   const conversations = useMyConversations();
+  const dismiss = useDismissConversation();
   const markRead = useMarkConversationRead();
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -54,7 +56,7 @@ export default function ChatsScreen() {
       ) : undefined}
       title={t('common:nav.chats')} onRefresh={() => void conversations.refetch()} refreshing={conversations.isRefetching}>
       {conversations.isLoading ? <LoadingScreen /> : null}
-      {markRead.error ? <Text role="alert">{t(errorMessageKey(markRead.error))}</Text> : null}
+      {markRead.error || dismiss.error ? <Text role="alert">{t(errorMessageKey(markRead.error ?? dismiss.error))}</Text> : null}
       {conversations.error ? <Text role="alert">{t(errorMessageKey(conversations.error))}</Text> : null}
       {conversations.isSuccess && items.length === 0 && !conversations.hasNextPage ? (
         <Card><Text variant="muted">{t('chat:list.empty')}</Text></Card>
@@ -99,9 +101,16 @@ export default function ChatsScreen() {
             );
           }
           return (
-            <Link key={chat.id} href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: chat.kind, id: chat.subjectId } }} asChild>
-              <Pressable aria-label={label} className={className}>{card}</Pressable>
-            </Link>
+            <SwipeActions key={chat.id} direction="right" busy={dismiss.isPending} actions={[{
+              label: t('common:actions.delete'),
+              destructive: true,
+              run: () => dismiss.mutate({ id: chat.id, through: chat.lastMessageAt }),
+            }]}>
+              <SwipePressable role="link" aria-label={label} className={className}
+                onPress={() => router.push({ pathname: '/(app)/chat/[kind]/[id]', params: { kind: chat.kind, id: chat.subjectId } })}>
+                {card}
+              </SwipePressable>
+            </SwipeActions>
           );
         })}
       </View>

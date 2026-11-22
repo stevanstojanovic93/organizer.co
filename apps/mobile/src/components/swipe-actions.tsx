@@ -1,0 +1,71 @@
+import { createContext, useContext, useRef, type ComponentProps, type ReactNode } from 'react';
+import { Pressable, View } from 'react-native';
+import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
+
+import { Button, palette, Text } from '@organizer/ui';
+import { useTheme } from '@/providers/theme-provider';
+
+type Action = { label: string; run: () => void; destructive?: boolean };
+
+const SwipePressContext = createContext<{
+  onPressIn: () => void;
+  canPress: () => boolean;
+} | null>(null);
+
+export function SwipePressable({ onPress, onPressIn, ...props }: ComponentProps<typeof Pressable>) {
+  const guard = useContext(SwipePressContext);
+  return (
+    <Pressable {...props}
+      onPressIn={(event) => { guard?.onPressIn(); onPressIn?.(event); }}
+      onPress={(event) => { if (!guard || guard.canPress()) onPress?.(event); }}
+    />
+  );
+}
+
+export function SwipeActions({ children, actions, busy, direction = 'left' }: {
+  children: ReactNode;
+  actions: Action[];
+  busy: boolean;
+  direction?: 'left' | 'right';
+}) {
+  const { scheme } = useTheme();
+  const dragged = useRef(false);
+  const open = useRef(false);
+  const blockPress = () => { dragged.current = true; };
+  const renderActions = (_: unknown, __: unknown, swipe: SwipeableMethods) => (
+    <View className="flex-row items-center gap-1 px-1">
+      {actions.map(({ label, run, destructive }) => (
+        <Button key={label} variant={destructive ? 'destructive' : 'outline'} size="sm" disabled={busy}
+          onFocus={() => direction === 'left' ? swipe.openRight() : swipe.openLeft()}
+          onPress={() => { swipe.close(); run(); }}>
+          <Text>{label}</Text>
+        </Button>
+      ))}
+    </View>
+  );
+
+  return (
+    <Swipeable
+      containerStyle={{ width: '100%' }}
+      childrenContainerStyle={{ backgroundColor: palette[scheme].background }}
+      overshootRight={false}
+      overshootLeft={false}
+      leftThreshold={40}
+      rightThreshold={40}
+      enabled={!busy}
+      onSwipeableOpenStartDrag={blockPress}
+      onSwipeableCloseStartDrag={blockPress}
+      onSwipeableWillOpen={() => { open.current = true; }}
+      onSwipeableClose={() => { open.current = false; }}
+      renderRightActions={direction === 'left' ? renderActions : undefined}
+      renderLeftActions={direction === 'right' ? renderActions : undefined}
+    >
+      <SwipePressContext.Provider value={{
+        onPressIn: () => { if (!open.current) dragged.current = false; },
+        canPress: () => !dragged.current && !open.current,
+      }}>
+        {children}
+      </SwipePressContext.Provider>
+    </Swipeable>
+  );
+}
