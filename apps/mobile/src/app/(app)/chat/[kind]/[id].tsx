@@ -3,14 +3,16 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View 
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CheckCheck, Send, Smile } from 'lucide-react-native';
+import { CheckCheck, ImagePlus, Paperclip, Send, Smile, X } from 'lucide-react-native';
 
 import { Button, cn, Input, palette, Text } from '@organizer/ui';
 import { SwipeActions } from '@/components/swipe-actions';
+import { ChatMessageContent } from '@/components/chat-message-content';
 import { BottomNav } from '@/components/bottom-nav';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SubHeader } from '@/components/main-screen';
 import { ReportForm } from '@/components/report-form';
+import { pickChatDocument, pickChatPhoto, type ChatAttachment } from '@/lib/chat-attachments';
 import { useActivity } from '@/lib/activities';
 import {
   useConversation,
@@ -70,6 +72,9 @@ export default function ChatScreen() {
   useChatView(conversationId, messages.data?.at(-1)?.id);
 
   const [text, setText] = useState('');
+  const [attachment, setAttachment] = useState<ChatAttachment | null>(null);
+  const [attachmentError, setAttachmentError] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [composerHeight, setComposerHeight] = useState(composerMinHeight);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [emojiCategory, setEmojiCategory] = useState<keyof typeof composerEmojis>('faces');
@@ -128,22 +133,40 @@ export default function ChatScreen() {
   const byId = new Map((messages.data ?? []).map((m) => [m.id, m]));
   const seenThrough = receipts.data ? Date.parse(receipts.data) : -Infinity;
 
-  const submit = () => {
-    composer.current?.focus();
-    const body = text.trim();
-    if (!body || send.isPending || edit.isPending) return;
-    if (editing) {
-      edit.mutate({ id: editing.id, body }, { onSuccess: () => setEditing(null) });
-    } else {
-      send.mutate({ body, replyTo: replyTo?.id });
-      setReplyTo(null);
+  const isSubmitting = send.isPending || edit.isPending;
+  const canSubmit = !!text.trim() || (!editing && !!attachment);
+  const chooseAttachment = async (pick: () => Promise<ChatAttachment | null>) => {
+    setPicking(true);
+    setAttachmentError(false);
+    try {
+      const selected = await pick();
+      if (selected) setAttachment(selected);
+    } catch {
+      setAttachmentError(true);
+    } finally {
+      setPicking(false);
     }
-    setText('');
+  };
+
+  const submit = () => {
+    if (!canSubmit || isSubmitting || picking) return;
+    const body = text.trim();
+    const clear = () => {
+      setText('');
+      setEditing(null);
+      setReplyTo(null);
+      setAttachment(null);
+      setAttachmentError(false);
+    };
+    if (editing) {
+      edit.mutate({ id: editing.id, body }, { onSuccess: clear });
+    } else {
+      send.mutate({ body, replyTo: replyTo?.id, attachment }, { onSuccess: clear });
+    }
     setShowEmojiPicker(false);
   };
 
   const error = send.error ?? edit.error ?? del.error ?? hide.error;
-  const isSubmitting = send.isPending || edit.isPending;
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-background">
@@ -191,9 +214,11 @@ export default function ChatScreen() {
                         {parent.authorName}: {parent.deleted_at ? t('chat:deleted') : parent.body}
                       </Text>
                     ) : null}
-                    <Text className={cn('web:[overflow-wrap:anywhere]', mine ? 'text-primary-foreground' : 'text-foreground', deleted && 'italic opacity-70')}>
-                      {deleted ? t('chat:deleted') : m.body}
-                    </Text>
+                    {deleted ? (
+                      <Text className={cn('italic opacity-70', mine ? 'text-primary-foreground' : 'text-foreground')}>
+                        {t('chat:deleted')}
+                      </Text>
+                    ) : <ChatMessageContent message={m} mine={mine} />}
                   </Pressable>
                 );
                 return (
@@ -219,6 +244,8 @@ export default function ChatScreen() {
                         } },
                         { label: t('chat:edit'), run: () => {
                           setEditing(m);
+                          setAttachment(null);
+                          setAttachmentError(false);
                           setReplyTo(null);
                           setText(m.body);
                           composer.current?.focus();
@@ -330,6 +357,16 @@ export default function ChatScreen() {
                   </Button>
                 </View>
               ) : null}
+              {attachment && !editing ? (
+                <View className="flex-row items-center gap-2">
+                  <Text className="min-w-0 flex-1" numberOfLines={1}>{attachment.name}</Text>
+                  <Button size="icon" variant="ghost" aria-label={t('chat:removeAttachment')} disabled={isSubmitting || picking}
+                    onPress={() => { setAttachment(null); setAttachmentError(false); }}>
+                    <X size={18} color={palette[scheme].foreground} />
+                  </Button>
+                </View>
+              ) : null}
+              {attachmentError ? <Text role="alert" className="text-sm text-destructive">{t('chat:attachmentError')}</Text> : null}
               {error ? (
                 <Text role="alert" className="text-sm text-destructive">
                   {t(errorMessageKey(error))}
@@ -388,6 +425,18 @@ export default function ChatScreen() {
                 </View>
               ) : null}
               <View className="flex-row items-end gap-1.5">
+                {!editing ? (
+                  <>
+                    <Button variant="ghost" size="icon" aria-label={t('chat:attachPhoto')} disabled={isSubmitting || picking}
+                      onPress={() => void chooseAttachment(pickChatPhoto)}>
+                      <ImagePlus size={20} color={palette[scheme].foreground} />
+                    </Button>
+                    <Button variant="ghost" size="icon" aria-label={t('chat:attachDocument')} disabled={isSubmitting || picking}
+                      onPress={() => void chooseAttachment(pickChatDocument)}>
+                      <Paperclip size={20} color={palette[scheme].foreground} />
+                    </Button>
+                  </>
+                ) : null}
                 <Button
                   variant="ghost"
                   size="icon"
@@ -409,6 +458,7 @@ export default function ChatScreen() {
                   }}
                   value={text}
                   onChangeText={setText}
+                  editable={!isSubmitting}
                   placeholder={t('chat:placeholder')}
                   aria-label={t('chat:placeholder')}
                   maxLength={messageLimit}
@@ -421,7 +471,7 @@ export default function ChatScreen() {
                   } : undefined}
                   submitBehavior="newline"
                 />
-                <Button size="icon" aria-label={t('chat:send')} disabled={!text.trim()} loading={isSubmitting} onPress={submit}>
+                <Button size="icon" aria-label={t('chat:send')} disabled={!canSubmit || picking} loading={isSubmitting} onPress={submit}>
                   {isSubmitting ? null : <Send size={18} color={palette[scheme].primaryForeground} />}
                 </Button>
               </View>

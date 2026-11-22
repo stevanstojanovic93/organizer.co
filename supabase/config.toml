@@ -117,3 +117,6 @@ verify_jwt = true
 
 [functions.send-invite]
 verify_jwt = true
+
+[functions.chat-link-preview]
+verify_jwt = true
