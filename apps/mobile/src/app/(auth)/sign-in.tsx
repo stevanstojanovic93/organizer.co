@@ -19,6 +19,8 @@ export default function SignIn() {
   const { t } = useTranslation(['auth', 'errors', 'common']);
   const { next } = useLocalSearchParams<{ next?: string }>();
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [verifying, setVerifying] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const { control, handleSubmit, formState } = useForm<FormValues>({ defaultValues: { email: '' } });
 
@@ -34,8 +36,25 @@ export default function SignIn() {
       options: { emailRedirectTo: Linking.createURL('auth-callback', next ? { queryParams: { next } } : undefined), shouldCreateUser: true },
     });
     if (error) setErrorKey(errorMessageKey(error));
-    else setSentTo(parsed.data.email);
+    else {
+      setCode('');
+      setSentTo(parsed.data.email);
+    }
   });
+
+  const verifyCode = async () => {
+    if (!sentTo || !code || verifying || formState.isSubmitting) return;
+    setErrorKey(null);
+    setVerifying(true);
+    try {
+      const { error } = await supabase.auth.verifyOtp({ email: sentTo, token: code, type: 'email' });
+      if (error) setErrorKey(error.code === 'otp_expired' ? 'auth:invalidCode' : errorMessageKey(error));
+    } catch (error) {
+      setErrorKey(errorMessageKey(error));
+    } finally {
+      setVerifying(false);
+    }
+  };
 
   return (
     <Screen className="max-w-md flex-1 justify-center gap-8">
@@ -52,7 +71,32 @@ export default function SignIn() {
               <Text role="alert" className="rounded-xl bg-accent p-4 leading-6 text-accent-foreground">
                 {t('auth:checkEmail', { email: sentTo })}
               </Text>
-              <Button variant="outline" onPress={() => setSentTo(null)}>
+              <Text variant="label" nativeID="code-label">{t('auth:code')}</Text>
+              <Input
+                aria-labelledby="code-label"
+                autoComplete="one-time-code"
+                textContentType="oneTimeCode"
+                keyboardType="number-pad"
+                value={code}
+                maxLength={10}
+                onChangeText={(value) => {
+                  setCode(value.replace(/\D/g, ''));
+                  setErrorKey(null);
+                }}
+                onSubmitEditing={() => void verifyCode()}
+              />
+              {errorKey ? <Text role="alert" className="text-destructive">{t(errorKey)}</Text> : null}
+              <Button onPress={() => void verifyCode()} loading={verifying} disabled={!code || formState.isSubmitting}>
+                <Text>{t('auth:signIn')}</Text>
+              </Button>
+              <Button variant="outline" onPress={() => void onSubmit()} loading={formState.isSubmitting} disabled={verifying}>
+                <Text>{t('auth:resendCode')}</Text>
+              </Button>
+              <Button variant="ghost" disabled={verifying || formState.isSubmitting} onPress={() => {
+                setCode('');
+                setErrorKey(null);
+                setSentTo(null);
+              }}>
                 <Text>{t('auth:changeEmail')}</Text>
               </Button>
             </View>
@@ -92,7 +136,7 @@ export default function SignIn() {
                 </Text>
               ) : null}
               <Button onPress={() => void onSubmit()} loading={formState.isSubmitting}>
-                <Text>{t('auth:sendMagicLink')}</Text>
+                <Text>{t('auth:sendCode')}</Text>
               </Button>
             </>
           )}
