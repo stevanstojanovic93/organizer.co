@@ -1,16 +1,21 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Card, cn, Text } from '@organizer/ui';
+import { SelectionCheckbox } from '@/components/selection-checkbox';
+import { SwipeActions, SwipePressable } from '@/components/swipe-actions';
 import { ConfirmButton } from '@/components/confirm-button';
 import { LoadingScreen } from '@/components/loading-screen';
 import { MainScreen } from '@/components/main-screen';
 import { errorMessageKey } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
 import { groupNotifications, notificationBadge } from '@/lib/notification-groups';
-import { membershipNotification, notificationSubject, notificationTarget, useDeleteNotification, useMarkNotificationsRead, useNotifications } from '@/lib/notifications';
+import { membershipNotification, notificationSubject, notificationTarget, useDeleteNotification, useMarkNotificationsRead, useNotifications, type NotificationSelection, type Notification } from '@/lib/notifications';
+
+const selectNotification = (latest: Notification, chat: ReturnType<typeof groupNotifications>[number]['chat']): NotificationSelection =>
+  chat ? { chat, through: latest.created_at } : { id: latest.id, through: latest.created_at };
 
 export default function Inbox() {
   const { t } = useTranslation(['settings', 'notifications', 'chat', 'errors', 'common']);
@@ -18,18 +23,19 @@ export default function Inbox() {
   const markRead = useMarkNotificationsRead();
   const remove = useDeleteNotification();
   const [selecting, setSelecting] = useState(false);
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
 
   if (notifications.isLoading) return <LoadingScreen />;
   const items = groupNotifications(notifications.data ?? []);
-  const selected = items.find((item) => item.key === selectedKey);
-  const selection = selected
-    ? selected.chat
-      ? { chat: selected.chat, through: selected.latest.created_at }
-      : { id: selected.latest.id, through: selected.latest.created_at }
-    : null;
+  const allSelected = items.length > 0 && items.every(({ key }) => selectedKeys.includes(key));
+  const selected = items.filter(({ key }) => selectedKeys.includes(key));
+  const selectedUnread = selected.filter(({ unreadCount }) => unreadCount > 0);
   const pending = markRead.isPending || remove.isPending;
-  const unread = items.some((item) => item.unreadCount > 0);
+
+  const toggleSelection = () => {
+    setSelecting(!selecting);
+    setSelectedKeys([]);
+  };
 
   return (
     <MainScreen
@@ -38,28 +44,24 @@ export default function Inbox() {
       onRefresh={() => void notifications.refetch()}
       toolbar={items.length ? (
         <View className="flex-row flex-wrap items-start gap-2 pb-2">
-          <Button size="sm" variant="outline" disabled={pending} onPress={() => {
-            setSelecting(!selecting);
-            setSelectedKey(null);
-          }}>
+          <Button size="sm" variant="outline" disabled={pending} onPress={toggleSelection}>
             <Text>{t(selecting ? 'common:actions.cancel' : 'settings:inbox.select')}</Text>
           </Button>
-          {selecting && selection ? (
+          {selecting ? (
             <>
-              {selected?.unreadCount ? (
-                <Button size="sm" variant="outline" disabled={pending} onPress={() => markRead.mutate(selection)}>
-                  <Text>{t('settings:inbox.markRead')}</Text>
-                </Button>
-              ) : null}
-              <ConfirmButton key={selectedKey} size="sm" loading={remove.isPending} disabled={pending}
-                onConfirm={() => remove.mutate(selection, { onSuccess: () => setSelectedKey(null) })}>
-                <Text>{t('common:actions.delete')}</Text>
+              <Button size="sm" variant="outline" disabled={pending}
+                onPress={() => setSelectedKeys(allSelected ? [] : items.map(({ key }) => key))}>
+                <Text>{t(allSelected ? 'settings:inbox.clearSelection' : 'settings:inbox.selectAll')}</Text>
+              </Button>
+              <Button size="sm" variant="outline" loading={markRead.isPending} disabled={!selectedUnread.length || pending}
+                onPress={() => markRead.mutate(selectedUnread.map(({ chat, latest }) => selectNotification(latest, chat)), { onSuccess: toggleSelection })}>
+                <Text>{t('settings:inbox.markRead')}</Text>
+              </Button>
+              <ConfirmButton size="sm" disabled={!selected.length || pending} loading={remove.isPending}
+                onConfirm={() => remove.mutate(selected.map(({ chat, latest }) => selectNotification(latest, chat)), { onSuccess: toggleSelection })}>
+                <Text>{t('settings:inbox.deleteSelected')}</Text>
               </ConfirmButton>
             </>
-          ) : !selecting && unread ? (
-            <Button size="sm" variant="outline" onPress={() => markRead.mutate(undefined)} loading={markRead.isPending}>
-              <Text>{t('settings:inbox.markAllRead')}</Text>
-            </Button>
           ) : null}
         </View>
       ) : undefined}
@@ -82,24 +84,26 @@ export default function Inbox() {
             defaultValue: '',
             subject_name: typeof payload.subject_name === 'string' ? payload.subject_name : '',
           });
-          return (
-            <Pressable
-              key={key}
-              role={selecting ? 'radio' : target ? 'link' : undefined}
-              accessibilityState={selecting ? { checked: selectedKey === key } : undefined}
+          const checked = selectedKeys.includes(key);
+          const selection = selectNotification(n, chat);
+          const row = (
+            <SwipePressable
+              role={selecting ? 'checkbox' : target ? 'link' : undefined}
+              aria-checked={selecting ? checked : undefined}
               onPress={() => {
                 if (selecting) {
-                  if (!pending) setSelectedKey(selectedKey === key ? null : key);
+                  if (!pending) setSelectedKeys((keys) => keys.includes(key) ? keys.filter((item) => item !== key) : [...keys, key]);
                   return;
                 }
-                if (unreadCount) markRead.mutate(chat ? { chat, through: n.created_at } : { id: n.id, through: n.created_at });
+                if (unreadCount) markRead.mutate([selection]);
                 if (target) router.push(target as never);
               }}
               className="rounded-xl active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring"
             >
-              <Card className={cn(unreadCount > 0 && 'border-primary', selecting && selectedKey === key && 'border-primary bg-accent')}>
+              <Card className={cn(unreadCount > 0 && 'border-primary', selecting && checked && 'border-primary bg-accent')}>
                 <View className="flex-row items-start gap-2">
-                  {!chat && unreadCount > 0 ? <View className="mt-2 h-2 w-2 rounded-full bg-primary" /> : null}
+                  {!selecting && !chat && unreadCount > 0
+                    ? <View className="mt-2 h-2 w-2 rounded-full bg-primary" /> : null}
                   <View className="min-w-0 flex-1 gap-1">
                     <Text role="heading" className="font-semibold" wrapLongWords>{chat ? subject ?? title : title}</Text>
                     <Text variant="muted" wrapLongWords>
@@ -116,9 +120,18 @@ export default function Inbox() {
                       </Text>
                     </View>
                   ) : null}
+                  {selecting ? <View className="self-center"><SelectionCheckbox checked={checked} /></View> : null}
                 </View>
               </Card>
-            </Pressable>
+            </SwipePressable>
+          );
+          return selecting ? <View key={key}>{row}</View> : (
+            <SwipeActions key={key} busy={pending} actions={[
+              ...(unreadCount ? [{ label: t('settings:inbox.markRead'), run: () => markRead.mutate([selection]) }] : []),
+              { label: t('common:actions.delete'), destructive: true, run: () => remove.mutate([selection]) },
+            ]}>
+              {row}
+            </SwipeActions>
           );
         })}
       </View>

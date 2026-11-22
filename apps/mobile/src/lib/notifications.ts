@@ -92,20 +92,23 @@ export function useMarkNotificationsRead() {
   const { session } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (target?: NotificationSelection) => {
-      let q = supabase
-        .from('notifications')
-        .update({ read_at: new Date().toISOString() })
-        .eq('user_id', session!.user.id)
-        .is('read_at', null);
-      if (target && 'id' in target) q = q.eq('id', target.id).lte('created_at', target.through);
-      if (target && 'chat' in target) {
-        q = q.eq('type', 'chat_message')
-          .contains('payload', { kind: target.chat.kind, subject_id: target.chat.subjectId })
-          .lte('created_at', target.through);
+    mutationFn: async (targets: NotificationSelection[]) => {
+      const readAt = new Date().toISOString();
+      for (let offset = 0; offset < targets.length; offset += 10) {
+        const results = await Promise.all(targets.slice(offset, offset + 10).map(async (target) => {
+          let query = supabase.from('notifications').update({ read_at: readAt })
+            .eq('user_id', session!.user.id).is('read_at', null).lte('created_at', target.through);
+          if ('id' in target) {
+            query = query.eq('id', target.id);
+          } else {
+            query = query.eq('type', 'chat_message')
+              .contains('payload', { kind: target.chat.kind, subject_id: target.chat.subjectId });
+          }
+          return await query;
+        }));
+        const failure = results.find(({ error }) => error);
+        if (failure) throw failure.error;
       }
-      const { error } = await q;
-      if (error) throw error;
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
   });
@@ -115,17 +118,22 @@ export function useDeleteNotification() {
   const { session } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (target: NotificationSelection) => {
-      let query = supabase.from('notifications').delete().eq('user_id', session!.user.id)
-        .lte('created_at', target.through);
-      if ('id' in target) {
-        query = query.eq('id', target.id);
-      } else {
-        query = query.eq('type', 'chat_message')
-          .contains('payload', { kind: target.chat.kind, subject_id: target.chat.subjectId });
+    mutationFn: async (targets: NotificationSelection[]) => {
+      for (let offset = 0; offset < targets.length; offset += 10) {
+        const results = await Promise.all(targets.slice(offset, offset + 10).map(async (target) => {
+          let query = supabase.from('notifications').delete().eq('user_id', session!.user.id)
+            .lte('created_at', target.through);
+          if ('id' in target) {
+            query = query.eq('id', target.id);
+          } else {
+            query = query.eq('type', 'chat_message')
+              .contains('payload', { kind: target.chat.kind, subject_id: target.chat.subjectId });
+          }
+          return await query;
+        }));
+        const failure = results.find(({ error }) => error);
+        if (failure) throw failure.error;
       }
-      const { error } = await query;
-      if (error) throw error;
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
   });
