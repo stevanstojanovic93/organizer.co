@@ -600,6 +600,9 @@ export type Database = {
       };
       messages: {
         Row: {
+          attachment_name: string | null;
+          attachment_type: string | null;
+          link_preview: Json | null;
           author_id: string;
           body: string;
           conversation_id: string;
@@ -613,6 +616,9 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          attachment_name?: string | null;
+          attachment_type?: string | null;
+          link_preview?: Json | null;
           author_id: string;
           body: string;
           conversation_id: string;
@@ -625,6 +631,9 @@ export type Database = {
           reply_to_id?: string | null;
         };
         Update: {
+          attachment_name?: string | null;
+          attachment_type?: string | null;
+          link_preview?: Json | null;
           author_id?: string;
           body?: string;
           conversation_id?: string;

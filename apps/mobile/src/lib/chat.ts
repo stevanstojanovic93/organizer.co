@@ -5,6 +5,8 @@ import { randomUUID } from 'expo-crypto';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { Tables } from '@organizer/schemas';
+import { attachmentPath, chatAttachmentBucket, type ChatAttachment } from '@/lib/chat-attachments';
+import { fetchChatLinkPreview } from '@/lib/chat-links';
 import { profileNames } from '@/lib/org';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
@@ -261,22 +263,49 @@ function useChatMutation<TVars>(conversationId: string | undefined, fn: (vars: T
 
 export function useSendMessage(conversationId: string | undefined) {
   const { session } = useAuth();
-  return useChatMutation(conversationId, ({ body, replyTo }: { body: string; replyTo?: string }) =>
-    ok(
-      supabase.from('messages').insert({
-        conversation_id: conversationId!,
-        author_id: session!.user.id,
-        body: body.trim(),
-        reply_to_id: replyTo ?? null,
-      }),
-    ),
-  );
+  return useChatMutation(conversationId, async ({ body, replyTo, attachment }: {
+    body: string;
+    replyTo?: string;
+    attachment?: ChatAttachment | null;
+  }) => {
+    const authorId = session!.user.id;
+    const id = randomUUID();
+    const path = attachmentPath(authorId, conversationId!, id);
+    const bucket = supabase.storage.from(chatAttachmentBucket);
+    const linkPreview = await fetchChatLinkPreview(body);
+    if (attachment) {
+      await ok(bucket.upload(path, attachment.bytes, { contentType: attachment.type, cacheControl: '0' }));
+    }
+    const { error } = await supabase.from('messages').insert({
+      id,
+      conversation_id: conversationId!,
+      author_id: authorId,
+      body: body.trim() || attachment?.name || '',
+      reply_to_id: replyTo ?? null,
+      attachment_name: attachment?.name ?? null,
+      attachment_type: attachment?.type ?? null,
+      link_preview: linkPreview,
+    });
+    if (error) {
+      if (attachment) {
+        const existing = await supabase.from('messages').select('id').eq('id', id).maybeSingle();
+        if (existing.data) return;
+        if (!existing.error) await bucket.remove([path]);
+      }
+      throw error;
+    }
+  });
 }
 
 export const useEditMessage = (conversationId: string | undefined) =>
-  useChatMutation(conversationId, ({ id, body }: { id: string; body: string }) =>
-    ok(supabase.from('messages').update({ body: body.trim(), edited_at: new Date().toISOString() }).eq('id', id)),
-  );
+  useChatMutation(conversationId, async ({ id, body }: { id: string; body: string }) => {
+    const linkPreview = await fetchChatLinkPreview(body);
+    return ok(supabase.from('messages').update({
+      body: body.trim(),
+      link_preview: linkPreview,
+      edited_at: new Date().toISOString(),
+    }).eq('id', id));
+  });
 
 export const useDeleteMessage = (conversationId: string | undefined) =>
   useChatMutation(conversationId, (id: string) => ok(supabase.rpc('delete_message', { p_message: id })));
