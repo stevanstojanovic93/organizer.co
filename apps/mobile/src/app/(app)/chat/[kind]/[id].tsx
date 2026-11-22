@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CheckCheck, Send, Smile } from 'lucide-react-native';
 
 import { Button, cn, Input, palette, Text } from '@organizer/ui';
-import { ConfirmButton } from '@/components/confirm-button';
+import { SwipeToDelete } from '@/components/swipe-to-delete';
 import { BottomNav } from '@/components/bottom-nav';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SubHeader } from '@/components/main-screen';
@@ -117,8 +117,6 @@ export default function ChatScreen() {
         ? t('chat:activityWithoutGroup')
         : t('chat:list.activity');
   const byId = new Map((messages.data ?? []).map((m) => [m.id, m]));
-  const selectedMessage = menu ? byId.get(menu) : undefined;
-  const deletable = selectedMessage && selectedMessage.author_id === me && !selectedMessage.deleted_at ? selectedMessage : null;
   const seenThrough = receipts.data ? Date.parse(receipts.data) : -Infinity;
 
   const submit = () => {
@@ -143,20 +141,6 @@ export default function ChatScreen() {
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View className="w-full max-w-2xl self-center px-5 pt-4">
           <SubHeader title={title ?? t('chat:title')} subtitle={subtitle} fallback="/chats" />
-          {deletable ? (
-            <View className="flex-row flex-wrap gap-2 py-2">
-              <ConfirmButton key={deletable.id} size="sm" loading={del.isPending}
-                onConfirm={() => del.mutate(deletable.id, { onSuccess: () => {
-                  setMenu(null);
-                  if (editing?.id === deletable.id) {
-                    setEditing(null);
-                    setText('');
-                  }
-                } })}>
-                <Text>{t('chat:delete')}</Text>
-              </ConfirmButton>
-            </View>
-          ) : null}
         </View>
         {conversation.isLoading ? <LoadingScreen /> : !conversationId ? (
           <View className="w-full max-w-2xl flex-1 self-center px-5 py-6">
@@ -170,26 +154,41 @@ export default function ChatScreen() {
                 const mine = m.author_id === me;
                 const deleted = !!m.deleted_at;
                 const parent = m.reply_to_id ? byId.get(m.reply_to_id) : undefined;
+                const bubble = (
+                  <Pressable
+                    onPress={() => !deleted && setMenu(menu === m.id ? null : m.id)}
+                    className={cn('min-w-0 max-w-full rounded-2xl px-4 py-2.5', mine ? 'rounded-br-md bg-primary' : 'rounded-bl-md bg-muted', menu === m.id && 'border-2 border-ring')}
+                  >
+                    {parent ? (
+                      <Text className={cn('mb-1 border-l-2 pl-2 text-xs web:[overflow-wrap:anywhere]', mine ? 'border-primary-foreground text-primary-foreground' : 'border-border text-muted-foreground')} numberOfLines={2}>
+                        {parent.authorName}: {parent.deleted_at ? t('chat:deleted') : parent.body}
+                      </Text>
+                    ) : null}
+                    <Text className={cn('web:[overflow-wrap:anywhere]', mine ? 'text-primary-foreground' : 'text-foreground', deleted && 'italic opacity-70')}>
+                      {deleted ? t('chat:deleted') : m.body}
+                    </Text>
+                  </Pressable>
+                );
                 return (
-                  <View key={m.id} className={cn('min-w-0 max-w-[85%] gap-1', mine ? 'self-end items-end' : 'self-start')}>
+                  <View key={m.id} className={cn('min-w-0 max-w-[85%] gap-1', mine && !deleted ? 'min-w-32 self-end items-end' : mine ? 'self-end items-end' : 'self-start')}>
                     <Text variant="muted" className="text-xs" wrapLongWords>
                       {mine ? '' : `${m.authorName} · `}
                       {formatDateTime(m.created_at)}
                       {m.edited_at && !deleted ? ` · ${t('chat:edited')}` : ''}
                     </Text>
-                    <Pressable
-                      onPress={() => !deleted && setMenu(menu === m.id ? null : m.id)}
-                      className={cn('min-w-0 max-w-full rounded-2xl px-4 py-2.5', mine ? 'rounded-br-md bg-primary' : 'rounded-bl-md bg-muted', menu === m.id && 'border-2 border-ring')}
-                    >
-                      {parent ? (
-                        <Text className={cn('mb-1 border-l-2 pl-2 text-xs web:[overflow-wrap:anywhere]', mine ? 'border-primary-foreground text-primary-foreground' : 'border-border text-muted-foreground')} numberOfLines={2}>
-                          {parent.authorName}: {parent.deleted_at ? t('chat:deleted') : parent.body}
-                        </Text>
-                      ) : null}
-                      <Text className={cn('web:[overflow-wrap:anywhere]', mine ? 'text-primary-foreground' : 'text-foreground', deleted && 'italic opacity-70')}>
-                        {deleted ? t('chat:deleted') : m.body}
-                      </Text>
-                    </Pressable>
+                    {mine && !deleted ? (
+                      <SwipeToDelete busy={del.isPending} onDelete={() => del.mutate(m.id, {
+                        onSuccess: () => {
+                          setMenu((open) => open === m.id ? null : open);
+                          if (editing?.id === m.id) {
+                            setEditing(null);
+                            setText('');
+                          }
+                        },
+                      })}>
+                        {bubble}
+                      </SwipeToDelete>
+                    ) : bubble}
                     {mine && !deleted && Date.parse(m.created_at) <= seenThrough ? (
                       <View className="flex-row items-center gap-1">
                         <CheckCheck size={14} color={palette[scheme].foreground} />

@@ -15,6 +15,8 @@
   "deleteAccount": "Delete my account",
   "inbox": {
     "select": "Select notification",
+    "selectAll": "Select all",
+    "clearSelection": "Clear selection",
     "markRead": "Mark as read",
     "unreadCount": "{count, plural, one {# unread notification} other {# unread notifications}}",
     "title": "Inbox",

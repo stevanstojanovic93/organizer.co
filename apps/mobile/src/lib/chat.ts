@@ -83,15 +83,17 @@ export function useMyConversations() {
 export function useMarkConversationRead() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, messageId }: { id: string; messageId: string }) => {
-      const view = randomUUID();
-      await ok(supabase.rpc('set_chat_view', {
-        p_conversation: id,
-        p_view: view,
-        p_viewing: true,
-        p_message: messageId,
-      }));
-      await ok(supabase.rpc('set_chat_view', { p_conversation: id, p_view: view, p_viewing: false }));
+    mutationFn: async (targets: { id: string; messageId: string }[]) => {
+      for (const { id, messageId } of targets) {
+        const view = randomUUID();
+        await ok(supabase.rpc('set_chat_view', {
+          p_conversation: id,
+          p_view: view,
+          p_viewing: true,
+          p_message: messageId,
+        }));
+        await ok(supabase.rpc('set_chat_view', { p_conversation: id, p_view: view, p_viewing: false }));
+      }
     },
     onSettled: () => Promise.all([
       qc.invalidateQueries({ queryKey: ['my-conversations'] }),

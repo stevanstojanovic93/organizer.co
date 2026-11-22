@@ -4,7 +4,8 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Card, cn, Text } from '@organizer/ui';
-import { ConfirmButton } from '@/components/confirm-button';
+import { SelectionCheckbox } from '@/components/selection-checkbox';
+import { SwipeToDelete } from '@/components/swipe-to-delete';
 import { LoadingScreen } from '@/components/loading-screen';
 import { MainScreen } from '@/components/main-screen';
 import { errorMessageKey } from '@/lib/errors';
@@ -18,18 +19,18 @@ export default function Inbox() {
   const markRead = useMarkNotificationsRead();
   const remove = useDeleteNotification();
   const [selecting, setSelecting] = useState(false);
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
 
   if (notifications.isLoading) return <LoadingScreen />;
   const items = groupNotifications(notifications.data ?? []);
-  const selected = items.find((item) => item.key === selectedKey);
-  const selection = selected
-    ? selected.chat
-      ? { chat: selected.chat, through: selected.latest.created_at }
-      : { id: selected.latest.id, through: selected.latest.created_at }
-    : null;
+  const allSelected = items.length > 0 && items.every(({ key }) => selectedKeys.includes(key));
+  const selectedUnread = items.filter(({ key, unreadCount }) => unreadCount > 0 && selectedKeys.includes(key));
   const pending = markRead.isPending || remove.isPending;
-  const unread = items.some((item) => item.unreadCount > 0);
+
+  const toggleSelection = () => {
+    setSelecting(!selecting);
+    setSelectedKeys([]);
+  };
 
   return (
     <MainScreen
@@ -38,28 +39,22 @@ export default function Inbox() {
       onRefresh={() => void notifications.refetch()}
       toolbar={items.length ? (
         <View className="flex-row flex-wrap items-start gap-2 pb-2">
-          <Button size="sm" variant="outline" disabled={pending} onPress={() => {
-            setSelecting(!selecting);
-            setSelectedKey(null);
-          }}>
+          <Button size="sm" variant="outline" disabled={pending} onPress={toggleSelection}>
             <Text>{t(selecting ? 'common:actions.cancel' : 'settings:inbox.select')}</Text>
           </Button>
-          {selecting && selection ? (
+          {selecting ? (
             <>
-              {selected?.unreadCount ? (
-                <Button size="sm" variant="outline" disabled={pending} onPress={() => markRead.mutate(selection)}>
-                  <Text>{t('settings:inbox.markRead')}</Text>
-                </Button>
-              ) : null}
-              <ConfirmButton key={selectedKey} size="sm" loading={remove.isPending} disabled={pending}
-                onConfirm={() => remove.mutate(selection, { onSuccess: () => setSelectedKey(null) })}>
-                <Text>{t('common:actions.delete')}</Text>
-              </ConfirmButton>
+              <Button size="sm" variant="outline" disabled={pending}
+                onPress={() => setSelectedKeys(allSelected ? [] : items.map(({ key }) => key))}>
+                <Text>{t(allSelected ? 'settings:inbox.clearSelection' : 'settings:inbox.selectAll')}</Text>
+              </Button>
+              <Button size="sm" variant="outline" loading={markRead.isPending} disabled={!selectedUnread.length || pending}
+                onPress={() => markRead.mutate(selectedUnread.map(({ chat, latest }) => chat
+                  ? { chat, through: latest.created_at }
+                  : { id: latest.id, through: latest.created_at }), { onSuccess: toggleSelection })}>
+                <Text>{t('settings:inbox.markRead')}</Text>
+              </Button>
             </>
-          ) : !selecting && unread ? (
-            <Button size="sm" variant="outline" onPress={() => markRead.mutate(undefined)} loading={markRead.isPending}>
-              <Text>{t('settings:inbox.markAllRead')}</Text>
-            </Button>
           ) : null}
         </View>
       ) : undefined}
@@ -82,24 +77,26 @@ export default function Inbox() {
             defaultValue: '',
             subject_name: typeof payload.subject_name === 'string' ? payload.subject_name : '',
           });
-          return (
+          const checked = selectedKeys.includes(key);
+          const selection = chat ? { chat, through: n.created_at } : { id: n.id, through: n.created_at };
+          const row = (
             <Pressable
-              key={key}
-              role={selecting ? 'radio' : target ? 'link' : undefined}
-              accessibilityState={selecting ? { checked: selectedKey === key } : undefined}
+              role={selecting ? 'checkbox' : target ? 'link' : undefined}
+              aria-checked={selecting ? checked : undefined}
               onPress={() => {
                 if (selecting) {
-                  if (!pending) setSelectedKey(selectedKey === key ? null : key);
+                  if (!pending) setSelectedKeys((keys) => keys.includes(key) ? keys.filter((item) => item !== key) : [...keys, key]);
                   return;
                 }
-                if (unreadCount) markRead.mutate(chat ? { chat, through: n.created_at } : { id: n.id, through: n.created_at });
+                if (unreadCount) markRead.mutate([selection]);
                 if (target) router.push(target as never);
               }}
               className="rounded-xl active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring"
             >
-              <Card className={cn(unreadCount > 0 && 'border-primary', selecting && selectedKey === key && 'border-primary bg-accent')}>
+              <Card className={cn(unreadCount > 0 && 'border-primary', selecting && checked && 'border-primary bg-accent')}>
                 <View className="flex-row items-start gap-2">
-                  {!chat && unreadCount > 0 ? <View className="mt-2 h-2 w-2 rounded-full bg-primary" /> : null}
+                  {selecting ? <SelectionCheckbox checked={checked} /> : !chat && unreadCount > 0
+                    ? <View className="mt-2 h-2 w-2 rounded-full bg-primary" /> : null}
                   <View className="min-w-0 flex-1 gap-1">
                     <Text role="heading" className="font-semibold" wrapLongWords>{chat ? subject ?? title : title}</Text>
                     <Text variant="muted" wrapLongWords>
@@ -119,6 +116,11 @@ export default function Inbox() {
                 </View>
               </Card>
             </Pressable>
+          );
+          return selecting ? <View key={key}>{row}</View> : (
+            <SwipeToDelete key={key} busy={pending} onDelete={() => remove.mutate(selection)}>
+              {row}
+            </SwipeToDelete>
           );
         })}
       </View>
