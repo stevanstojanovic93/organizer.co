@@ -4,7 +4,7 @@ import { LoadingSpinner } from '@/components/brand/loading-spinner';
 
 export function LoadingScreen() {
   return (
-    <View className="flex-1 items-center justify-center bg-background" aria-busy>
+    <View className="min-h-24 flex-1 items-center justify-center bg-background" aria-busy>
       <LoadingSpinner />
     </View>
   );

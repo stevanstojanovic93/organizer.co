@@ -419,6 +419,7 @@ export type Database = {
           conversation_id: string;
           dismissed_through: string | null;
           joined_at: string;
+          last_delivered_at: string | null;
           last_read_at: string | null;
           muted_until: string | null;
           user_id: string;
@@ -428,6 +429,7 @@ export type Database = {
           conversation_id: string;
           dismissed_through?: string | null;
           joined_at?: string;
+          last_delivered_at?: string | null;
           last_read_at?: string | null;
           muted_until?: string | null;
           user_id: string;
@@ -436,6 +438,7 @@ export type Database = {
           conversation_id?: string;
           dismissed_through?: string | null;
           joined_at?: string;
+          last_delivered_at?: string | null;
           last_read_at?: string | null;
           muted_until?: string | null;
           user_id?: string;
@@ -1272,6 +1275,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      acknowledge_chat_delivery: { Args: { p_messages: string[] }; Returns: undefined };
       accept_invitation: { Args: { p_token: string }; Returns: string };
       add_co_host: {
         Args: { p_activity: string; p_user: string };

@@ -3,11 +3,11 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View 
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CheckCheck, ImagePlus, Paperclip, Send, Smile, X } from 'lucide-react-native';
+import { Check, CheckCheck, ImagePlus, Paperclip, Send, Smile, X } from 'lucide-react-native';
 
 import { Button, cn, Input, palette, Text } from '@organizer/ui';
 import { SwipeActions } from '@/components/swipe-actions';
-import { ChatMessageContent } from '@/components/chat-message-content';
+import { ChatMessageContent, ChatPhoto, isChatPhoto } from '@/components/chat-message-content';
 import { BottomNav } from '@/components/bottom-nav';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SubHeader } from '@/components/main-screen';
@@ -80,7 +80,6 @@ export default function ChatScreen() {
   const [emojiCategory, setEmojiCategory] = useState<keyof typeof composerEmojis>('faces');
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [editing, setEditing] = useState<ChatMessage | null>(null);
-  const [menu, setMenu] = useState<string | null>(null);
   const [reporting, setReporting] = useState<ChatMessage | null>(null);
   const [reportingMessageId, setReportingMessageId] = useState<string | null>(null);
   const [reason, setReason] = useState('');
@@ -107,7 +106,7 @@ export default function ChatScreen() {
     });
     observer.observe(textarea);
     return () => observer.disconnect();
-  }, [text, conversationId]);
+  }, [text, conversationId, messages.isLoading]);
 
   const visibleMessages = (messages.data ?? []).filter((m) => !m.deleted_at || !m.hiddenForMe);
   const latestVisibleMessageId = visibleMessages.at(-1)?.id;
@@ -131,7 +130,8 @@ export default function ChatScreen() {
         ? t('chat:activityWithoutGroup')
         : t('chat:list.activity');
   const byId = new Map((messages.data ?? []).map((m) => [m.id, m]));
-  const seenThrough = receipts.data ? Date.parse(receipts.data) : -Infinity;
+  const seenThrough = receipts.data?.read ? Date.parse(receipts.data.read) : -Infinity;
+  const deliveredThrough = receipts.data?.delivered ? Date.parse(receipts.data.delivered) : -Infinity;
 
   const isSubmitting = send.isPending || edit.isPending;
   const canSubmit = !!text.trim() || (!editing && !!attachment);
@@ -174,7 +174,7 @@ export default function ChatScreen() {
         <View className="w-full max-w-2xl self-center px-5 pt-4 sm:px-8">
           <SubHeader title={title ?? t('chat:title')} subtitle={subtitle} fallback="/chats" />
         </View>
-        {conversation.isLoading ? <LoadingScreen /> : !conversationId ? (
+        {(conversation.isLoading || messages.isLoading) ? <LoadingScreen /> : !conversationId ? (
           <View className="w-full max-w-2xl flex-1 self-center px-5 py-6">
             <Text variant="muted">{t('chat:notMember')}</Text>
           </View>
@@ -187,51 +187,63 @@ export default function ChatScreen() {
               onLayout={scrollToLatest}
               contentContainerClassName="w-full max-w-2xl self-center gap-3 px-5 py-4"
             >
-              {visibleMessages.length === 0 ? <Text variant="muted">{t('chat:empty')}</Text> : null}
+              {messages.error ? (
+                <Text role="alert" className="text-destructive">{t(errorMessageKey(messages.error))}</Text>
+              ) : visibleMessages.length === 0 ? <Text variant="muted">{t('chat:empty')}</Text> : null}
               {visibleMessages.map((m) => {
                 const mine = m.author_id === me;
                 const deleted = !!m.deleted_at;
                 const parent = m.reply_to_id ? byId.get(m.reply_to_id) : undefined;
+                const photo = isChatPhoto(m);
+                const createdAt = Date.parse(m.created_at);
+                const read = createdAt <= seenThrough;
+                const delivered = read || createdAt <= deliveredThrough;
+                const StatusIcon = delivered ? CheckCheck : Check;
+                const status = read ? 'read' : delivered ? 'delivered' : 'sent';
                 const bubble = (
-                  <Pressable
-                    onPress={!mine && !deleted ? () => setMenu(menu === m.id ? null : m.id) : undefined}
-                    className={cn(
-                      'relative min-w-0 max-w-full rounded-2xl px-4 py-2.5',
-                      mine ? 'mr-2 rounded-br-md bg-primary' : 'ml-2 rounded-bl-md bg-muted',
-                      menu === m.id && 'border-2 border-ring',
-                    )}
-                  >
-                    <View
-                      pointerEvents="none"
-                      aria-hidden
-                      className={cn(
-                        'absolute bottom-2 h-3 w-3 rotate-45 rounded-sm',
-                        mine ? '-right-1 bg-primary' : '-left-1 bg-muted',
-                      )}
-                    />
-                    {parent ? (
-                      <Text className={cn('mb-1 border-l-2 pl-2 text-xs web:[overflow-wrap:anywhere]', mine ? 'border-primary-foreground text-primary-foreground' : 'border-border text-muted-foreground')} numberOfLines={2}>
-                        {parent.authorName}: {parent.deleted_at ? t('chat:deleted') : parent.body}
-                      </Text>
+                  <View className="gap-1">
+                    {photo ? <ChatPhoto message={m} /> : null}
+                    {!photo || parent || m.body !== m.attachment_name ? (
+                      <View
+                        className={cn(
+                          'relative min-w-0 max-w-full rounded-2xl px-4 py-2.5',
+                          mine ? 'mr-2 rounded-br-md bg-primary' : 'ml-2 rounded-bl-md bg-muted',
+                        )}
+                      >
+                        <View
+                          pointerEvents="none"
+                          aria-hidden
+                          className={cn(
+                            'absolute bottom-2 h-3 w-3 rotate-45 rounded-sm',
+                            mine ? '-right-1 bg-primary' : '-left-1 bg-muted',
+                          )}
+                        />
+                        {parent ? (
+                          <View className={cn('mb-1 flex-row items-center gap-2 border-l-2 pl-2', mine ? 'border-primary-foreground' : 'border-border')}>
+                            {isChatPhoto(parent) ? <ChatPhoto message={parent} thumbnail /> : null}
+                            <Text className={cn('min-w-0 shrink text-xs web:[overflow-wrap:anywhere]', mine ? 'text-primary-foreground' : 'text-muted-foreground')} numberOfLines={2}>
+                              {parent.authorName}: {parent.deleted_at ? t('chat:deleted') : parent.body}
+                            </Text>
+                          </View>
+                        ) : null}
+                        {deleted ? (
+                          <Text className={cn('italic opacity-70', mine ? 'text-primary-foreground' : 'text-foreground')}>
+                            {t('chat:deleted')}
+                          </Text>
+                        ) : <ChatMessageContent message={m} mine={mine} />}
+                      </View>
                     ) : null}
-                    {deleted ? (
-                      <Text className={cn('italic opacity-70', mine ? 'text-primary-foreground' : 'text-foreground')}>
-                        {t('chat:deleted')}
-                      </Text>
-                    ) : <ChatMessageContent message={m} mine={mine} />}
-                  </Pressable>
+                  </View>
                 );
                 return (
                   <View key={m.id} onLayout={m.id === latestVisibleMessageId ? scrollToLatest : undefined}
-                    className={cn('min-w-0 max-w-[85%] gap-1', mine ? 'w-full max-w-full self-end items-end' : deleted ? 'w-full max-w-full self-start items-start' : 'self-start')}>
+                    className={cn('w-full min-w-0 gap-1', mine ? 'items-end' : 'items-start')}>
                     {!mine ? <Text variant="muted" className="text-xs" wrapLongWords>{m.authorName}</Text> : null}
                     {deleted ? (
                       <SwipeActions busy={hide.isPending} actions={[{
                         label: t('chat:hideDeleted'),
                         destructive: true,
-                        run: () => hide.mutate(m.id, { onSuccess: () => {
-                          setMenu((open) => open === m.id ? null : open);
-                        } }),
+                        run: () => hide.mutate(m.id),
                       }]}>
                         <View className={cn('max-w-[85%]', mine ? 'self-end' : 'self-start')}>{bubble}</View>
                       </SwipeActions>
@@ -262,51 +274,39 @@ export default function ChatScreen() {
                       ]}>
                         <View className="max-w-[85%] self-end">{bubble}</View>
                       </SwipeActions>
-                    ) : bubble}
-                    <Text variant="muted" className={mine ? 'text-xs' : 'text-[11px]'}>
-                      {formatDateTime(m.created_at)}
-                      {m.edited_at && !deleted ? ` · ${t('chat:edited')}` : ''}
-                    </Text>
-                    {mine && !deleted && Date.parse(m.created_at) <= seenThrough ? (
-                      <View className="flex-row items-center gap-1">
-                        <CheckCheck size={14} color={palette[scheme].foreground} />
-                        <Text className="text-xs text-accent-foreground">{t('chat:seen')}</Text>
-                      </View>
-                    ) : null}
-                    {menu === m.id ? (
-                      <View className="flex-row flex-wrap gap-1">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onPress={() => {
-                            setReplyTo(m);
-                            setEditing(null);
-                            setMenu(null);
-                            composer.current?.focus();
-                          }}
-                        >
-                          <Text>{t('chat:reply')}</Text>
-                        </Button>
-                        {!mine ? (
-                          <Button size="sm" variant="ghost" onPress={() => { setReporting(m); setMenu(null); }}>
-                            <Text>{t('chat:reportMessage')}</Text>
-                          </Button>
-                        ) : null}
-                        {!mine && organizationId ? (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onPress={() => {
-                              userReport.reset();
-                              setReportingMessageId(m.id);
-                              setMenu(null);
-                            }}
-                          >
-                            <Text>{t('common:report.person')}</Text>
-                          </Button>
-                        ) : null}
-                      </View>
-                    ) : null}
+                    ) : (
+                      <SwipeActions direction="right" busy={report.isPending || userReport.isPending} actions={[
+                        { label: t('chat:reply'), run: () => {
+                          setReplyTo(m);
+                          setEditing(null);
+                          composer.current?.focus();
+                        } },
+                        { label: t('chat:reportMessage'), run: () => {
+                          report.reset();
+                          setReason('');
+                          setReporting(m);
+                          setReportingMessageId(null);
+                        } },
+                        ...(organizationId ? [{ label: t('common:report.person'), run: () => {
+                          userReport.reset();
+                          setReporting(null);
+                          setReportingMessageId(m.id);
+                        } }] : []),
+                      ]}>
+                        <View className="max-w-[85%] self-start">{bubble}</View>
+                      </SwipeActions>
+                    )}
+                    <View className="flex-row items-center gap-1">
+                      <Text variant="muted" className={mine ? 'text-xs' : 'text-[11px]'}>
+                        {formatDateTime(m.created_at)}
+                        {m.edited_at && !deleted ? ` · ${t('chat:edited')}` : ''}
+                      </Text>
+                      {mine && !deleted ? (
+                        <View accessible accessibilityLabel={t(`chat:status.${status}`)}>
+                          <StatusIcon size={14} color={read ? (scheme === 'dark' ? '#60a5fa' : '#2563eb') : palette[scheme].foreground} />
+                        </View>
+                      ) : null}
+                    </View>
                     {reporting?.id === m.id ? (
                       report.isSuccess ? (
                         <Text variant="muted">{t('common:report.sent')}</Text>
@@ -349,6 +349,7 @@ export default function ChatScreen() {
             <View className="w-full max-w-2xl self-center gap-2 border-t border-border bg-card px-3 py-3">
               {replyTo || editing ? (
                 <View className="flex-row items-center gap-2">
+                  {replyTo && isChatPhoto(replyTo) ? <ChatPhoto message={replyTo} thumbnail /> : null}
                   <Text variant="muted" className="flex-1" numberOfLines={1}>
                     {editing ? t('chat:edit') : t('chat:replyingTo', { name: replyTo!.authorName })}
                   </Text>
@@ -424,7 +425,7 @@ export default function ChatScreen() {
                   </ScrollView>
                 </View>
               ) : null}
-              <View className="flex-row items-end gap-1.5">
+              <View className="flex-row items-center gap-1.5">
                 {!editing ? (
                   <>
                     <Button variant="ghost" size="icon" aria-label={t('chat:attachPhoto')} disabled={isSubmitting || picking}
@@ -446,6 +447,8 @@ export default function ChatScreen() {
                 >
                   <Smile size={21} color={palette[scheme].foreground} />
                 </Button>
+              </View>
+              <View className="flex-row items-end gap-1.5">
                 <Input
                   ref={composer}
                   className="min-w-0 flex-1 web:resize-none web:[overflow-wrap:anywhere]"
