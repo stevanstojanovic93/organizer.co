@@ -27,7 +27,13 @@
   "attachmentError": "Could not attach the file. Choose a photo or a PDF, Word, or text file up to 5 MB.",
   "send": "Send",
   "edited": "edited",
-  "seen": "Seen",
+  "previewPhoto": "Preview {name}",
+  "closePreview": "Close preview",
+  "status": {
+    "sent": "Sent",
+    "delivered": "Delivered",
+    "read": "Read"
+  },
   "hideDeleted": "Remove",
   "deleted": "Message deleted",
   "reportMessage": "Report message",

@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Image, Linking, Platform, Pressable, View } from 'react-native';
+import { Image, Linking, Modal, Platform, Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { cn, Text } from '@organizer/ui';
+import { Button, cn, Text } from '@organizer/ui';
+import { SwipePressable } from '@/components/swipe-actions';
 import { attachmentPath, chatAttachmentBucket } from '@/lib/chat-attachments';
 import { messageLinks } from '@/lib/chat-links';
 import type { ChatMessage } from '@/lib/chat';
@@ -11,7 +12,7 @@ import { supabase } from '@/lib/supabase';
 
 export function ChatMessageContent({ message, mine }: { message: ChatMessage; mine: boolean }) {
   const { t } = useTranslation();
-  const { attachment_name: name, attachment_type: type, body, link_preview: preview } = message;
+  const { attachment_name: name, body, link_preview: preview } = message;
   const color = mine ? 'text-primary-foreground' : 'text-foreground';
   const showBody = !name || body !== name;
   const parts = showBody ? messageLinks(body) : [];
@@ -35,37 +36,79 @@ export function ChatMessageContent({ message, mine }: { message: ChatMessage; mi
           {typeof metadata.description === 'string' ? <Text variant="muted" numberOfLines={3}>{metadata.description}</Text> : null}
         </Pressable>
       ) : null}
-      {name ? <MessageAttachment message={message} name={name} photo={type === 'image/jpeg'} color={color} label={t('chat:downloadAttachment', { name })} /> : null}
+      {name && !isChatPhoto(message) ? <MessageAttachment message={message} name={name} color={color} label={t('chat:downloadAttachment', { name })} /> : null}
     </View>
   );
 }
 
-function MessageAttachment({ message, name, photo, color, label }: {
+export function isChatPhoto(message: ChatMessage) {
+  return !message.deleted_at && !!message.attachment_name && message.attachment_type === 'image/jpeg';
+}
+
+async function attachmentUrl(message: ChatMessage, downloadName?: string) {
+  const path = attachmentPath(message.author_id, message.conversation_id, message.id);
+  const { data, error } = await supabase.storage.from(chatAttachmentBucket)
+    .createSignedUrl(path, 300, downloadName ? { download: downloadName } : undefined);
+  if (error) throw error;
+  return data.signedUrl;
+}
+
+export function ChatPhoto({ message, thumbnail = false }: { message: ChatMessage; thumbnail?: boolean }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const photoUrl = useQuery({
+    queryKey: ['chat-attachment-photo', message.conversation_id, message.id],
+    queryFn: () => attachmentUrl(message),
+    staleTime: 240_000,
+  });
+  const uri = photoUrl.data;
+  const close = () => setOpen(false);
+  const name = message.attachment_name ?? '';
+  if (thumbnail) {
+    return uri ? <Image source={{ uri }} style={{ width: 36, height: 36 }} className="rounded" resizeMode="cover" /> : null;
+  }
+  return (
+    <View className="max-w-full gap-1">
+      {uri ? (
+        <SwipePressable accessibilityRole="button" accessibilityLabel={t('chat:previewPhoto', { name })} onPress={() => setOpen(true)}>
+          <Image source={{ uri }} style={{ width: 232, maxWidth: '100%', height: 174 }} resizeMode="contain"
+            onLoad={() => setFailed(false)} onError={() => setFailed(true)} />
+        </SwipePressable>
+      ) : null}
+      {photoUrl.isPending ? <Text variant="muted">{t('common:states.loading')}</Text> : null}
+      {photoUrl.isError || failed ? (
+        <Button variant="outline" size="sm" onPress={() => { setFailed(false); void photoUrl.refetch(); }}><Text>{t('common:actions.retry')}</Text></Button>
+      ) : null}
+      {open && uri ? (
+        <Modal visible transparent animationType="fade" onRequestClose={close}>
+          <View className="flex-1 justify-center bg-black/90 px-4 py-10" accessibilityViewIsModal>
+            <Button variant="secondary" className="self-end" onPress={close}>
+              <Text>{t('chat:closePreview')}</Text>
+            </Button>
+            <Image source={{ uri }} accessibilityLabel={name} className="w-full flex-1" resizeMode="contain" />
+            <View className="items-center">
+              <MessageAttachment message={message} name={name} color="text-white" label={t('chat:downloadAttachment', { name })} />
+            </View>
+          </View>
+        </Modal>
+      ) : null}
+    </View>
+  );
+}
+
+function MessageAttachment({ message, name, color, label }: {
   message: ChatMessage;
   name: string;
-  photo: boolean;
   color: string;
   label: string;
 }) {
   const { t } = useTranslation();
   const [downloadError, setDownloadError] = useState(false);
-  const path = attachmentPath(message.author_id, message.conversation_id, message.id);
-  const requestUrl = async (downloadName?: string) => {
-    const { data, error } = await supabase.storage.from(chatAttachmentBucket)
-      .createSignedUrl(path, 300, downloadName ? { download: downloadName } : undefined);
-    if (error) throw error;
-    return data.signedUrl;
-  };
-  const photoUrl = useQuery({
-    queryKey: ['chat-attachment-photo', path],
-    enabled: photo,
-    queryFn: () => requestUrl(),
-    staleTime: 240_000,
-  });
   const getDownload = async () => {
     setDownloadError(false);
     try {
-      const url = await requestUrl(name);
+      const url = await attachmentUrl(message, name);
       if (Platform.OS === 'web') {
         const anchor = document.createElement('a');
         anchor.href = url;
@@ -80,8 +123,6 @@ function MessageAttachment({ message, name, photo, color, label }: {
   return (
     <View className="gap-1">
       <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => void getDownload()}>
-        {photoUrl.data ? <Image source={{ uri: photoUrl.data }} accessibilityLabel={name} resizeMode="contain"
-          style={{ width: 200, maxWidth: '100%', height: 150 }} /> : null}
         <Text className={cn(color, 'underline web:[overflow-wrap:anywhere]')}>{name}</Text>
       </Pressable>
       {downloadError ? <Text role="alert" className={color}>{t('errors:generic')}</Text> : null}

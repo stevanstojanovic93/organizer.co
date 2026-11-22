@@ -101,7 +101,7 @@ export default function ChatsScreen() {
             );
           }
           return (
-            <SwipeActions key={chat.id} direction="right" busy={dismiss.isPending} actions={[{
+            <SwipeActions key={chat.id} direction="left" busy={dismiss.isPending} actions={[{
               label: t('common:actions.delete'),
               destructive: true,
               run: () => dismiss.mutate({ id: chat.id, through: chat.lastMessageAt }),

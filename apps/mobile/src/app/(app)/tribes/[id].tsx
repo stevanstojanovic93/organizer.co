@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { MessageCircle, Plus } from 'lucide-react-native';
+import { MessageCircle, Pencil, Plus } from 'lucide-react-native';
 
 import { Badge, Button, Card, Input, palette, Text } from '@organizer/ui';
 import { ActivityCard } from '@/components/activity-card';
@@ -66,11 +66,36 @@ export default function TribeScreen() {
   const active = data.members.filter((m) => m.status === 'active');
   const requests = data.members.filter((m) => m.status === 'requested');
   const activities = (feed.data ?? []).filter((a) => a.tribeId === tribe.id);
-  const canPost = isMember && org.data?.role !== 'guest';
+  const canPost = isMember && !!orgId && org.data?.role !== 'guest';
   const error = join.error ?? leave.error;
 
   return (
-    <Screen header={<SubHeader fallback="/tribes" />}>
+    <Screen header={
+      <SubHeader fallback="/tribes" showProfile={false} actions={
+        <>
+          {isMember && data.conversationId ? (
+            <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'tribe', id: tribe.id } }} asChild>
+              <Button variant="outline" size="icon" aria-label={t('tribes:chat')}>
+                <MessageCircle size={20} color={palette[scheme].foreground} />
+              </Button>
+            </Link>
+          ) : null}
+          {isLeader ? (
+            <Button variant="outline" size="icon" aria-label={t('tribes:edit')} aria-expanded={editing}
+              onPress={() => setEditing((open) => !open)}>
+              <Pencil size={20} color={palette[scheme].foreground} />
+            </Button>
+          ) : null}
+          {canPost ? (
+            <Link href={{ pathname: '/(app)/activities/new', params: { tribeId: tribe.id } }} asChild>
+              <Button size="icon" className="rounded-full" aria-label={t('tribes:postActivity')}>
+                <Plus size={22} color={palette[scheme].primaryForeground} />
+              </Button>
+            </Link>
+          ) : null}
+        </>
+      } />
+    }>
       {editing ? (
         <TribeForm
           initial={{ name: tribe.name, description: tribe.description ?? '', joinPolicy: tribe.join_policy, isListed: tribe.is_listed }}
@@ -99,23 +124,10 @@ export default function TribeScreen() {
           <Text variant="h1">{tribe.name}</Text>
           {tribe.description ? <Text>{tribe.description}</Text> : null}
           <Text variant="small">{t('tribes:members', { count: active.length })}</Text>
-          {isLeader ? (
-            <Button variant="outline" size="sm" className="self-start" onPress={() => setEditing(true)}>
-              <Text>{t('tribes:edit')}</Text>
-            </Button>
-          ) : null}
         </View>
       )}
 
       <View className="gap-2">
-        {isMember && data.conversationId ? (
-          <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'tribe', id: tribe.id } }} asChild>
-            <Button>
-              <MessageCircle size={18} color={palette[scheme].primaryForeground} />
-              <Text>{t('tribes:chat')}</Text>
-            </Button>
-          </Link>
-        ) : null}
         {!isMember && me.status !== 'requested' && me.status !== 'banned' && tribe.join_policy !== 'invite' ? (
           <View className="gap-2">
             {tribe.join_policy === 'approval' ? (
@@ -155,15 +167,7 @@ export default function TribeScreen() {
           <View className="flex-row items-center justify-between">
             <Text variant="h3">{t('tribes:activities')}</Text>
           </View>
-          {canPost ? (
-            <Link href={{ pathname: '/(app)/activities/new', params: { tribeId: tribe.id } }} asChild>
-              <Button variant="outline">
-                <Plus size={18} color={palette[scheme].foreground} />
-                <Text>{t('tribes:postActivity')}</Text>
-              </Button>
-            </Link>
-          ) : null}
-          {activities.length === 0 ? <Text variant="muted">{t('tribes:noActivities')}</Text> : null}
+          {feed.isLoading ? <LoadingScreen /> : activities.length === 0 ? <Text variant="muted">{t('tribes:noActivities')}</Text> : null}
           {activities.map((a) => (
             <ActivityCard key={a.id} item={a} />
           ))}

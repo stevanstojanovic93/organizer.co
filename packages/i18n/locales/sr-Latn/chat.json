@@ -27,7 +27,13 @@
   "attachmentError": "Dodavanje priloga nije uspelo. Izaberi fotografiju ili PDF, Word ili tekstualni fajl do 5 MB.",
   "send": "Pošalji",
   "edited": "izmenjeno",
-  "seen": "Viđeno",
+  "previewPhoto": "Prikaži {name}",
+  "closePreview": "Zatvori pregled",
+  "status": {
+    "sent": "Poslato",
+    "delivered": "Dostavljeno",
+    "read": "Pročitano"
+  },
   "hideDeleted": "Ukloni",
   "deleted": "Poruka je obrisana",
   "reportMessage": "Prijavi poruku",

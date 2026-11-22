@@ -24,6 +24,12 @@ async function ok<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<T> {
   return data;
 }
 
+async function acknowledgeDelivery(messageIds: string[]) {
+  if (messageIds.length) {
+    await supabase.rpc('acknowledge_chat_delivery', { p_messages: messageIds });
+  }
+}
+
 const conversationPageSize = 40;
 
 /** The signed-in user's chats across organizations, most recent first. */
@@ -79,6 +85,7 @@ export function useMyConversations() {
           unread: !!lastMessageAt && (!lastReadAt || Date.parse(lastMessageAt) > Date.parse(lastReadAt)),
         }];
       });
+      await acknowledgeDelivery(items.flatMap(({ lastMessage }) => lastMessage ? [lastMessage.id] : []));
       return { items, nextOffset: rows.length === conversationPageSize ? pageParam + conversationPageSize : undefined };
     },
     getNextPageParam: (page) => page.nextOffset,
@@ -172,7 +179,11 @@ export function useMessages(conversationId: string | undefined) {
           supabase.from('messages').select('*, hidden_deleted_messages(user_id)').eq('conversation_id', conversationId!)
             .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(200),
         )) ?? [];
-      const names = await profileNames(rows.map((r) => r.author_id));
+      const latest = rows[0];
+      const [names] = await Promise.all([
+        profileNames(rows.map((r) => r.author_id)),
+        acknowledgeDelivery(latest ? [latest.id] : []),
+      ]);
       return rows.reverse().map(({ hidden_deleted_messages: hidden, ...message }) => ({
         ...message,
         authorName: names.get(message.author_id) ?? '?',
@@ -189,15 +200,14 @@ export function useReadReceipts(conversationId: string | undefined) {
     queryKey: ['chat-read-receipts', conversationId, me],
     enabled: !!conversationId && !!me,
     queryFn: async () => {
-      const latest = await ok(supabase.from('conversation_members')
-        .select('last_read_at')
-        .eq('conversation_id', conversationId!)
-        .neq('user_id', me!)
-        .not('last_read_at', 'is', null)
-        .order('last_read_at', { ascending: false })
-        .limit(1)
-        .maybeSingle());
-      return latest?.last_read_at ?? null;
+      const members = supabase.from('conversation_members');
+      const [read, delivered] = await Promise.all([
+        ok(members.select('last_read_at').eq('conversation_id', conversationId!).neq('user_id', me!)
+          .not('last_read_at', 'is', null).order('last_read_at', { ascending: false }).limit(1).maybeSingle()),
+        ok(members.select('last_delivered_at').eq('conversation_id', conversationId!).neq('user_id', me!)
+          .not('last_delivered_at', 'is', null).order('last_delivered_at', { ascending: false }).limit(1).maybeSingle()),
+      ]);
+      return { read: read?.last_read_at ?? null, delivered: delivered?.last_delivered_at ?? null };
     },
   });
 }
