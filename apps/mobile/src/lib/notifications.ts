@@ -9,7 +9,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 
 export type Notification = Tables<'notifications'>;
-type MarkReadTarget = { id: string; through: string } | { chat: NotificationChat; through: string };
+export type NotificationSelection = { id: string; through: string } | { chat: NotificationChat; through: string };
 
 async function unreadNotifications(userId: string) {
   const rows: Notification[] = [];
@@ -92,7 +92,7 @@ export function useMarkNotificationsRead() {
   const { session } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (target?: MarkReadTarget) => {
+    mutationFn: async (target?: NotificationSelection) => {
       let q = supabase
         .from('notifications')
         .update({ read_at: new Date().toISOString() })
@@ -105,6 +105,26 @@ export function useMarkNotificationsRead() {
           .lte('created_at', target.through);
       }
       const { error } = await q;
+      if (error) throw error;
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
+  });
+}
+
+export function useDeleteNotification() {
+  const { session } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (target: NotificationSelection) => {
+      let query = supabase.from('notifications').delete().eq('user_id', session!.user.id)
+        .lte('created_at', target.through);
+      if ('id' in target) {
+        query = query.eq('id', target.id);
+      } else {
+        query = query.eq('type', 'chat_message')
+          .contains('payload', { kind: target.chat.kind, subject_id: target.chat.subjectId });
+      }
+      const { error } = await query;
       if (error) throw error;
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
