@@ -67,7 +67,7 @@ subject = "You're invited to join organizer.co"
 content_path = "./supabase/templates/invite.html"
 
 [auth.email.template.magic_link]
-subject = "Your organizer.co sign-in link"
+subject = "Your organizer.co sign-in code"
 content_path = "./supabase/templates/magic_link.html"
 
 [auth.email.template.confirmation]

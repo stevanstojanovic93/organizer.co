@@ -9,7 +9,7 @@ locals {
 
   auth_email_subjects = {
     invite           = "You're invited to join organizer.co"
-    magic_link       = "Your organizer.co sign-in link"
+    magic_link       = "Your organizer.co sign-in code"
     confirmation     = "Verify your email for organizer.co"
     recovery         = "Reset your organizer.co password"
     email_change     = "Confirm your organizer.co email change"
