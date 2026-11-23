@@ -400,42 +400,40 @@ export default function ChatScreen() {
                 })}
               </ScrollView>
               {composerPanel === 'actions' ? (
-                <View pointerEvents="box-none" className="absolute inset-y-0 z-10 w-full max-w-2xl self-center items-start justify-end px-3 pb-2"
+                <View pointerEvents="box-none" className="absolute inset-0 z-10 items-center justify-end pb-2"
                   onPointerDown={isWeb && composerFocused ? keepComposerFocused : undefined}
                 >
-                  <ScrollView
-                    keyboardShouldPersistTaps="always"
-                    className="max-h-full w-60 max-w-full grow-0 rounded-[16px] border border-border bg-popover shadow-lg"
-                    contentContainerClassName="gap-1 p-1"
-                  >
-                    {!editing ? (
-                      <>
-                        <Button variant="ghost" className="h-auto justify-start px-3 py-2" disabled={isSubmitting || picking}
-                          onPress={() => void chooseAttachment(pickChatPhoto)}>
-                          <ImagePlus size={20} color={palette[scheme].foreground} />
-                          <Text className="min-w-0 flex-1">{t('chat:attachPhoto')}</Text>
-                        </Button>
-                        <Button variant="ghost" className="h-auto justify-start px-3 py-2" disabled={isSubmitting || picking}
-                          onPress={() => void chooseAttachment(pickChatDocument)}>
-                          <Paperclip size={20} color={palette[scheme].foreground} />
-                          <Text className="min-w-0 flex-1">{t('chat:attachDocument')}</Text>
-                        </Button>
-                      </>
-                    ) : null}
-                    <Button variant="ghost" className="h-auto justify-start px-3 py-2" onPress={() => setComposerPanel('emoji')}>
-                      <Smile size={20} color={palette[scheme].foreground} />
-                      <Text className="min-w-0 flex-1">{t('chat:emojiPicker')}</Text>
-                    </Button>
-                    {composerFocused ? (
-                      <Button variant="ghost" className="h-auto justify-start px-3 py-2" onPress={() => {
-                        setComposerPanel(null);
-                        composer.current?.blur();
-                      }}>
-                        <KeyboardOff size={20} color={palette[scheme].foreground} />
-                        <Text className="min-w-0 flex-1">{t('chat:dismissKeyboard')}</Text>
+                  <View pointerEvents="box-none" className="w-full max-w-2xl px-3">
+                    <View className="w-60 max-w-full gap-1 rounded-[16px] border border-border bg-popover p-1 shadow-lg">
+                      {!editing ? (
+                        <>
+                          <Button variant="ghost" className="h-auto justify-start px-3 py-2" disabled={isSubmitting || picking}
+                            onPress={() => void chooseAttachment(pickChatPhoto)}>
+                            <ImagePlus size={20} color={palette[scheme].foreground} />
+                            <Text className="min-w-0 flex-1">{t('chat:attachPhoto')}</Text>
+                          </Button>
+                          <Button variant="ghost" className="h-auto justify-start px-3 py-2" disabled={isSubmitting || picking}
+                            onPress={() => void chooseAttachment(pickChatDocument)}>
+                            <Paperclip size={20} color={palette[scheme].foreground} />
+                            <Text className="min-w-0 flex-1">{t('chat:attachDocument')}</Text>
+                          </Button>
+                        </>
+                      ) : null}
+                      <Button variant="ghost" className="h-auto justify-start px-3 py-2" onPress={() => setComposerPanel('emoji')}>
+                        <Smile size={20} color={palette[scheme].foreground} />
+                        <Text className="min-w-0 flex-1">{t('chat:emojiPicker')}</Text>
                       </Button>
-                    ) : null}
-                  </ScrollView>
+                      {composerFocused ? (
+                        <Button variant="ghost" className="h-auto justify-start px-3 py-2" onPress={() => {
+                          setComposerPanel(null);
+                          composer.current?.blur();
+                        }}>
+                          <KeyboardOff size={20} color={palette[scheme].foreground} />
+                          <Text className="min-w-0 flex-1">{t('chat:dismissKeyboard')}</Text>
+                        </Button>
+                      ) : null}
+                    </View>
+                  </View>
                 </View>
               ) : null}
             </View>
