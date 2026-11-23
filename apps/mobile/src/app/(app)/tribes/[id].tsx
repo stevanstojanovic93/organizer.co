@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Link, useLocalSearchParams } from 'expo-router';
+import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { MessageCircle, Pencil, Plus } from 'lucide-react-native';
 
@@ -20,6 +20,7 @@ import { errorMessageKey } from '@/lib/errors';
 import { useMyOrg, useOrgMembers } from '@/lib/org';
 import {
   useAddTribeMembers,
+  useArchiveTribe,
   useDecideTribeRequest,
   useJoinTribe,
   useLeaveTribe,
@@ -42,6 +43,7 @@ export default function TribeScreen() {
   const feed = useFeed(org.data?.id);
   const join = useJoinTribe(id);
   const leave = useLeaveTribe(id);
+  const archive = useArchiveTribe(id);
   const update = useUpdateTribe(id);
   const report = useReport();
   const userReport = useReport();
@@ -51,7 +53,7 @@ export default function TribeScreen() {
 
   if (query.isLoading) return <LoadingScreen />;
   const data = query.data;
-  if (!data) {
+  if (!data || data.tribe.status !== 'active') {
     return (
       <Screen header={<SubHeader fallback="/tribes" />}>
         <Text>{query.error ? t(errorMessageKey(query.error)) : t('tribes:notFound')}</Text>
@@ -68,7 +70,7 @@ export default function TribeScreen() {
   const requests = data.members.filter((m) => m.status === 'requested');
   const activities = (feed.data ?? []).filter((a) => a.tribeId === tribe.id);
   const canPost = isMember && !!orgId && org.data?.role !== 'guest';
-  const error = join.error ?? leave.error;
+  const error = join.error ?? leave.error ?? archive.error;
 
   return (
     <Screen header={
@@ -196,6 +198,13 @@ export default function TribeScreen() {
       ) : null}
 
       {(isLeader || isMod) && orgId ? <AddMembers data={data} orgId={orgId} /> : null}
+
+      {tribe.created_by === me.userId ? (
+        <ConfirmButton triggerVariant="destructive" loading={archive.isPending}
+          onConfirm={() => archive.mutate(undefined, { onSuccess: () => router.replace('/tribes') })}>
+          <Text>{t('tribes:delete')}</Text>
+        </ConfirmButton>
+      ) : null}
 
       {orgId ? (
         <ReportForm

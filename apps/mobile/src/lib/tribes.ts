@@ -196,6 +196,9 @@ export function useUpdateTribe(tribeId: string) {
   );
 }
 
+export const useArchiveTribe = (tribeId: string) =>
+  useTribeMutation(tribeId, () => ok(supabase.rpc('archive_tribe', { p_tribe: tribeId })));
+
 export const useJoinTribe = (tribeId: string) =>
   useTribeMutation(tribeId, (message: string | undefined) => ok(supabase.rpc('join_tribe', { p_tribe: tribeId, p_message: message })));
 export const useLeaveTribe = (tribeId: string) => useTribeMutation(tribeId, () => ok(supabase.rpc('leave_tribe', { p_tribe: tribeId })));

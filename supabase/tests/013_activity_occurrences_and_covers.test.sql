@@ -1,7 +1,7 @@
 begin;
 \ir helpers/fixtures.psql
 
-select plan(11);
+select plan(16);
 
 create function tests.series_template(p_cover text)
 returns jsonb language sql as $$
@@ -22,8 +22,20 @@ returns jsonb language sql as $$
 $$;
 
 select tests.login('mem1@acme.test');
-insert into storage.objects (bucket_id, name)
-values ('covers', tests.uid('mem1@acme.test') || '/series.jpg');
+-- Storage uses INSERT RETURNING before the app can attach the upload.
+select lives_ok(
+  $$insert into storage.objects (bucket_id, name, owner_id)
+    values ('covers', auth.uid() || '/series.jpg', auth.uid()::text) returning id$$,
+  'the uploader can upload a cover before publication'
+);
+select lives_ok(
+  $$insert into public.tribes (organization_id, name, slug, leader_id, cover_path)
+    values ('00000000-0000-7000-8000-00000000a001', 'Covered group', 'covered-group',
+      auth.uid(), auth.uid() || '/series.jpg')$$,
+  'a group can be created with the uploaded cover'
+);
+-- Leave the cover attached only to the private activity for the visibility assertions.
+update public.tribes set cover_path = null where slug = 'covered-group';
 
 select ok(
   public.publish_activity_occurrences(
@@ -76,6 +88,26 @@ select ok(public.publish_activity_occurrences(
 select ok(exists (
   select 1 from public.activities where title = 'Open activity' and starts_at is null and schedule_kind = 'open'
 ), 'a publication without a start time is stored as an open schedule');
+
+select tests.login('admin@acme.test');
+select throws_ok(
+  $$select public.remove_activity((select id from public.activities where title = 'Open activity'))$$,
+  '42501', null, 'an admin cannot delete an activity by another creator without a report'
+);
+select tests.login('mem1@acme.test');
+select lives_ok(
+  $$select public.remove_activity((select id from public.activities where title = 'Open activity'))$$,
+  'a member can delete their own activity'
+);
+select tests.login('admin@acme.test');
+select public.publish_activity_occurrences(
+  tests.series_template(null) || '{"title":"Admin activity","starts_at":null,"ends_at":null}',
+  '{}'::timestamptz[], '{}'::jsonb, '{}'::uuid[]
+);
+select lives_ok(
+  $$select public.remove_activity((select id from public.activities where title = 'Admin activity'))$$,
+  'an admin can delete their own activity'
+);
 
 select * from finish();
 rollback;

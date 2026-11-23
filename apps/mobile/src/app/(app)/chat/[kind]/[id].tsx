@@ -221,7 +221,7 @@ export default function ChatScreen() {
         style={isWeb && composerFocused ? { paddingBottom: webKeyboardInset } : undefined}
       >
         <View className="w-full max-w-2xl self-center px-5 pt-4 sm:px-8">
-          <SubHeader title={title ?? t('chat:title')} subtitle={subtitle} fallback="/chats" />
+          <SubHeader title={title ?? t('chat:title')} subtitle={subtitle} fallback="/chats" showProfile={false} />
         </View>
         {(conversation.isLoading || messages.isLoading) ? <LoadingScreen /> : !conversationId ? (
           <View className="w-full max-w-2xl flex-1 self-center px-5 py-6">
@@ -319,7 +319,7 @@ export default function ChatScreen() {
                     <View key={m.id} onLayout={m.id === latestVisibleMessageId ? scrollToLatest : undefined}
                       className={cn('w-full min-w-0 gap-1', mine ? 'items-end' : 'items-start')}>
                       <View className="max-w-full flex-row items-center gap-1.5">
-                        <UserAvatar userId={m.author_id} path={m.authorAvatarPath} size={18} label={m.authorName} />
+                        <UserAvatar userId={m.author_id} path={m.authorAvatarPath} size={28} presenceSize={7} label={m.authorName} />
                         {!mine ? <Text variant="muted" className="min-w-0 shrink text-xs" wrapLongWords>{m.authorName}</Text> : null}
                       </View>
                       {deleted ? (

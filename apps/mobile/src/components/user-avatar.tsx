@@ -8,10 +8,11 @@ import { useAvatarUrl } from '@/lib/profile';
 import { useIsOnline } from '@/providers/presence-provider';
 import { useTheme } from '@/providers/theme-provider';
 
-export function UserAvatar({ userId, path, size, label, fallback }: {
+export function UserAvatar({ userId, path, size, label, fallback, presenceSize = 5 }: {
   userId: string;
   path: string | null;
   size: number;
+  presenceSize?: number;
   label?: string;
   fallback?: ReactNode;
 }) {
@@ -21,7 +22,7 @@ export function UserAvatar({ userId, path, size, label, fallback }: {
   const { data: url } = useAvatarUrl(path);
   const [failedUrl, setFailedUrl] = useState<string>();
 
-  const dotInset = Math.round(size * (0.5 - Math.SQRT1_2 / 2) - 2.5);
+  const dotInset = Math.round(size * (0.5 - Math.SQRT1_2 / 2) - presenceSize / 2);
 
   return (
     <View className="relative shrink-0" style={{ width: size, height: size }}>
@@ -34,8 +35,8 @@ export function UserAvatar({ userId, path, size, label, fallback }: {
       <View
         accessible
         accessibilityLabel={t(online ? 'presence.online' : 'presence.offline')}
-        style={{ bottom: dotInset, right: dotInset }}
-        className={cn('absolute h-[5px] w-[5px] rounded-full',
+        style={{ bottom: dotInset, right: dotInset, width: presenceSize, height: presenceSize }}
+        className={cn('absolute rounded-full',
           online ? 'bg-green-700 dark:bg-green-400' : 'bg-zinc-500 dark:bg-zinc-400')}
       />
     </View>

@@ -1201,6 +1201,7 @@ export type Database = {
         Row: {
           cover_path: string | null;
           created_at: string;
+          created_by: string | null;
           description: string | null;
           id: string;
           is_listed: boolean;
@@ -1216,6 +1217,7 @@ export type Database = {
         Insert: {
           cover_path?: string | null;
           created_at?: string;
+          created_by?: string | null;
           description?: string | null;
           id?: string;
           is_listed?: boolean;
@@ -1230,6 +1232,7 @@ export type Database = {
         Update: {
           cover_path?: string | null;
           created_at?: string;
+          created_by?: string | null;
           description?: string | null;
           id?: string;
           is_listed?: boolean;
