@@ -11,14 +11,13 @@ import { LoadingScreen } from '@/components/loading-screen';
 import { MainScreen } from '@/components/main-screen';
 import { errorMessageKey } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
-import { groupNotifications, notificationBadge } from '@/lib/notification-groups';
 import { membershipNotification, notificationSubject, notificationTarget, useDeleteNotification, useMarkNotificationsRead, useNotifications, type NotificationSelection, type Notification } from '@/lib/notifications';
 
-const selectNotification = (latest: Notification, chat: ReturnType<typeof groupNotifications>[number]['chat']): NotificationSelection =>
-  chat ? { chat, through: latest.created_at } : { id: latest.id, through: latest.created_at };
+const selectNotification = (notification: Notification): NotificationSelection =>
+  ({ id: notification.id, through: notification.created_at });
 
 export default function Inbox() {
-  const { t } = useTranslation(['settings', 'notifications', 'chat', 'errors', 'common']);
+  const { t } = useTranslation(['settings', 'notifications', 'errors', 'common']);
   const notifications = useNotifications();
   const markRead = useMarkNotificationsRead();
   const remove = useDeleteNotification();
@@ -26,10 +25,10 @@ export default function Inbox() {
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
 
   if (notifications.isLoading) return <LoadingScreen />;
-  const items = groupNotifications(notifications.data ?? []);
-  const allSelected = items.length > 0 && items.every(({ key }) => selectedKeys.includes(key));
-  const selected = items.filter(({ key }) => selectedKeys.includes(key));
-  const selectedUnread = selected.filter(({ unreadCount }) => unreadCount > 0);
+  const items = notifications.data ?? [];
+  const allSelected = items.length > 0 && items.every(({ id }) => selectedKeys.includes(id));
+  const selected = items.filter(({ id }) => selectedKeys.includes(id));
+  const selectedUnread = selected.filter(({ read_at }) => !read_at);
   const pending = markRead.isPending || remove.isPending;
 
   const toggleSelection = () => {
@@ -50,15 +49,15 @@ export default function Inbox() {
           {selecting ? (
             <>
               <Button size="sm" variant="outline" disabled={pending}
-                onPress={() => setSelectedKeys(allSelected ? [] : items.map(({ key }) => key))}>
+                onPress={() => setSelectedKeys(allSelected ? [] : items.map(({ id }) => id))}>
                 <Text>{t(allSelected ? 'settings:inbox.clearSelection' : 'settings:inbox.selectAll')}</Text>
               </Button>
               <Button size="sm" variant="outline" loading={markRead.isPending} disabled={!selectedUnread.length || pending}
-                onPress={() => markRead.mutate(selectedUnread.map(({ chat, latest }) => selectNotification(latest, chat)), { onSuccess: toggleSelection })}>
+                onPress={() => markRead.mutate(selectedUnread.map(selectNotification), { onSuccess: toggleSelection })}>
                 <Text>{t('settings:inbox.markRead')}</Text>
               </Button>
               <ConfirmButton size="sm" disabled={!selected.length || pending} loading={remove.isPending}
-                onConfirm={() => remove.mutate(selected.map(({ chat, latest }) => selectNotification(latest, chat)), { onSuccess: toggleSelection })}>
+                onConfirm={() => remove.mutate(selected.map(selectNotification), { onSuccess: toggleSelection })}>
                 <Text>{t('settings:inbox.deleteSelected')}</Text>
               </ConfirmButton>
             </>
@@ -72,7 +71,9 @@ export default function Inbox() {
         <Card><Text variant="muted">{t('settings:inbox.empty')}</Text></Card>
       ) : null}
       <View className="gap-2">
-        {items.map(({ key, latest: n, chat, unreadCount }) => {
+        {items.map((n) => {
+          const key = n.id;
+          const unread = !n.read_at;
           const target = notificationTarget(n);
           const subject = notificationSubject(n);
           const membership = membershipNotification(n);
@@ -85,7 +86,7 @@ export default function Inbox() {
             subject_name: typeof payload.subject_name === 'string' ? payload.subject_name : '',
           });
           const checked = selectedKeys.includes(key);
-          const selection = selectNotification(n, chat);
+          const selection = selectNotification(n);
           const row = (
             <SwipePressable
               role={selecting ? 'checkbox' : target ? 'link' : undefined}
@@ -95,31 +96,24 @@ export default function Inbox() {
                   if (!pending) setSelectedKeys((keys) => keys.includes(key) ? keys.filter((item) => item !== key) : [...keys, key]);
                   return;
                 }
-                if (unreadCount) markRead.mutate([selection]);
+                if (unread) markRead.mutate([selection]);
                 if (target) router.push(target as never);
               }}
               className="rounded-xl active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring"
             >
-              <Card className={cn(unreadCount > 0 && 'border-primary', selecting && checked && 'border-primary bg-accent')}>
+              <Card className={cn(unread && 'border-primary', selecting && checked && 'border-primary bg-accent')}>
                 <View className="flex-row items-start gap-2">
-                  {!selecting && !chat && unreadCount > 0
+                  {!selecting && unread
                     ? <View className="mt-2 h-2 w-2 rounded-full bg-primary" /> : null}
                   <View className="min-w-0 flex-1 gap-1">
-                    <Text role="heading" className="font-semibold" wrapLongWords>{chat ? subject ?? title : title}</Text>
+                    <Text role="heading" className="font-semibold" wrapLongWords>{title}</Text>
                     <Text variant="muted" wrapLongWords>
-                      {chat ? t(chat.kind === 'activity' ? 'chat:list.activity' : 'chat:list.group') : membership?.names.length ? membership.names.join(', ') : subject ?? body}
+                      {membership?.names.length ? membership.names.join(', ') : subject ?? body}
                     </Text>
                     <Text variant="muted" className="text-xs">
                       {formatDateTime(n.created_at)}
                     </Text>
                   </View>
-                  {chat && unreadCount > 0 ? (
-                    <View className="min-w-7 items-center rounded-full bg-primary px-2 py-1">
-                      <Text variant="small" className="text-primary-foreground" accessibilityLabel={t('settings:inbox.unreadCount', { count: unreadCount })}>
-                        {notificationBadge(unreadCount)}
-                      </Text>
-                    </View>
-                  ) : null}
                   {selecting ? <View className="self-center"><SelectionCheckbox checked={checked} /></View> : null}
                 </View>
               </Card>
@@ -127,7 +121,7 @@ export default function Inbox() {
           );
           return selecting ? <View key={key}>{row}</View> : (
             <SwipeActions key={key} busy={pending} actions={[
-              ...(unreadCount ? [{ label: t('settings:inbox.markRead'), run: () => markRead.mutate([selection]) }] : []),
+              ...(unread ? [{ label: t('settings:inbox.markRead'), run: () => markRead.mutate([selection]) }] : []),
               { label: t('common:actions.delete'), destructive: true, run: () => remove.mutate([selection]) },
             ]}>
               {row}

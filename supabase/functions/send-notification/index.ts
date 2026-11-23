@@ -28,31 +28,8 @@ interface NotificationRow {
   payload: Record<string, unknown>;
 }
 
-async function pushContext(record: NotificationRow): Promise<PushContext | null> {
+async function pushContext(record: NotificationRow): Promise<PushContext> {
   const payload = record.payload;
-  if (record.type === 'chat_message' &&
-      typeof payload.message_id === 'string' && typeof payload.conversation_id === 'string') {
-    const [membership, message] = await Promise.all([
-      supabase.from('conversation_members').select('user_id')
-        .eq('conversation_id', payload.conversation_id).eq('user_id', record.user_id).maybeSingle(),
-      supabase.from('messages').select('author_id, body, attachment_name')
-        .eq('id', payload.message_id).eq('conversation_id', payload.conversation_id)
-        .is('deleted_at', null).maybeSingle(),
-    ]);
-    if (membership.error || message.error) throw new Error('Could not read chat push context');
-    if (!membership.data || !message.data) return null;
-
-    const { data: author } = await supabase.from('profiles').select('display_name')
-      .eq('id', message.data.author_id).maybeSingle();
-    return {
-      chat: {
-        sender: author?.display_name,
-        body: message.data.body,
-        attachment: message.data.attachment_name ?? undefined,
-      },
-    };
-  }
-
   if (record.type === 'tribe_activity_published' && typeof payload.activity_title === 'string') {
     const { data: group } = typeof payload.tribe_id === 'string'
       ? await supabase.from('tribes').select('name').eq('id', payload.tribe_id).maybeSingle()
@@ -94,6 +71,7 @@ Deno.serve(async (req) => {
 
   try {
     const { record } = (await req.json()) as { record: NotificationRow };
+    if (record.type === 'chat_message') return Response.json({ skipped: 'chat_badge_only' });
 
     const [{ data: profile }, { data: prefs }, { data: tokens }] = await Promise.all([
       supabase.from('profiles').select('locale').eq('id', record.user_id).single(),
@@ -109,7 +87,6 @@ Deno.serve(async (req) => {
 
     if (prefs && prefs.enabled === false) return Response.json({ skipped: 'disabled' });
     const context = await pushContext(record);
-    if (!context) return Response.json({ skipped: 'message_unavailable' });
     const text = renderPush(profile?.locale ?? 'en', record.type, record.payload, context);
     if (!text) return Response.json({ skipped: 'no_template' });
 

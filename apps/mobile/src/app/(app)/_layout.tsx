@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
 import { Redirect, router, Stack, usePathname } from 'expo-router';
 
-import { ChatNotificationBanner } from '@/components/chat-notification-banner';
 import { LoadingScreen } from '@/components/loading-screen';
 import { Onboarding } from '@/components/onboarding';
 import { useMemberships } from '@/lib/org';
-import { useNotificationsRealtime, type Notification } from '@/lib/notifications';
+import { useNotificationsRealtime } from '@/lib/notifications';
 import { QueryProvider } from '@/providers/query-provider';
 import { useAuth } from '@/providers/auth-provider';
 
@@ -23,25 +21,13 @@ export default function AppLayout() {
   if (!session) return <Redirect href={pathname && pathname !== '/' ? { pathname: '/(auth)/sign-in', params: { next: pathname } } : '/(auth)/sign-in'} />;
   return (
     <QueryProvider key={session.user.id}>
-      <AccountStack pathname={pathname} userId={session.user.id} switched={account.switched} />
+      <SignedIn pathname={pathname} switched={account.switched} />
     </QueryProvider>
   );
 }
 
-function AccountStack({ pathname, userId, switched }: { pathname: string; userId: string; switched: boolean }) {
-  const [notice, setNotice] = useState<Notification | null>(null);
-  useNotificationsRealtime(setNotice);
-  return (
-    <View className="flex-1">
-      <SignedIn pathname={pathname} switched={switched} />
-      {notice?.user_id === userId ? (
-        <ChatNotificationBanner key={notice.id} notification={notice} pathname={pathname} />
-      ) : null}
-    </View>
-  );
-}
-
 function SignedIn({ pathname, switched }: { pathname: string; switched: boolean }) {
+  useNotificationsRealtime();
   const memberships = useMemberships();
   const [restoringProfile, setRestoringProfile] = useState(switched);
 
