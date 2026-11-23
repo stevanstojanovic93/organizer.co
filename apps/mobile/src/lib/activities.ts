@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { randomUUID } from 'expo-crypto';
+import { coverPath, type CoverInput } from '@/lib/cover-images';
 
 import { platformActivityTypes, savedActivityTypeDefinitions, type ActivityTypeDefinition, type Enums, type Json, type Tables } from '@organizer/schemas';
 import { profileNames } from '@/lib/org';
@@ -120,6 +120,7 @@ export interface FeedItem {
   myStatus: ParticipationStatus | null;
   isHost: boolean;
   tribeId: string | null;
+  coverPath: string | null;
 }
 
 /** Upcoming and ongoing activities the user can see (RLS decides visibility). */
@@ -133,7 +134,7 @@ export function useFeed(orgId: string | undefined) {
       const { data, error } = await supabase
         .from('activities')
         .select(
-          'id, title, status, visibility, starts_at, ends_at, location, max_participants, host_id, tribe_id, type:activity_types (key, ui_schema, organization_id), participations (user_id, status)',
+          'id, title, status, visibility, starts_at, ends_at, location, max_participants, host_id, tribe_id, cover_path, type:activity_types (key, ui_schema, organization_id), participations (user_id, status)',
         )
         .eq('organization_id', orgId!)
         .in('status', ['draft', 'published', 'confirmed', 'full'])
@@ -157,6 +158,7 @@ export function useFeed(orgId: string | undefined) {
           myStatus: a.participations.find((p) => p.user_id === me)?.status ?? null,
           isHost: a.host_id === me,
           tribeId: a.tribe_id,
+          coverPath: a.cover_path,
         }));
     },
   });
@@ -260,6 +262,9 @@ export interface NewActivity {
   privateDetails: Record<string, Json>;
   invitees: string[];
   tribeId?: string | null;
+  cover: CoverInput;
+  occurrences: Date[];
+  copyFields?: Pick<Tables<'activities'>, 'office_id' | 'tags' | 'join_deadline' | 'schema_version'>;
 }
 
 /** Creates an activity, its private details and invites. Returns the new activity id. */
@@ -268,22 +273,15 @@ export function useCreateActivity() {
   const { session } = useAuth();
   return useMutation({
     mutationFn: async (input: NewActivity): Promise<string> => {
-      // The id is generated here, not read back with RETURNING: RLS checks visibility of the
-      // returned row before the creator is recorded as host, so a private activity would be
-      // rejected.
-      const id = randomUUID();
-      const { error } = await supabase
-        .from('activities')
-        .insert({
-          id,
+      const { data, error } = await supabase.rpc('publish_activity_occurrences', {
+        p_activity: {
+          ...input.copyFields,
           organization_id: input.organizationId,
           type_id: input.typeId,
-          host_id: session!.user.id,
           tribe_id: input.tribeId ?? null,
           title: input.title.trim(),
           description: input.description?.trim() || null,
           visibility: input.visibility,
-          schedule_kind: input.startsAt ? 'fixed' : 'open',
           starts_at: input.startsAt?.toISOString() ?? null,
           ends_at: input.endsAt?.toISOString() ?? null,
           location: input.location,
@@ -292,19 +290,14 @@ export function useCreateActivity() {
           join_policy: input.joinPolicy,
           waitlist_enabled: input.waitlistEnabled,
           details: input.details,
-          status: 'published',
-        });
+          cover_path: await coverPath(input.cover, session!.user.id, true),
+        },
+        p_times: input.occurrences.map((date) => date.toISOString()),
+        p_private_details: input.privateDetails,
+        p_invitees: input.invitees,
+      });
       if (error) throw error;
-      const data = { id };
-      if (Object.keys(input.privateDetails).length > 0) {
-        const res = await supabase.from('activity_private_details').insert({ activity_id: data.id, details: input.privateDetails });
-        if (res.error) throw res.error;
-      }
-      if (input.invitees.length > 0) {
-        const res = await supabase.rpc('invite_to_activity', { p_activity: data.id, p_users: input.invitees });
-        if (res.error) throw res.error;
-      }
-      return data.id;
+      return data;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['feed'] }),
   });
@@ -373,6 +366,7 @@ export function useDeleteOrder(activityId: string) {
 }
 
 export interface ActivityUpdate {
+  cover: CoverInput;
   title: string;
   description?: string;
   startsAt: Date | null;
@@ -387,6 +381,7 @@ export interface ActivityUpdate {
 
 /** Hosts edit everything except organization, host, type and visibility. */
 export function useUpdateActivity(activityId: string) {
+  const { session } = useAuth();
   return useActivityMutation(activityId, async (input: ActivityUpdate) => {
     await check(
       supabase
@@ -402,6 +397,7 @@ export function useUpdateActivity(activityId: string) {
           join_policy: input.joinPolicy,
           waitlist_enabled: input.waitlistEnabled,
           details: input.details,
+          cover_path: await coverPath(input.cover, session!.user.id),
         })
         .eq('id', activityId),
     );

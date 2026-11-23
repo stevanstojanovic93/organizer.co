@@ -12,6 +12,7 @@ export type Database = {
       activities: {
         Row: {
           cancelled_reason: string | null;
+          cover_path: string | null;
           created_at: string;
           deleted_at: string | null;
           description: string | null;
@@ -42,6 +43,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           cancelled_reason?: string | null;
+          cover_path?: string | null;
           created_at?: string;
           deleted_at?: string | null;
           description?: string | null;
@@ -71,6 +73,7 @@ export type Database = {
         };
         Update: {
           cancelled_reason?: string | null;
+          cover_path?: string | null;
           created_at?: string;
           deleted_at?: string | null;
           description?: string | null;
@@ -1389,6 +1392,15 @@ export type Database = {
           role: Database["public"]["Enums"]["org_role"];
           status: Database["public"]["Enums"]["member_status"];
         }[];
+      };
+      publish_activity_occurrences: {
+        Args: {
+          p_activity: Json;
+          p_invitees: string[];
+          p_private_details: Json;
+          p_times: string[];
+        };
+        Returns: string;
       };
       remove_activity: {
         Args: { p_activity: string; p_reason?: string };

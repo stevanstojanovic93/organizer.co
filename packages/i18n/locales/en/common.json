@@ -51,5 +51,11 @@
   },
   "confirmDelete": "Are you sure? This cannot be undone.",
   "save": "Save",
-  "saved": "Saved"
+  "saved": "Saved",
+  "cover": {
+    "label": "Cover image",
+    "add": "Add image",
+    "change": "Change image",
+    "remove": "Remove image"
+  }
 }

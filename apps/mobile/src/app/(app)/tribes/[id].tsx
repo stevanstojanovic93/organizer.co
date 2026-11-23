@@ -12,6 +12,7 @@ import { SubHeader } from '@/components/main-screen';
 import { MemberPicker } from '@/components/member-picker';
 import { ReportForm, ReportablePerson } from '@/components/report-form';
 import { Screen } from '@/components/screen';
+import { CoverImage } from '@/components/cover-image';
 import { TribeForm } from '@/components/tribe-form';
 import { useFeed } from '@/lib/activities';
 import { useReport } from '@/lib/admin';
@@ -98,8 +99,8 @@ export default function TribeScreen() {
     }>
       {editing ? (
         <TribeForm
-          initial={{ name: tribe.name, description: tribe.description ?? '', joinPolicy: tribe.join_policy, isListed: tribe.is_listed }}
-          submitLabel={t('common:save')}
+          initial={{ cover: tribe.cover_path, name: tribe.name, description: tribe.description ?? '', joinPolicy: tribe.join_policy, isListed: tribe.is_listed }}
+          submitLabel={t('common:actions.save')}
           loading={update.isPending}
           error={update.error}
           onSubmit={(input) => update.mutate(input, { onSuccess: () => setEditing(false) })}
@@ -122,6 +123,7 @@ export default function TribeScreen() {
             ) : null}
           </View>
           <Text variant="h1">{tribe.name}</Text>
+          <CoverImage cover={tribe.cover_path} />
           {tribe.description ? <Text>{tribe.description}</Text> : null}
           <Text variant="small">{t('tribes:members', { count: active.length })}</Text>
         </View>

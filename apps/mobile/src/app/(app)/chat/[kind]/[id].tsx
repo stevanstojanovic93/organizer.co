@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View 
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Check, CheckCheck, ImagePlus, Paperclip, Send, Smile, X } from 'lucide-react-native';
+import { Check, CheckCheck, ImagePlus, KeyboardOff, Paperclip, Send, Smile, X } from 'lucide-react-native';
 
 import { Button, cn, Input, palette, Text } from '@organizer/ui';
 import { SwipeActions } from '@/components/swipe-actions';
@@ -75,6 +75,8 @@ export default function ChatScreen() {
   const [attachment, setAttachment] = useState<ChatAttachment | null>(null);
   const [attachmentError, setAttachmentError] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [composerFocused, setComposerFocused] = useState(false);
+  const [webKeyboardInset, setWebKeyboardInset] = useState(0);
   const [composerHeight, setComposerHeight] = useState(composerMinHeight);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [emojiCategory, setEmojiCategory] = useState<keyof typeof composerEmojis>('faces');
@@ -107,6 +109,22 @@ export default function ChatScreen() {
     observer.observe(textarea);
     return () => observer.disconnect();
   }, [text, conversationId, messages.isLoading]);
+
+  useEffect(() => {
+    if (!isWeb || !composerFocused || !window.visualViewport) return;
+    const viewport = window.visualViewport;
+    const resize = () => {
+      const inset = window.innerHeight - viewport.height - viewport.offsetTop;
+      setWebKeyboardInset(viewport.scale === 1 ? Math.max(0, inset) : 0);
+    };
+    resize();
+    viewport.addEventListener('resize', resize);
+    viewport.addEventListener('scroll', resize);
+    return () => {
+      viewport.removeEventListener('resize', resize);
+      viewport.removeEventListener('scroll', resize);
+    };
+  }, [composerFocused]);
 
   const visibleMessages = (messages.data ?? []).filter((m) => !m.deleted_at || !m.hiddenForMe);
   const latestVisibleMessageId = visibleMessages.at(-1)?.id;
@@ -151,8 +169,9 @@ export default function ChatScreen() {
   const submit = () => {
     if (!canSubmit || isSubmitting || picking) return;
     const body = text.trim();
+    const originalText = text;
     const clear = () => {
-      setText('');
+      setText((draft) => draft === originalText ? '' : draft);
       setEditing(null);
       setReplyTo(null);
       setAttachment(null);
@@ -170,7 +189,9 @@ export default function ChatScreen() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-background">
-      <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={isWeb && composerFocused ? { paddingBottom: webKeyboardInset } : undefined}
+      >
         <View className="w-full max-w-2xl self-center px-5 pt-4 sm:px-8">
           <SubHeader title={title ?? t('chat:title')} subtitle={subtitle} fallback="/chats" />
         </View>
@@ -183,7 +204,8 @@ export default function ChatScreen() {
             <ScrollView
               ref={scroll}
               className="flex-1"
-              keyboardShouldPersistTaps="handled"
+              keyboardShouldPersistTaps="always"
+              keyboardDismissMode="none"
               onLayout={scrollToLatest}
               contentContainerClassName="w-full max-w-2xl self-center gap-3 px-5 py-4"
             >
@@ -346,7 +368,13 @@ export default function ChatScreen() {
               })}
             </ScrollView>
 
-            <View className="w-full max-w-2xl self-center gap-2 border-t border-border bg-card px-3 py-3">
+            <View
+              className="w-full max-w-2xl self-center gap-2 border-t border-border bg-card px-3 py-3"
+              onPointerDown={isWeb && composerFocused ? (event) => {
+                const target: unknown = event.target;
+                if (target instanceof Element && target.closest('[role="button"], button')) event.preventDefault();
+              } : undefined}
+            >
               {replyTo || editing ? (
                 <View className="flex-row items-center gap-2">
                   {replyTo && isChatPhoto(replyTo) ? <ChatPhoto message={replyTo} thumbnail /> : null}
@@ -447,6 +475,11 @@ export default function ChatScreen() {
                 >
                   <Smile size={21} color={palette[scheme].foreground} />
                 </Button>
+                {composerFocused ? (
+                  <Button variant="ghost" size="icon" aria-label={t('chat:dismissKeyboard')} onPress={() => composer.current?.blur()}>
+                    <KeyboardOff size={20} color={palette[scheme].foreground} />
+                  </Button>
+                ) : null}
               </View>
               <View className="flex-row items-end gap-1.5">
                 <Input
@@ -461,7 +494,11 @@ export default function ChatScreen() {
                   }}
                   value={text}
                   onChangeText={setText}
-                  editable={!isSubmitting}
+                  onFocus={() => setComposerFocused(true)}
+                  onBlur={() => {
+                    setComposerFocused(false);
+                    setWebKeyboardInset(0);
+                  }}
                   placeholder={t('chat:placeholder')}
                   aria-label={t('chat:placeholder')}
                   maxLength={messageLimit}
@@ -481,7 +518,7 @@ export default function ChatScreen() {
             </View>
           </>
         )}
-        <BottomNav />
+        {composerFocused ? null : <BottomNav />}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

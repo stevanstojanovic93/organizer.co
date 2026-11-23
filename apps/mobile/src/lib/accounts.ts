@@ -1,0 +1,94 @@
+import { createClient, type Session } from '@supabase/supabase-js';
+import * as Linking from 'expo-linking';
+import { Platform } from 'react-native';
+
+import { env } from './env';
+import { secureStorage } from './secure-storage';
+import { supabase } from './supabase';
+import { disableWebPush } from './web-push';
+
+const key = `organizer.accounts.${new URL(env.supabaseUrl).hostname}`;
+const storage = () => Platform.OS === 'web' ? globalThis.localStorage : secureStorage;
+
+interface SavedAccount {
+  id: string;
+  email: string;
+  refreshToken: string;
+}
+
+async function readAccounts(): Promise<SavedAccount[]> {
+  const value = await storage().getItem(key);
+  return value ? JSON.parse(value) as SavedAccount[] : [];
+}
+
+export async function savedAccounts() {
+  return (await readAccounts()).map(({ id, email }) => ({ id, email }));
+}
+
+export async function forgetAccount(id: string) {
+  const accounts = (await readAccounts()).filter((account) => account.id !== id);
+  await storage().setItem(key, JSON.stringify(accounts));
+}
+
+const accountAuth = createClient(env.supabaseUrl, env.supabaseAnonKey, {
+  auth: {
+    storageKey: `${key}.temporary`,
+    flowType: 'pkce',
+    persistSession: false,
+    autoRefreshToken: false,
+    detectSessionInUrl: false,
+  },
+}).auth;
+
+async function activateAccount(getSession: () => Promise<Session>) {
+  const current = await supabase.auth.getSession();
+  if (current.error) throw current.error;
+  const previous = current.data.session;
+  if (!previous?.user.email) throw new Error('Missing active account');
+
+  const next = await getSession();
+  const latest = await supabase.auth.getSession();
+  if (latest.error) throw latest.error;
+  if (latest.data.session?.user.id !== previous.user.id) throw new Error('Active account changed');
+
+  // Store the latest rotating tokens before changing the app client.
+  const saved = new Map((await readAccounts()).map((account) => [account.id, account]));
+  for (const { user, refresh_token } of [latest.data.session, next]) {
+    if (user.email) saved.set(user.id, { id: user.id, email: user.email, refreshToken: refresh_token });
+  }
+  await storage().setItem(key, JSON.stringify([...saved.values()]));
+
+  if (next.user.id !== previous.user.id) await disableWebPush().catch(() => {});
+  const { error } = await supabase.auth.setSession({
+    access_token: next.access_token,
+    refresh_token: next.refresh_token,
+  });
+  if (error) throw error;
+}
+
+export function requestAccountCode(email: string) {
+  return accountAuth.signInWithOtp({
+    email,
+    options: { emailRedirectTo: Linking.createURL('auth-callback', { queryParams: { next: '/profile' } }), shouldCreateUser: true },
+  });
+}
+
+export function addAccount(email: string, token: string) {
+  return activateAccount(async () => {
+    const { data, error } = await accountAuth.verifyOtp({ email, token, type: 'email' });
+    if (error) throw error;
+    if (!data.session) throw new Error('Missing verified session');
+    return data.session;
+  });
+}
+
+export function switchAccount(id: string) {
+  return activateAccount(async () => {
+    const account = (await readAccounts()).find((entry) => entry.id === id);
+    if (!account) throw new Error('Missing saved account');
+    const { data, error } = await accountAuth.refreshSession({ refresh_token: account.refreshToken });
+    if (error) throw error;
+    if (!data.session || data.session.user.id !== id) throw new Error('Unexpected account session');
+    return data.session;
+  });
+}

@@ -10,7 +10,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AnimatedSplash } from '@/components/brand/animated-splash';
 import { WebInstallProvider } from '@/components/web-install';
 import { AuthProvider, useAuth } from '@/providers/auth-provider';
-import { QueryProvider } from '@/providers/query-provider';
 import { ThemeProvider, useTheme } from '@/providers/theme-provider';
 
 function ThemedStack() {
@@ -30,15 +29,13 @@ function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <QueryProvider>
-          <AuthProvider>
-            <ThemeProvider>
-              <WebInstallProvider>
-                <ThemedStack />
-              </WebInstallProvider>
-            </ThemeProvider>
-          </AuthProvider>
-        </QueryProvider>
+        <AuthProvider>
+          <ThemeProvider>
+            <WebInstallProvider>
+              <ThemedStack />
+            </WebInstallProvider>
+          </ThemeProvider>
+        </AuthProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

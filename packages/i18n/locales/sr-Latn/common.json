@@ -51,5 +51,11 @@
   },
   "confirmDelete": "Da li si siguran/na? Ovo ne može da se poništi.",
   "save": "Sačuvaj",
-  "saved": "Sačuvano"
+  "saved": "Sačuvano",
+  "cover": {
+    "label": "Naslovna slika",
+    "add": "Dodaj sliku",
+    "change": "Promeni sliku",
+    "remove": "Ukloni sliku"
+  }
 }

@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Link, router } from 'expo-router';
 import { Users } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 
 import { detailsSchemaToZod, type Json } from '@organizer/schemas';
-import { Button, Card, Input, palette, Text } from '@organizer/ui';
+import { Button, Card, cn, Input, palette, Text } from '@organizer/ui';
+import { CoverPicker } from '@/components/cover-image';
+import { maximumOccurrences, occurrenceDates, recurrenceModes, type RecurrenceMode } from '@/lib/activity-recurrence';
+import type { CoverInput } from '@/lib/cover-images';
 import { ChoiceChips } from '@/components/choice-chips';
 import { DateTimeField } from '@/components/date-time-field';
 import { DetailsFields, type DetailsValues } from '@/components/details-fields';
@@ -44,6 +47,10 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
   const a = existing?.activity;
   const loc = (a?.location ?? { kind: 'tbd' }) as { kind: LocationKind; name?: string };
 
+  const [cover, setCover] = useState<CoverInput>(a?.cover_path ?? null);
+  const [recurrence, setRecurrence] = useState<RecurrenceMode>('none');
+  const [count, setCount] = useState('4');
+  const [weekdays, setWeekdays] = useState<number[]>([]);
   const [typeId, setTypeId] = useState<string | undefined>(a?.type_id);
   const [title, setTitle] = useState(a?.title ?? '');
   const [description, setDescription] = useState(a?.description ?? '');
@@ -86,6 +93,17 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
 
     if (title.trim().length < 2) next.title = required;
     if (!startsValid) next.startsAt = t('activities:create.invalidDate');
+    const repeats = !existing && recurrence !== 'none';
+    const countN = Number(count);
+    if (repeats) {
+      if (!startsAt && startsValid) next.startsAt = t('activities:recurrence.startRequired');
+      if (!Number.isInteger(countN) || countN < 2 || countN > maximumOccurrences) {
+        next.count = t('activities:recurrence.invalidCount', { max: maximumOccurrences });
+      }
+      if (recurrence === 'weekdays' && (!weekdays.length || (startsAt && !weekdays.includes(startsAt.getDay())))) {
+        next.weekdays = t('activities:recurrence.invalidWeekdays');
+      }
+    }
     const minN = min.trim() === '' ? 1 : Number(min);
     const maxN = max.trim() === '' ? null : Number(max);
     if (!Number.isInteger(minN) || minN < 1) next.min = t('errors:invalidDetails');
@@ -113,6 +131,7 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
     const common = {
       title,
       description,
+      cover,
       startsAt,
       location: { kind: locationKind, name: locationName.trim() || undefined },
       minParticipants: minN,
@@ -136,6 +155,7 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
         organizationId: org.data.id,
         typeId,
         endsAt: null,
+        occurrences: startsAt ? occurrenceDates(startsAt, recurrence, countN, weekdays) : [],
         visibility: tribeId ? 'tribe' : isPrivate ? 'invite' : 'organization',
         joinPolicy: isPrivate && joinPolicy === 'open' ? 'invite' : joinPolicy,
         invitees: isPrivate && !tribeId ? invitees : [],
@@ -187,6 +207,7 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
         <>
           <Card>
             <Text variant="h3">{t('activities:create.basics')}</Text>
+            <CoverPicker value={cover} onChange={setCover} disabled={mutation.isPending} />
             {type.key === 'freeform' ? <Text variant="muted">{t('activityTypes:freeform.description')}</Text> : null}
             <View className="gap-2">
               <Text variant="label">{t('activities:fields.title')} *</Text>
@@ -230,8 +251,54 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
                 setStartsValid(valid);
               }}
             />
-            {!startsAt ? <Text variant="muted">{t('activities:create.noTime')}</Text> : null}
+            {!startsAt && recurrence === 'none' ? <Text variant="muted">{t('activities:create.noTime')}</Text> : null}
             {fieldError('startsAt')}
+
+            {!existing ? (
+              <View className="gap-2">
+                <Text variant="label">{t('activities:recurrence.label')}</Text>
+                <ChoiceChips
+                  label={t('activities:recurrence.label')}
+                  options={recurrenceModes.map((mode) => ({ value: mode, label: t(`activities:recurrence.${mode}`) }))}
+                  value={recurrence}
+                  onChange={(mode) => setRecurrence(mode ?? 'none')}
+                  required
+                />
+                {recurrence === 'weekdays' ? (
+                  <View className="flex-row flex-wrap gap-2">
+                    {[1, 2, 3, 4, 5, 6, 0].map((day) => {
+                      const selected = weekdays.includes(day);
+                      return (
+                        <Pressable
+                          key={day}
+                          role="checkbox"
+                          aria-checked={selected}
+                          className={cn('min-h-touch justify-center rounded-full border px-4', selected ? 'border-primary bg-primary' : 'border-border')}
+                          onPress={() => setWeekdays((days) => selected ? days.filter((value) => value !== day) : [...days, day])}
+                        >
+                          <Text className={selected ? 'text-primary-foreground' : undefined}>{t(`activities:recurrence.days.${day}`)}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ) : null}
+                {recurrence === 'weekdays' ? fieldError('weekdays') : null}
+                {recurrence !== 'none' ? (
+                  <>
+                    <Text variant="label">{t('activities:recurrence.count')}</Text>
+                    <Input
+                      aria-label={t('activities:recurrence.count')}
+                      value={count}
+                      onChangeText={setCount}
+                      keyboardType="number-pad"
+                      maxLength={2}
+                      invalid={!!errors.count}
+                    />
+                    {fieldError('count')}
+                  </>
+                ) : null}
+              </View>
+            ) : null}
 
             <Text variant="h3" className="mt-2 border-t border-border pt-4">{t('activities:create.where')}</Text>
             <ChoiceChips
@@ -345,7 +412,7 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
           ) : null}
 
           <Button onPress={submit} loading={mutation.isPending}>
-            <Text>{existing ? t('common:save') : t('activities:create.publish')}</Text>
+            <Text>{existing ? t('common:actions.save') : t('activities:create.publish')}</Text>
           </Button>
         </>
       ) : null}

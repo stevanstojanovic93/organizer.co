@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Lock, MessageCircle, Pencil, Trash2 } from 'lucide-react-native';
+import { Copy, Lock, MessageCircle, Pencil, Trash2 } from 'lucide-react-native';
 
 import { savedActivityTypeDefinitions, type Json } from '@organizer/schemas';
 import { Badge, Button, Card, Input, palette, Text } from '@organizer/ui';
 import { ConfirmButton } from '@/components/confirm-button';
+import { CoverImage } from '@/components/cover-image';
 import { nsKey } from '@/components/details-fields';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SubHeader } from '@/components/main-screen';
@@ -88,7 +89,7 @@ export default function ActivityScreen() {
       header={
         <>
           <SubHeader
-            actions={canChat || (!closed && me.isHost) ? (
+            actions={canChat || me.isHost ? (
               <>
                 {canChat ? (
                   <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'activity', id: a.id } }} asChild>
@@ -96,6 +97,17 @@ export default function ActivityScreen() {
                       <MessageCircle size={19} color={palette[scheme].foreground} />
                     </Button>
                   </Link>
+                ) : null}
+                {me.isHost ? (
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="rounded-full"
+                    aria-label={t('activities:copy.title')}
+                    onPress={() => router.push({ pathname: '/(app)/activities/[id]/copy', params: { id: a.id } })}
+                  >
+                    <Copy size={19} color={palette[scheme].foreground} />
+                  </Button>
                 ) : null}
                 {!closed && me.isHost ? (
                   <Link href={{ pathname: '/(app)/activities/[id]/edit', params: { id: a.id } }} asChild>
@@ -128,6 +140,7 @@ export default function ActivityScreen() {
           ) : null}
         </View>
         <Text variant="h1">{a.title}</Text>
+        <CoverImage cover={a.cover_path} />
         <Text variant="muted">
           {[
             a.starts_at ? formatDateTime(a.starts_at) : t('activities:detail.noTime'),
