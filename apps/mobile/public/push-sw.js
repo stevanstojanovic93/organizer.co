@@ -26,7 +26,8 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const path = event.notification.data?.path;
   const safePath = typeof path === 'string' &&
-    /^\/(?:activities|tribes|chat\/(?:activity|tribe))\/[0-9a-f-]{36}$/i.test(path)
+    (/^\/(?:activities|tribes|chat\/(?:activity|tribe))\/[0-9a-f-]{36}$/i.test(path) ||
+      /^\/moderation\?organizationId=[0-9a-f-]{36}$/i.test(path))
     ? path : '/notifications';
   const url = new URL(safePath, self.location.origin).href;
 

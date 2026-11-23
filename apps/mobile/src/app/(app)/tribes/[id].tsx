@@ -73,18 +73,18 @@ export default function TribeScreen() {
     <Screen header={
       <SubHeader fallback="/tribes" showProfile={false} actions={
         <>
-          {isMember && data.conversationId ? (
-            <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'tribe', id: tribe.id } }} asChild>
-              <Button variant="outline" size="icon" aria-label={t('tribes:chat')}>
-                <MessageCircle size={20} color={palette[scheme].foreground} />
-              </Button>
-            </Link>
-          ) : null}
           {isLeader ? (
-            <Button variant="outline" size="icon" aria-label={t('tribes:edit')} aria-expanded={editing}
+            <Button variant="outline" size="icon" className="rounded-full" aria-label={t('tribes:edit')} aria-expanded={editing}
               onPress={() => setEditing((open) => !open)}>
               <Pencil size={20} color={palette[scheme].foreground} />
             </Button>
+          ) : null}
+          {isMember && data.conversationId ? (
+            <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'tribe', id: tribe.id } }} asChild>
+              <Button variant="outline" size="icon" className="rounded-full" aria-label={t('tribes:chat')}>
+                <MessageCircle size={20} color={palette[scheme].foreground} />
+              </Button>
+            </Link>
           ) : null}
           {canPost ? (
             <Link href={{ pathname: '/(app)/activities/new', params: { tribeId: tribe.id } }} asChild>

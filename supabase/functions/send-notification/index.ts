@@ -8,11 +8,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 import * as Sentry from 'npm:@sentry/deno@9.46.0';
 import { deliverWebPush, webPushPath } from './web-push.ts';
-import en from '../_shared/i18n/en/notifications.json' with { type: 'json' };
-import srLatn from '../_shared/i18n/sr-Latn/notifications.json' with { type: 'json' };
-
-type Catalog = Record<string, { title: string; body: string; namedTitle?: string }>;
-const catalogs: Record<string, Catalog> = { en: en as Catalog, 'sr-Latn': srLatn as Catalog };
+import { fitPush, renderPush, type PushContext, type PushText } from './content.ts';
 
 Sentry.init({
   dsn: Deno.env.get('SENTRY_DSN'),
@@ -32,17 +28,51 @@ interface NotificationRow {
   payload: Record<string, unknown>;
 }
 
-function render(locale: string, type: string, payload: Record<string, unknown>) {
-  const entry = catalogs[locale]?.[type] ?? catalogs.en[type];
-  if (!entry) return null;
-  const fill = (s: string) => s.replace(/\{(\w+)\}/g, (_, k) => String(payload[k] ?? ''));
-  if (entry.namedTitle && typeof payload.subject_name === 'string') {
+async function pushContext(record: NotificationRow): Promise<PushContext | null> {
+  const payload = record.payload;
+  if (record.type === 'chat_message' &&
+      typeof payload.message_id === 'string' && typeof payload.conversation_id === 'string') {
+    const [membership, message] = await Promise.all([
+      supabase.from('conversation_members').select('user_id')
+        .eq('conversation_id', payload.conversation_id).eq('user_id', record.user_id).maybeSingle(),
+      supabase.from('messages').select('author_id, body, attachment_name')
+        .eq('id', payload.message_id).eq('conversation_id', payload.conversation_id)
+        .is('deleted_at', null).maybeSingle(),
+    ]);
+    if (membership.error || message.error) throw new Error('Could not read chat push context');
+    if (!membership.data || !message.data) return null;
+
+    const { data: author } = await supabase.from('profiles').select('display_name')
+      .eq('id', message.data.author_id).maybeSingle();
     return {
-      title: fill(entry.namedTitle),
-      body: typeof payload.actor_name === 'string' ? payload.actor_name : fill(entry.body),
+      chat: {
+        sender: author?.display_name,
+        body: message.data.body,
+        attachment: message.data.attachment_name ?? undefined,
+      },
     };
   }
-  return { title: fill(entry.title), body: fill(entry.body) };
+
+  if (record.type === 'tribe_activity_published' && typeof payload.activity_title === 'string') {
+    const { data: group } = typeof payload.tribe_id === 'string'
+      ? await supabase.from('tribes').select('name').eq('id', payload.tribe_id).maybeSingle()
+      : { data: null };
+    return { subject: payload.activity_title, group: group?.name };
+  }
+  if (typeof payload.subject_name === 'string') return {};
+  if (typeof payload.activity_id === 'string') {
+    const { data } = await supabase.from('activities').select('title').eq('id', payload.activity_id).maybeSingle();
+    return { subject: data?.title };
+  }
+  if (typeof payload.tribe_id === 'string') {
+    const { data } = await supabase.from('tribes').select('name').eq('id', payload.tribe_id).maybeSingle();
+    return { subject: data?.name };
+  }
+  if (typeof payload.type_id === 'string') {
+    const { data } = await supabase.from('activity_types').select('key, ui_schema').eq('id', payload.type_id).maybeSingle();
+    return { subject: typeof data?.ui_schema?.name === 'string' ? data.ui_schema.name : data?.key };
+  }
+  return {};
 }
 
 // Constant-time comparison so the secret cannot be guessed byte by byte.
@@ -78,7 +108,9 @@ Deno.serve(async (req) => {
     ]);
 
     if (prefs && prefs.enabled === false) return Response.json({ skipped: 'disabled' });
-    const text = render(profile?.locale ?? 'en', record.type, record.payload);
+    const context = await pushContext(record);
+    if (!context) return Response.json({ skipped: 'message_unavailable' });
+    const text = renderPush(profile?.locale ?? 'en', record.type, record.payload, context);
     if (!text) return Response.json({ skipped: 'no_template' });
 
     const publicKey = Deno.env.get('WEB_PUSH_PUBLIC_KEY');
@@ -108,13 +140,13 @@ Deno.serve(async (req) => {
 });
 
 
-async function sendExpo(tokens: { token: string }[], text: { title: string; body: string }, record: NotificationRow) {
-  const messages = tokens.map(({ token }) => ({
-    to: token,
-    ...text,
+async function sendExpo(tokens: { token: string }[], text: PushText, record: NotificationRow) {
+  const content = fitPush(text, 4000, (fitted) => ({
+    ...fitted,
     sound: 'default',
-    data: { notificationId: record.id, type: record.type, ...record.payload },
+    data: { ...record.payload, notificationId: record.id, type: record.type },
   }));
+  const messages = tokens.map(({ token }) => ({ to: token, ...content }));
   if (!messages.length) return { sent: 0, removed: 0 };
 
   const res = await fetch('https://exp.host/--/api/v2/push/send', {
@@ -139,13 +171,14 @@ async function sendExpo(tokens: { token: string }[], text: { title: string; body
 
 async function sendWeb(
   record: NotificationRow,
-  text: { title: string; body: string },
+  text: PushText,
   vapid: { publicKey: string; privateKey: string; subject: string },
 ) {
   const { data, error } = await supabase.from('web_push_subscriptions')
     .select('endpoint, p256dh, auth').eq('user_id', record.user_id);
   if (error) throw new Error('Could not read web push subscriptions');
-  const message = JSON.stringify({ id: record.id, ...text, path: webPushPath(record.type, record.payload) });
+  const path = webPushPath(record.type, record.payload);
+  const message = JSON.stringify(fitPush(text, 3993, (fitted) => ({ id: record.id, ...fitted, path })));
   const counts = { sent: 0, removed: 0, failed: 0 };
   for (let offset = 0; offset < data.length; offset += 20) {
     await Promise.all(data.slice(offset, offset + 20).map(async (subscription) => {

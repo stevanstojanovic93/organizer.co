@@ -19,9 +19,11 @@ export function ActivityCard({ item }: { item: FeedItem }) {
       <Pressable role="link" aria-label={item.title} className="rounded-xl active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring">
         <Card className="gap-3">
           <View className="flex-row flex-wrap items-center gap-2">
-            <Badge variant="outline">
-              <Text wrapLongWords>{item.typeName ?? t(`activityTypes:${item.typeKey}.name`, { defaultValue: item.typeKey })}</Text>
-            </Badge>
+            {item.typeKey !== 'freeform' ? (
+              <Badge variant="outline">
+                <Text wrapLongWords>{item.typeName ?? t(`activityTypes:${item.typeKey}.name`, { defaultValue: item.typeKey })}</Text>
+              </Badge>
+            ) : null}
             <Badge variant={item.status === 'confirmed' ? 'default' : 'secondary'}>
               <Text>{t(`activities:status.${item.status}`)}</Text>
             </Badge>
