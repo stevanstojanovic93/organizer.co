@@ -128,5 +128,31 @@
     "add": "Dodaj vrstu",
     "sent": "Predlog je poslat. Dobićeš obaveštenje kad administrator odluči.",
     "added": "Dodato. Sada je dostupno pri objavi aktivnosti."
+  },
+  "copy": {
+    "title": "Kopiraj u drugi termin",
+    "differentTime": "Izaberi drugi datum ili vreme.",
+    "privateHint": "Učesnike možeš pozvati u novu aktivnost nakon objavljivanja."
+  },
+  "recurrence": {
+    "label": "Ponavljanje",
+    "none": "Bez ponavljanja",
+    "daily": "Dnevno",
+    "weekly": "Nedeljno",
+    "monthly": "Mesečno",
+    "weekdays": "Izabranim danima",
+    "count": "Broj termina, uključujući prvi",
+    "invalidCount": "Unesi broj od 2 do {max}.",
+    "startRequired": "Izaberi datum i vreme prvog termina.",
+    "invalidWeekdays": "Izaberi dane u nedelji, uključujući dan prvog termina.",
+    "days": {
+      "0": "Ned",
+      "1": "Pon",
+      "2": "Uto",
+      "3": "Sre",
+      "4": "Čet",
+      "5": "Pet",
+      "6": "Sub"
+    }
   }
 }

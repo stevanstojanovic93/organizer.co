@@ -128,5 +128,31 @@
     "add": "Add type",
     "sent": "Proposal sent. You will be notified when an administrator decides.",
     "added": "Added. It is now available when posting an activity."
+  },
+  "copy": {
+    "title": "Copy to another time",
+    "differentTime": "Choose a different date or time.",
+    "privateHint": "You can invite people to the new activity after you publish it."
+  },
+  "recurrence": {
+    "label": "Repeat",
+    "none": "Does not repeat",
+    "daily": "Daily",
+    "weekly": "Weekly",
+    "monthly": "Monthly",
+    "weekdays": "Selected days",
+    "count": "Number of occurrences, including the first",
+    "invalidCount": "Enter a number from 2 to {max}.",
+    "startRequired": "Choose a date and time for the first occurrence.",
+    "invalidWeekdays": "Select days of the week, including the day of the first occurrence.",
+    "days": {
+      "0": "Sun",
+      "1": "Mon",
+      "2": "Tue",
+      "3": "Wed",
+      "4": "Thu",
+      "5": "Fri",
+      "6": "Sat"
+    }
   }
 }

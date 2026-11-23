@@ -3,6 +3,8 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Card, Input, Text } from '@organizer/ui';
+import { CoverPicker } from '@/components/cover-image';
+import type { CoverInput } from '@/lib/cover-images';
 import { ChoiceChips } from '@/components/choice-chips';
 import { errorMessageKey } from '@/lib/errors';
 import type { TribeInput } from '@/lib/tribes';
@@ -22,6 +24,7 @@ export function TribeForm({
   error?: unknown;
 }) {
   const { t } = useTranslation(['tribes', 'common', 'errors']);
+  const [cover, setCover] = useState<CoverInput>(initial?.cover ?? null);
   const [name, setName] = useState(initial?.name ?? '');
   const [description, setDescription] = useState(initial?.description ?? '');
   const [joinPolicy, setJoinPolicy] = useState<TribeInput['joinPolicy']>(initial?.joinPolicy ?? 'open');
@@ -47,6 +50,7 @@ export function TribeForm({
           aria-label={t('tribes:description')}
         />
       </View>
+      <CoverPicker value={cover} onChange={setCover} disabled={loading} />
       <Text variant="label">{t('tribes:joinPolicyLabel')}</Text>
       <ChoiceChips
         label={t('tribes:joinPolicyLabel')}
@@ -72,7 +76,7 @@ export function TribeForm({
           {t(errorMessageKey(error))}
         </Text>
       ) : null}
-      <Button disabled={!valid} loading={loading} onPress={() => onSubmit({ name, description, joinPolicy, isListed })}>
+      <Button disabled={!valid} loading={loading} onPress={() => onSubmit({ name, description, joinPolicy, isListed, cover })}>
         <Text>{submitLabel}</Text>
       </Button>
     </Card>

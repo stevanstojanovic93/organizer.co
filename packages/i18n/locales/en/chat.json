@@ -1,4 +1,5 @@
 {
+  "dismissKeyboard": "Dismiss keyboard",
   "list": {
     "select": "Select chat",
     "empty": "Join a group or activity to find its chat here.",

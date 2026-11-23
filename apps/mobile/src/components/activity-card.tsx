@@ -1,3 +1,4 @@
+import { CoverImage } from '@/components/cover-image';
 import { Pressable, View } from 'react-native';
 import { Link } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -18,6 +19,7 @@ export function ActivityCard({ item }: { item: FeedItem }) {
     <Link href={{ pathname: '/(app)/activities/[id]', params: { id: item.id } }} asChild>
       <Pressable role="link" aria-label={item.title} className="rounded-xl active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring">
         <Card className="gap-3">
+          <CoverImage cover={item.coverPath} />
           <View className="flex-row flex-wrap items-center gap-2">
             {item.typeKey !== 'freeform' ? (
               <Badge variant="outline">

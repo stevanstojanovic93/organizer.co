@@ -1,3 +1,4 @@
+import { CoverImage } from '@/components/cover-image';
 import { Pressable, View } from 'react-native';
 import { Link } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -69,6 +70,7 @@ function TribeCard({ tribe }: { tribe: TribeListItem }) {
     <Link href={{ pathname: '/(app)/tribes/[id]', params: { id: tribe.id } }} asChild>
       <Pressable role="link" aria-label={tribe.name} className="rounded-xl active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring">
         <Card>
+          <CoverImage cover={tribe.coverPath} />
           <View className="flex-row flex-wrap items-center gap-2">
             <Text variant="h3" className="flex-1">
               {tribe.name}

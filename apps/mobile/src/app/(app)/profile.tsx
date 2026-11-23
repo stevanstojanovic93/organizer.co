@@ -1,14 +1,17 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Image, View } from 'react-native';
-import { Link } from 'expo-router';
+import { Link, useFocusEffect } from 'expo-router';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight, Settings, Shield, Wrench } from 'lucide-react-native';
 
 import { Button, Card, Input, palette, Text } from '@organizer/ui';
 import { ChoiceChips } from '@/components/choice-chips';
+import { EmailSignIn } from '@/components/email-sign-in';
 import { LoadingScreen } from '@/components/loading-screen';
 import { MainScreen } from '@/components/main-screen';
+import { savedAccounts, switchAccount } from '@/lib/accounts';
+import { useAuth } from '@/providers/auth-provider';
 import { useOffices } from '@/lib/admin';
 import { errorMessageKey } from '@/lib/errors';
 import { useMemberships, useMyOrg, useSwitchOrg } from '@/lib/org';
@@ -17,12 +20,14 @@ import { useTheme } from '@/providers/theme-provider';
 
 export default function Profile() {
   const { t } = useTranslation(['settings', 'common', 'errors']);
+  const [adding, setAdding] = useState(false);
   const org = useMyOrg();
   const profile = useMyProfile(org.data?.id);
   const memberships = useMemberships();
   const switchOrg = useSwitchOrg();
   const activeOrgs = (memberships.data ?? []).filter((m) => m.status === 'active');
 
+  if (adding) return <EmailSignIn onClose={() => setAdding(false)} />;
   if (org.isLoading || profile.isLoading || !profile.data?.profile) return <LoadingScreen />;
 
   const role = org.data?.role;
@@ -31,6 +36,7 @@ export default function Profile() {
 
   return (
     <MainScreen title={t('settings:profile.title')} back>
+      <Accounts onAdd={() => setAdding(true)} />
       <ProfilePhoto name={profile.data.profile.display_name} path={profile.data.profile.avatar_path} />
       <ProfileForm
         key={profile.dataUpdatedAt}
@@ -63,6 +69,53 @@ export default function Profile() {
         {isAdmin ? <NavRow href="/(app)/admin" icon={Wrench} label={t('settings:profile.admin')} /> : null}
       </View>
     </MainScreen>
+  );
+}
+
+function Accounts({ onAdd }: { onAdd: () => void }) {
+  const { t } = useTranslation('auth');
+  const { session } = useAuth();
+  const [accounts, setAccounts] = useState<Awaited<ReturnType<typeof savedAccounts>>>([]);
+  const [switching, setSwitching] = useState<string | null>(null);
+  const [error, setError] = useState(false);
+
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setError(false);
+    void savedAccounts().then(
+      (saved) => { if (active) setAccounts(saved); },
+      () => { if (active) setError(true); },
+    );
+    return () => { active = false; };
+  }, []));
+
+  const select = async (id: string) => {
+    if (switching) return;
+    setSwitching(id);
+    setError(false);
+    try {
+      await switchAccount(id);
+    } catch {
+      setError(true);
+    } finally {
+      setSwitching(null);
+    }
+  };
+
+  return (
+    <Card>
+      <Text variant="label">{t('accounts')}</Text>
+      {accounts.filter(({ id }) => id !== session?.user.id).map(({ id, email }) => (
+        <Button key={id} variant="outline" disabled={!!switching} loading={switching === id} onPress={() => void select(id)}>
+          <Text className="min-w-0 flex-1" numberOfLines={1}>{email}</Text>
+          <ChevronRight size={18} />
+        </Button>
+      ))}
+      {error ? <Text role="alert" className="text-destructive">{t('accountError')}</Text> : null}
+      <Button variant="outline" disabled={!!switching} onPress={onAdd}>
+        <Text>{t('addAccount')}</Text>
+      </Button>
+    </Card>
   );
 }
 

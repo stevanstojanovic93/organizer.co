@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
 
 import type { Enums, Tables } from '@organizer/schemas';
+import { coverPath, type CoverInput } from '@/lib/cover-images';
 import { profileNames } from '@/lib/org';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
@@ -13,6 +14,7 @@ export interface TribeListItem {
   id: string;
   name: string;
   description: string | null;
+  coverPath: string | null;
   joinPolicy: Enums<'join_policy'>;
   isListed: boolean;
   members: number | null;
@@ -35,7 +37,7 @@ export function useTribes(orgId: string | undefined) {
     queryFn: async (): Promise<TribeListItem[]> => {
       const query = supabase
         .from('tribes')
-        .select('id, organization_id, name, description, join_policy, is_listed, tribe_members (user_id, role, status)')
+        .select('id, organization_id, name, description, cover_path, join_policy, is_listed, tribe_members (user_id, role, status)')
         .eq('status', 'active')
         .order('name');
       const data = (await ok(orgId
@@ -47,6 +49,7 @@ export function useTribes(orgId: string | undefined) {
           id: t.id,
           name: t.name,
           description: t.description,
+          coverPath: t.cover_path,
           joinPolicy: t.join_policy,
           isListed: t.is_listed,
           members: t.organization_id || mine?.status === 'active'
@@ -135,6 +138,7 @@ function useTribeMutation<TVars>(tribeId: string | undefined, fn: (vars: TVars) 
 }
 
 export interface TribeInput {
+  cover: CoverInput;
   name: string;
   description?: string;
   joinPolicy: Enums<'join_policy'>;
@@ -166,6 +170,7 @@ export function useCreateTribe(orgId: string | undefined) {
         description: input.description?.trim() || null,
         join_policy: input.joinPolicy,
         is_listed: input.isListed,
+        cover_path: await coverPath(input.cover, session!.user.id),
         leader_id: session!.user.id,
       }),
     );
@@ -174,7 +179,8 @@ export function useCreateTribe(orgId: string | undefined) {
 }
 
 export function useUpdateTribe(tribeId: string) {
-  return useTribeMutation(tribeId, (input: TribeInput) =>
+  const { session } = useAuth();
+  return useTribeMutation(tribeId, async (input: TribeInput) =>
     ok(
       supabase
         .from('tribes')
@@ -183,6 +189,7 @@ export function useUpdateTribe(tribeId: string) {
           description: input.description?.trim() || null,
           join_policy: input.joinPolicy,
           is_listed: input.isListed,
+          cover_path: await coverPath(input.cover, session!.user.id),
         })
         .eq('id', tribeId),
     ),

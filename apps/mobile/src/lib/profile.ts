@@ -59,10 +59,10 @@ export function useUpdateProfile(orgId: string | undefined) {
   });
 }
 
-const maxAvatarBytes = 2 * 1024 * 1024;
+export const maxImageBytes = 2 * 1024 * 1024;
 const avatarUrlLifetime = 60 * 60;
 
-function avatarFormat(buffer: ArrayBuffer) {
+export function imageFormat(buffer: ArrayBuffer) {
   const header = new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 12));
   if (header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff) return { extension: 'jpg', contentType: 'image/jpeg' };
   if ([137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => header[index] === byte)) {
@@ -100,10 +100,10 @@ export function useUpdateAvatar() {
       const storage = supabase.storage.from('avatars');
       let newPath: string | null = null;
       if (asset) {
-        if ((asset.fileSize ?? asset.file?.size ?? 0) > maxAvatarBytes) throw new Error('avatar_size');
+        if ((asset.fileSize ?? asset.file?.size ?? 0) > maxImageBytes) throw new Error('avatar_size');
         const bytes = await (asset.file ?? new File(asset.uri)).arrayBuffer();
-        if (bytes.byteLength > maxAvatarBytes) throw new Error('avatar_size');
-        const { extension, contentType } = avatarFormat(bytes);
+        if (bytes.byteLength > maxImageBytes) throw new Error('avatar_size');
+        const { extension, contentType } = imageFormat(bytes);
         newPath = `${me}/${randomUUID()}.${extension}`;
         await ok(storage.upload(newPath, bytes, { contentType }));
       }
