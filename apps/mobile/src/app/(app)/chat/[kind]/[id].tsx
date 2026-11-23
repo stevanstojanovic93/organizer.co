@@ -28,7 +28,7 @@ import {
   type ConversationKind,
 } from '@/lib/chat';
 import { errorMessageKey } from '@/lib/errors';
-import { formatDateTime } from '@/lib/format';
+import { formatChatDay, formatTime, localCalendarDay } from '@/lib/format';
 import { useTribe } from '@/lib/tribes';
 import { useReport } from '@/lib/admin';
 import { useAuth } from '@/providers/auth-provider';
@@ -141,6 +141,7 @@ export default function ChatScreen() {
   }, [composerPanel]);
 
   const visibleMessages = (messages.data ?? []).filter((m) => !m.deleted_at || !m.hiddenForMe);
+  const today = localCalendarDay(new Date());
   const latestVisibleMessageId = visibleMessages.at(-1)?.id;
   const scrollToLatest = useCallback(() => {
     scroll.current?.scrollToEnd({ animated: false });
@@ -230,12 +231,16 @@ export default function ChatScreen() {
                 {messages.error ? (
                   <Text role="alert" className="text-destructive">{t(errorMessageKey(messages.error))}</Text>
                 ) : visibleMessages.length === 0 ? <Text variant="muted">{t('chat:empty')}</Text> : null}
-                {visibleMessages.map((m) => {
+                {visibleMessages.flatMap((m, index) => {
+                  const messageDate = new Date(m.created_at);
+                  const day = localCalendarDay(messageDate);
+                  const previous = visibleMessages[index - 1];
+                  const startsDay = !previous || day !== localCalendarDay(new Date(previous.created_at));
                   const mine = m.author_id === me;
                   const deleted = !!m.deleted_at;
                   const parent = m.reply_to_id ? byId.get(m.reply_to_id) : undefined;
                   const photo = isChatPhoto(m);
-                  const createdAt = Date.parse(m.created_at);
+                  const createdAt = messageDate.getTime();
                   const read = createdAt <= seenThrough;
                   const delivered = read || createdAt <= deliveredThrough;
                   const StatusIcon = delivered ? CheckCheck : Check;
@@ -275,7 +280,16 @@ export default function ChatScreen() {
                       ) : null}
                     </View>
                   );
-                  return (
+                  return [
+                    startsDay ? (
+                      <View key={`day-${day}`} className="my-1 flex-row items-center gap-3">
+                        <View className="h-px flex-1 bg-border" />
+                        <Text role="heading" variant="muted" className="text-xs font-medium">
+                          {formatChatDay(messageDate, today)}
+                        </Text>
+                        <View className="h-px flex-1 bg-border" />
+                      </View>
+                    ) : null,
                     <View key={m.id} onLayout={m.id === latestVisibleMessageId ? scrollToLatest : undefined}
                       className={cn('w-full min-w-0 gap-1', mine ? 'items-end' : 'items-start')}>
                       {!mine ? <Text variant="muted" className="text-xs" wrapLongWords>{m.authorName}</Text> : null}
@@ -338,7 +352,7 @@ export default function ChatScreen() {
                       )}
                       <View className="flex-row items-center gap-1">
                         <Text variant="muted" className={mine ? 'text-xs' : 'text-[11px]'}>
-                          {formatDateTime(m.created_at)}
+                          {formatTime(m.created_at)}
                           {m.edited_at && !deleted ? ` · ${t('chat:edited')}` : ''}
                         </Text>
                         {mine && !deleted ? (
@@ -381,8 +395,8 @@ export default function ChatScreen() {
                           }
                         />
                       ) : null}
-                    </View>
-                  );
+                    </View>,
+                  ];
                 })}
               </ScrollView>
               {composerPanel === 'actions' ? (
