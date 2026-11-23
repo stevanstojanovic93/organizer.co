@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Image, Linking, Modal, Platform, Pressable, View } from 'react-native';
+import { Image, Linking, Modal, Platform, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Button, cn, Text } from '@organizer/ui';
@@ -10,7 +10,7 @@ import { messageLinks } from '@/lib/chat-links';
 import type { ChatMessage } from '@/lib/chat';
 import { supabase } from '@/lib/supabase';
 
-export function ChatMessageContent({ message, mine }: { message: ChatMessage; mine: boolean }) {
+export function ChatMessageContent({ message, mine, onLongPress }: { message: ChatMessage; mine: boolean; onLongPress?: () => void }) {
   const { t } = useTranslation();
   const { attachment_name: name, body, link_preview: preview } = message;
   const color = mine ? 'text-primary-foreground' : 'text-foreground';
@@ -24,19 +24,19 @@ export function ChatMessageContent({ message, mine }: { message: ChatMessage; mi
       {showBody ? (
         <Text className={cn(color, 'web:[overflow-wrap:anywhere]')}>
           {parts.map(({ text, url }, index) => url
-            ? <Text key={index} role="link" className={cn(color, 'underline')} onPress={() => void Linking.openURL(url).catch(() => undefined)}>{text}</Text>
+            ? <Text key={index} role="link" className={cn(color, 'underline')} onLongPress={onLongPress} onPress={() => void Linking.openURL(url).catch(() => undefined)}>{text}</Text>
             : text)}
         </Text>
       ) : null}
       {firstUrl && typeof metadata?.title === 'string' ? (
-        <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(firstUrl).catch(() => undefined)}
+        <SwipePressable accessibilityRole="link" onLongPress={onLongPress} onPress={() => void Linking.openURL(firstUrl).catch(() => undefined)}
           className="gap-1 rounded-lg border border-border bg-card px-3 py-2">
           {typeof metadata.site === 'string' ? <Text variant="muted" className="text-xs" numberOfLines={1}>{metadata.site}</Text> : null}
           <Text className="font-semibold" numberOfLines={2}>{metadata.title}</Text>
           {typeof metadata.description === 'string' ? <Text variant="muted" numberOfLines={3}>{metadata.description}</Text> : null}
-        </Pressable>
+        </SwipePressable>
       ) : null}
-      {name && !isChatPhoto(message) ? <MessageAttachment message={message} name={name} color={color} label={t('chat:downloadAttachment', { name })} /> : null}
+      {name && !isChatPhoto(message) ? <MessageAttachment message={message} name={name} color={color} label={t('chat:downloadAttachment', { name })} onLongPress={onLongPress} /> : null}
     </View>
   );
 }
@@ -53,7 +53,7 @@ async function attachmentUrl(message: ChatMessage, downloadName?: string) {
   return data.signedUrl;
 }
 
-export function ChatPhoto({ message, thumbnail = false }: { message: ChatMessage; thumbnail?: boolean }) {
+export function ChatPhoto({ message, thumbnail = false, onLongPress }: { message: ChatMessage; thumbnail?: boolean; onLongPress?: () => void }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -71,7 +71,7 @@ export function ChatPhoto({ message, thumbnail = false }: { message: ChatMessage
   return (
     <View className="max-w-full gap-1">
       {uri ? (
-        <SwipePressable accessibilityRole="button" accessibilityLabel={t('chat:previewPhoto', { name })} onPress={() => setOpen(true)}>
+        <SwipePressable accessibilityRole="button" accessibilityLabel={t('chat:previewPhoto', { name })} onLongPress={onLongPress} onPress={() => setOpen(true)}>
           <Image source={{ uri }} style={{ width: 232, maxWidth: '100%', height: 174 }} resizeMode="contain"
             onLoad={() => setFailed(false)} onError={() => setFailed(true)} />
         </SwipePressable>
@@ -97,11 +97,12 @@ export function ChatPhoto({ message, thumbnail = false }: { message: ChatMessage
   );
 }
 
-function MessageAttachment({ message, name, color, label }: {
+function MessageAttachment({ message, name, color, label, onLongPress }: {
   message: ChatMessage;
   name: string;
   color: string;
   label: string;
+  onLongPress?: () => void;
 }) {
   const { t } = useTranslation();
   const [downloadError, setDownloadError] = useState(false);
@@ -122,9 +123,9 @@ function MessageAttachment({ message, name, color, label }: {
   };
   return (
     <View className="gap-1">
-      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => void getDownload()}>
+      <SwipePressable accessibilityRole="button" accessibilityLabel={label} onLongPress={onLongPress} onPress={() => void getDownload()}>
         <Text className={cn(color, 'underline web:[overflow-wrap:anywhere]')}>{name}</Text>
-      </Pressable>
+      </SwipePressable>
       {downloadError ? <Text role="alert" className={color}>{t('errors:generic')}</Text> : null}
     </View>
   );
