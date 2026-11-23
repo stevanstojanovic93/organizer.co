@@ -114,9 +114,11 @@ export default function ActivityScreen() {
 
       <View className="gap-2">
         <View className="flex-row flex-wrap items-center gap-2">
-          <Badge variant="outline">
-            <Text wrapLongWords>{data.typeName ?? t(`activityTypes:${data.typeKey}.name`, { defaultValue: data.typeKey })}</Text>
-          </Badge>
+          {data.typeKey !== 'freeform' ? (
+            <Badge variant="outline">
+              <Text wrapLongWords>{data.typeName ?? t(`activityTypes:${data.typeKey}.name`, { defaultValue: data.typeKey })}</Text>
+            </Badge>
+          ) : null}
           <Badge variant={a.status === 'confirmed' ? 'default' : 'secondary'}>
             <Text>{t(`activities:status.${a.status}`)}</Text>
           </Badge>

@@ -188,7 +188,24 @@ An optional note goes with the join. Every host is notified ("joined" or "join r
 
 **Custom activity type.** A full member proposes a type for their org. It starts `pending` and creates an approval for admins. The proposer is notified when it's approved or rejected.
 
-**Notifications.** In-app notifications for every event in this doc; push and email go out through the `send-notification` Edge Function. Each person can turn off types per channel, and never gets notified about their own actions.
+**Push notifications.** The `send-notification` Edge Function sends native (Expo) and browser pushes when a new notification row is inserted and the recipient has push enabled for that event. Grouped membership events send a push on the initial insert. Later events that update the same row refresh the in-app inbox.
+
+| Events that send a push | Information in the push |
+| --- | --- |
+| New chat message in a group or activity | Sender, conversation, full message text, and attachment name when present |
+| Request to join a group or activity | Group or activity name and requester |
+| New member joins a group or new participant joins an activity | Group or activity name and new member or participant |
+| Group join request accepted or declined | Group name and decision |
+| Activity join request accepted or declined | Activity title and decision |
+| Group leadership transferred or a member added directly | Group name and the recipient’s new role or membership |
+| New open activity published in a group | Group name, activity title, and how to join |
+| Private activity invitation, co-host assignment, or waitlist promotion | Activity title and what changed for the recipient |
+| Activity cancelled or removed by a moderator | Activity title and what happened |
+| Group archived by a moderator | Group name and what happened |
+| Proposed activity type approved or rejected | Proposed type name and decision |
+| Activity or group reported | Reported activity or group name and a link to moderation |
+
+Chat text is shortened with an ellipsis only if the serialized push exceeds the provider’s payload limit. The complete message stays available in chat.
 
 ## Private activities
 
