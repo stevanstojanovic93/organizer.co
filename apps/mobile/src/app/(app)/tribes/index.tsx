@@ -68,7 +68,7 @@ function TribeCard({ tribe }: { tribe: TribeListItem }) {
   const { scheme } = useTheme();
   return (
     <Link href={{ pathname: '/(app)/tribes/[id]', params: { id: tribe.id } }} asChild>
-      <Pressable role="link" aria-label={tribe.name} className="rounded-xl active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring">
+      <Pressable role="link" aria-label={tribe.name} className="rounded-lg active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring">
         <Card>
           <CoverImage cover={tribe.coverPath} />
           <View className="flex-row flex-wrap items-center gap-2">

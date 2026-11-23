@@ -5,6 +5,7 @@ import { LoadingScreen } from '@/components/loading-screen';
 import { Onboarding } from '@/components/onboarding';
 import { useMemberships } from '@/lib/org';
 import { useNotificationsRealtime } from '@/lib/notifications';
+import { PresenceProvider } from '@/providers/presence-provider';
 import { QueryProvider } from '@/providers/query-provider';
 import { useAuth } from '@/providers/auth-provider';
 
@@ -21,7 +22,9 @@ export default function AppLayout() {
   if (!session) return <Redirect href={pathname && pathname !== '/' ? { pathname: '/(auth)/sign-in', params: { next: pathname } } : '/(auth)/sign-in'} />;
   return (
     <QueryProvider key={session.user.id}>
-      <SignedIn pathname={pathname} switched={account.switched} />
+      <PresenceProvider userId={session.user.id}>
+        <SignedIn pathname={pathname} switched={account.switched} />
+      </PresenceProvider>
     </QueryProvider>
   );
 }

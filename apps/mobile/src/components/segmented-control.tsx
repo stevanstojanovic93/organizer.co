@@ -28,7 +28,7 @@ export function SegmentedControl<T extends string>({
             role="radio"
             aria-checked={selected}
             onPress={() => onChange(o.value)}
-            className={cn('min-h-touch flex-1 items-center justify-center rounded-md px-3', selected && 'bg-background')}
+            className={cn('min-h-touch flex-1 items-center justify-center rounded-lg px-3', selected && 'bg-background')}
           >
             <Text className={cn('text-sm', selected ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{o.label}</Text>
           </Pressable>

@@ -104,11 +104,16 @@ export function useOrgMembers(orgId: string | undefined) {
 
 /** Display names for a set of user ids (profiles of colleagues are readable by RLS). */
 export async function profileNames(userIds: string[]): Promise<Map<string, string>> {
+  const profiles = await profileSummaries(userIds);
+  return new Map(Array.from(profiles, ([id, profile]) => [id, profile.display_name]));
+}
+
+export async function profileSummaries(userIds: string[]) {
   const unique = [...new Set(userIds)];
-  if (unique.length === 0) return new Map();
-  const { data, error } = await supabase.from('profiles').select('id, display_name').in('id', unique);
+  if (unique.length === 0) return new Map<string, { display_name: string; avatar_path: string | null }>();
+  const { data, error } = await supabase.from('profiles').select('id, display_name, avatar_path').in('id', unique);
   if (error) throw error;
-  return new Map(data.map((p) => [p.id, p.display_name]));
+  return new Map(data.map((profile) => [profile.id, profile]));
 }
 
 /** Whether the organization's plan includes a feature (e.g. 'custom_activity_types'). */

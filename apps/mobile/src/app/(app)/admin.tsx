@@ -201,7 +201,7 @@ function Invites({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
           <Text>{t('settings:admin.createInvite')}</Text>
         </Button>
         {link ? (
-          <View className="gap-1 rounded-md bg-muted p-3">
+          <View className="gap-1 rounded-lg bg-muted p-3">
             <Text variant="small">{t('settings:admin.inviteLink', { email: link.email })}</Text>
             <Text selectable className="text-sm">
               {link.url}

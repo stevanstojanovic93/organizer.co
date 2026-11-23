@@ -74,7 +74,7 @@ export default function ChatsScreen() {
           const card = (
             <Card className={cn('flex-row items-center gap-3', chat.unread && 'border-primary', selecting && checked && 'bg-accent')}>
               {selecting && chat.unread && chat.lastMessage ? <SelectionCheckbox checked={checked} /> : null}
-              <View className="h-11 w-11 items-center justify-center rounded-xl bg-muted">
+              <View className="h-11 w-11 items-center justify-center rounded-lg bg-muted">
                 <Icon size={19} color={palette[scheme].foreground} />
               </View>
               <View className="min-w-0 flex-1 gap-1">
@@ -89,7 +89,7 @@ export default function ChatsScreen() {
               {chat.unread ? <View className="h-2 w-2 rounded-full bg-primary" /> : null}
             </Card>
           );
-          const className = 'rounded-xl active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring';
+          const className = 'rounded-lg active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring';
           if (selecting) {
             const disabled = !chat.unread || !chat.lastMessage || markRead.isPending;
             return (

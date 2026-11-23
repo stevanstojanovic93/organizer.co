@@ -1,5 +1,6 @@
+import { UserAvatar } from '@/components/user-avatar';
 import { useCallback, useState } from 'react';
-import { Image, View } from 'react-native';
+import { View } from 'react-native';
 import { Link, useFocusEffect } from 'expo-router';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +16,7 @@ import { useAuth } from '@/providers/auth-provider';
 import { useOffices } from '@/lib/admin';
 import { errorMessageKey } from '@/lib/errors';
 import { useMemberships, useMyOrg, useSwitchOrg } from '@/lib/org';
-import { useAvatarUrl, useMyProfile, useUpdateAvatar, useUpdateProfile } from '@/lib/profile';
+import { useMyProfile, useUpdateAvatar, useUpdateProfile } from '@/lib/profile';
 import { useTheme } from '@/providers/theme-provider';
 
 export default function Profile() {
@@ -122,7 +123,7 @@ function Accounts({ onAdd }: { onAdd: () => void }) {
 
 function ProfilePhoto({ name, path }: { name: string; path: string | null }) {
   const { t } = useTranslation(['settings', 'errors']);
-  const avatar = useAvatarUrl(path);
+  const { session } = useAuth();
   const update = useUpdateAvatar();
   const [pickerError, setPickerError] = useState(false);
   const [selecting, setSelecting] = useState(false);
@@ -146,13 +147,8 @@ function ProfilePhoto({ name, path }: { name: string; path: string | null }) {
   return (
     <Card>
       <View className="flex-row flex-wrap items-center gap-4">
-        <View className="h-[72px] w-[72px] items-center justify-center overflow-hidden rounded-full border border-border bg-accent">
-          {avatar.data ? (
-            <Image source={{ uri: avatar.data }} className="h-full w-full" resizeMode="cover" accessibilityLabel={t('settings:profile.photo')} />
-          ) : (
-            <Text className="text-xl font-semibold text-accent-foreground">{initials}</Text>
-          )}
-        </View>
+        <UserAvatar userId={session?.user.id ?? ''} path={path} size={72} label={t('settings:profile.photo')}
+          fallback={<Text className="text-xl font-semibold">{initials}</Text>} />
         <View className="min-w-40 flex-1 gap-2">
           <Text variant="label">{t('settings:profile.photo')}</Text>
           <View className="flex-row flex-wrap gap-2">

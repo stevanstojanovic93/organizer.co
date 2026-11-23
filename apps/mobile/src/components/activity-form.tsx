@@ -184,6 +184,7 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
 
       {!existing ? (
         <Card>
+          <CoverPicker value={cover} onChange={setCover} disabled={mutation.isPending} />
           <Text variant="h3">{t('activities:create.chooseType')}</Text>
           {!definition ? <Text variant="muted">{t('activities:create.chooseTypeHint')}</Text> : null}
           <ChoiceChips
@@ -207,7 +208,7 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
         <>
           <Card>
             <Text variant="h3">{t('activities:create.basics')}</Text>
-            <CoverPicker value={cover} onChange={setCover} disabled={mutation.isPending} />
+            {existing ? <CoverPicker value={cover} onChange={setCover} disabled={mutation.isPending} /> : null}
             {type.key === 'freeform' ? <Text variant="muted">{t('activityTypes:freeform.description')}</Text> : null}
             <View className="gap-2">
               <Text variant="label">{t('activities:fields.title')} *</Text>

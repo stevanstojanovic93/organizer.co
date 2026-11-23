@@ -12,7 +12,7 @@ export function Input({ className, invalid, editable = true, ...props }: InputPr
       maxFontSizeMultiplier={1.8}
       aria-invalid={invalid}
       className={cn(
-        'h-11 rounded-[16px] border border-input bg-background px-3 text-base text-foreground placeholder:text-muted-foreground',
+        'h-11 rounded-lg border border-input bg-background px-3 text-base text-foreground placeholder:text-muted-foreground',
         'web:focus-visible:outline-none web:focus-visible:ring-2 web:focus-visible:ring-ring',
         invalid && 'border-destructive',
         !editable && 'opacity-50',

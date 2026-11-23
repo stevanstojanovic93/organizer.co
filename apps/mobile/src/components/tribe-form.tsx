@@ -33,6 +33,7 @@ export function TribeForm({
 
   return (
     <Card>
+      <CoverPicker value={cover} onChange={setCover} disabled={loading} />
       <View className="gap-2">
         <Text variant="label">{t('tribes:name')} *</Text>
         <Input value={name} onChangeText={setName} maxLength={60} aria-label={t('tribes:name')} aria-describedby="group-name-hint" />
@@ -50,7 +51,6 @@ export function TribeForm({
           aria-label={t('tribes:description')}
         />
       </View>
-      <CoverPicker value={cover} onChange={setCover} disabled={loading} />
       <Text variant="label">{t('tribes:joinPolicyLabel')}</Text>
       <ChoiceChips
         label={t('tribes:joinPolicyLabel')}
