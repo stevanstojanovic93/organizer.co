@@ -6,7 +6,7 @@ import { Text, TextClassContext, type TextProps } from './text';
 type Props = ViewProps & { className?: string };
 
 export function Card({ className, ...props }: Props) {
-  return <View className={cn('gap-3 rounded-xl border border-border bg-card p-4 sm:p-5', className)} {...props} />;
+  return <View className={cn('gap-3 rounded-lg border border-border bg-card p-4 sm:p-5', className)} {...props} />;
 }
 
 export function CardHeader({ className, ...props }: Props) {

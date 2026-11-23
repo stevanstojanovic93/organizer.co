@@ -66,7 +66,7 @@ export function ChatPhoto({ message, thumbnail = false }: { message: ChatMessage
   const close = () => setOpen(false);
   const name = message.attachment_name ?? '';
   if (thumbnail) {
-    return uri ? <Image source={{ uri }} style={{ width: 36, height: 36 }} className="rounded" resizeMode="cover" /> : null;
+    return uri ? <Image source={{ uri }} style={{ width: 36, height: 36 }} className="rounded-lg" resizeMode="cover" /> : null;
   }
   return (
     <View className="max-w-full gap-1">

@@ -75,12 +75,12 @@ export function EmailSignIn({ onClose }: { onClose?: () => void }) {
         <Text variant="h1" className="text-center text-4xl">{t(adding ? 'auth:addAccount' : 'auth:title')}</Text>
       </View>
 
-      <Card className="rounded-2xl p-5 sm:p-7">
+      <Card className="rounded-lg p-5 sm:p-7">
         <CardContent className="gap-5">
           {!adding ? <Text variant="h2" className="text-center">{t('auth:signIn')}</Text> : null}
           {sentTo ? (
             <View className="gap-3">
-              <Text role="alert" className="rounded-xl bg-accent p-4 leading-6 text-accent-foreground">
+              <Text role="alert" className="rounded-lg bg-accent p-4 leading-6 text-accent-foreground">
                 {t('auth:checkEmail', { email: sentTo })}
               </Text>
               <Text variant="label" nativeID="code-label">{t('auth:code')}</Text>

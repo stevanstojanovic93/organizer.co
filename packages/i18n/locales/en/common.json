@@ -1,4 +1,8 @@
 {
+  "presence": {
+    "online": "Online",
+    "offline": "Offline"
+  },
   "appName": "Organizer.co",
   "actions": {
     "save": "Save",

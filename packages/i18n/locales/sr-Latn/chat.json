@@ -12,6 +12,7 @@
   "activityInGroup": "Razgovor o aktivnosti · Grupa: {group}",
   "activityWithoutGroup": "Razgovor o aktivnosti · Bez grupe",
   "composerActions": "Opcije poruke",
+  "closeEmojiPicker": "Zatvori izbor emodžija",
   "emojiPicker": "Izaberi emoji",
   "emojiCategories": {
     "faces": "Lica",

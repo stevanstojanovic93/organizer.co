@@ -1,7 +1,7 @@
 begin;
 \ir helpers/fixtures.psql
 
-select plan(11);
+select plan(14);
 select tests.create_user('standalone@example.test');
 
 select is_empty(
@@ -9,6 +9,8 @@ select is_empty(
   'a fresh database has no active predefined groups'
 );
 insert into public.tribes (name, slug) values ('Standalone test group', 'standalone-test-group');
+insert into storage.objects (bucket_id, name)
+values ('avatars', tests.uid('standalone@example.test')::text || '/standalone-avatar.png');
 
 -- Test RLS independently of the API grants installed by the local stack.
 grant select on public.tribes to anon;
@@ -34,7 +36,16 @@ select is_empty(
   format('select user_id from public.tribe_members where tribe_id = %L', :'darts'),
   'a nonmember cannot see the standalone member list'
 );
+select is_empty(
+  $$select name from storage.objects where bucket_id = 'avatars' and name like '%/standalone-avatar.png'$$,
+  'a nonmember cannot read a standalone group member avatar'
+);
 select is(public.join_tribe(:'darts')::text, 'active', 'a user from an organization can also join');
+select results_eq(
+  $$select split_part(name, '/', 2) from storage.objects where bucket_id = 'avatars' and name like '%/standalone-avatar.png'$$,
+  $$values ('standalone-avatar.png'::text)$$,
+  'shared standalone group members can read each other’s avatars'
+);
 select lives_ok(
   format(
     'insert into public.messages (conversation_id, author_id, body) values (%L, auth.uid(), %L)',
@@ -51,6 +62,11 @@ select public.leave_tribe(:'darts');
 select is_empty(
   format('select id from public.messages where conversation_id = %L', :'darts_chat'),
   'leaving revokes access to the chat'
+);
+select tests.login('other@globex.test');
+select is_empty(
+  $$select name from storage.objects where bucket_id = 'avatars' and name like '%/standalone-avatar.png'$$,
+  'leaving revokes access to the former group member avatar'
 );
 
 select * from finish();

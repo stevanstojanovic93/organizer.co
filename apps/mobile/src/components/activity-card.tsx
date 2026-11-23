@@ -17,7 +17,7 @@ export function ActivityCard({ item }: { item: FeedItem }) {
 
   return (
     <Link href={{ pathname: '/(app)/activities/[id]', params: { id: item.id } }} asChild>
-      <Pressable role="link" aria-label={item.title} className="rounded-xl active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring">
+      <Pressable role="link" aria-label={item.title} className="rounded-lg active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring">
         <Card className="gap-3">
           <CoverImage cover={item.coverPath} />
           <View className="flex-row flex-wrap items-center gap-2">

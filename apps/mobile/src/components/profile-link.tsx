@@ -1,31 +1,26 @@
-import { useState } from 'react';
-import { Image, Pressable } from 'react-native';
+import { Pressable } from 'react-native';
 import { Link } from 'expo-router';
-import { UserRound } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 
-import { palette } from '@organizer/ui';
-import { useAvatarUrl, useMyProfile } from '@/lib/profile';
-import { useTheme } from '@/providers/theme-provider';
+import { UserAvatar } from '@/components/user-avatar';
+import { useMyProfile } from '@/lib/profile';
+import { useAuth } from '@/providers/auth-provider';
+import { useIsOnline } from '@/providers/presence-provider';
 
 export function ProfileLink() {
   const { t } = useTranslation('common');
-  const { scheme } = useTheme();
+  const { session } = useAuth();
+  const userId = session?.user.id ?? '';
+  const online = useIsOnline(userId);
   const profile = useMyProfile(undefined);
-  const { data: url } = useAvatarUrl(profile.data?.profile?.avatar_path ?? null);
-  const [failedUrl, setFailedUrl] = useState<string>();
 
   return (
     <Link href="/(app)/profile" asChild>
       <Pressable
-        aria-label={t('nav.profile')}
-        className="h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-border bg-muted active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring"
+        aria-label={`${t('nav.profile')} · ${t(online ? 'presence.online' : 'presence.offline')}`}
+        className="rounded-full active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring"
       >
-        {url && url !== failedUrl ? (
-          <Image source={{ uri: url }} className="h-full w-full" onError={() => setFailedUrl(url)} />
-        ) : (
-          <UserRound size={20} color={palette[scheme].foreground} />
-        )}
+        <UserAvatar userId={userId} path={profile.data?.profile?.avatar_path ?? null} size={44} />
       </Pressable>
     </Link>
   );

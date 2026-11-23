@@ -99,7 +99,7 @@ export default function Inbox() {
                 if (unread) markRead.mutate([selection]);
                 if (target) router.push(target as never);
               }}
-              className="rounded-xl active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring"
+              className="rounded-lg active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring"
             >
               <Card className={cn(unread && 'border-primary', selecting && checked && 'border-primary bg-accent')}>
                 <View className="flex-row items-start gap-2">

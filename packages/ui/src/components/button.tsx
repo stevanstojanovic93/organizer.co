@@ -5,7 +5,7 @@ import { cn } from '../lib/cn';
 import { TextClassContext } from './text';
 
 export const buttonVariants = cva(
-  'flex-row items-center justify-center gap-2 rounded-md min-h-touch web:transition-colors web:focus-visible:outline-none web:focus-visible:ring-2 web:focus-visible:ring-ring',
+  'flex-row items-center justify-center gap-2 rounded-lg min-h-touch web:transition-colors web:focus-visible:outline-none web:focus-visible:ring-2 web:focus-visible:ring-ring',
   {
     variants: {
       variant: {

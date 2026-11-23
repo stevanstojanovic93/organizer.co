@@ -1,12 +1,15 @@
-import { useState } from 'react';
-import { Image, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Image, Pressable, View } from 'react-native';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { useTranslation } from 'react-i18next';
 
-import { Button, Text } from '@organizer/ui';
+import { ImagePlus } from 'lucide-react-native';
+
+import { Button, palette, Text } from '@organizer/ui';
+import { useTheme } from '@/providers/theme-provider';
 import { useCoverUrl, type CoverInput } from '@/lib/cover-images';
 
-export function CoverImage({ cover }: { cover: CoverInput }) {
+export function CoverImage({ cover, fallback = null }: { cover: CoverInput; fallback?: ReactNode }) {
   const { t } = useTranslation('common');
   const url = useCoverUrl(typeof cover === 'string' ? cover : null);
   const uri = typeof cover === 'string' ? url.data : cover?.uri;
@@ -17,7 +20,7 @@ export function CoverImage({ cover }: { cover: CoverInput }) {
       className="aspect-video w-full rounded-lg"
       resizeMode="cover"
     />
-  ) : null;
+  ) : fallback;
 }
 
 export function CoverPicker({ value, onChange, disabled }: {
@@ -26,6 +29,7 @@ export function CoverPicker({ value, onChange, disabled }: {
   disabled?: boolean;
 }) {
   const { t } = useTranslation(['common', 'settings']);
+  const { scheme } = useTheme();
   const [selecting, setSelecting] = useState(false);
   const [error, setError] = useState(false);
   const select = async () => {
@@ -43,17 +47,27 @@ export function CoverPicker({ value, onChange, disabled }: {
 
   return (
     <View className="gap-2">
-      <CoverImage cover={value} />
-      <View className="flex-row flex-wrap gap-2">
-        <Button variant="outline" disabled={disabled} loading={selecting} onPress={() => void select()}>
+      <CoverImage cover={value} fallback={
+        <Pressable
+          role="button"
+          disabled={disabled || selecting}
+          onPress={() => void select()}
+          className="aspect-video w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-muted active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring"
+        >
+          <ImagePlus size={24} color={palette[scheme].mutedForeground} />
           <Text>{t(value ? 'common:cover.change' : 'common:cover.add')}</Text>
-        </Button>
-        {value ? (
+        </Pressable>
+      } />
+      {value ? (
+        <View className="flex-row flex-wrap gap-2">
+          <Button variant="outline" disabled={disabled} loading={selecting} onPress={() => void select()}>
+            <Text>{t('common:cover.change')}</Text>
+          </Button>
           <Button variant="ghost" disabled={disabled || selecting} onPress={() => { setError(false); onChange(null); }}>
             <Text>{t('common:cover.remove')}</Text>
           </Button>
-        ) : null}
-      </View>
+        </View>
+      ) : null}
       {error ? <Text role="alert" className="text-destructive">{t('settings:profile.photoError')}</Text> : null}
     </View>
   );

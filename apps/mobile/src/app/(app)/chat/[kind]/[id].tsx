@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, CheckCheck, ImagePlus, KeyboardOff, Paperclip, Plus, Send, Smile, X } from 'lucide-react-native';
 
 import { Button, cn, Input, palette, Text } from '@organizer/ui';
+import { UserAvatar } from '@/components/user-avatar';
 import { SwipeActions } from '@/components/swipe-actions';
 import { ChatMessageContent, ChatPhoto, isChatPhoto } from '@/components/chat-message-content';
 import { BottomNav } from '@/components/bottom-nav';
@@ -251,15 +252,15 @@ export default function ChatScreen() {
                       {!photo || parent || m.body !== m.attachment_name ? (
                         <View
                           className={cn(
-                            'relative min-w-0 max-w-full rounded-2xl px-4 py-2.5',
-                            mine ? 'mr-2 rounded-br-md bg-primary' : 'ml-2 rounded-bl-md bg-muted',
+                            'relative min-w-0 max-w-full rounded-lg px-4 py-2.5',
+                            mine ? 'mr-2 bg-primary' : 'ml-2 bg-muted',
                           )}
                         >
                           <View
                             pointerEvents="none"
                             aria-hidden
                             className={cn(
-                              'absolute bottom-2 h-3 w-3 rotate-45 rounded-sm',
+                              'absolute bottom-4 h-3 w-3 rotate-45 rounded-sm',
                               mine ? '-right-1 bg-primary' : '-left-1 bg-muted',
                             )}
                           />
@@ -292,7 +293,10 @@ export default function ChatScreen() {
                     ) : null,
                     <View key={m.id} onLayout={m.id === latestVisibleMessageId ? scrollToLatest : undefined}
                       className={cn('w-full min-w-0 gap-1', mine ? 'items-end' : 'items-start')}>
-                      {!mine ? <Text variant="muted" className="text-xs" wrapLongWords>{m.authorName}</Text> : null}
+                      <View className="max-w-full flex-row items-center gap-1.5">
+                        <UserAvatar userId={m.author_id} path={m.authorAvatarPath} size={18} label={m.authorName} />
+                        {!mine ? <Text variant="muted" className="min-w-0 shrink text-xs" wrapLongWords>{m.authorName}</Text> : null}
+                      </View>
                       {deleted ? (
                         <SwipeActions busy={hide.isPending} actions={[{
                           label: t('chat:hideDeleted'),
@@ -404,7 +408,7 @@ export default function ChatScreen() {
                   onPointerDown={isWeb && composerFocused ? keepComposerFocused : undefined}
                 >
                   <View pointerEvents="box-none" className="w-full max-w-2xl px-3">
-                    <View className="w-60 max-w-full gap-1 rounded-[16px] border border-border bg-popover p-1 shadow-lg">
+                    <View className="w-60 max-w-full gap-1 rounded-lg border border-border bg-popover p-1 shadow-lg">
                       {!editing ? (
                         <>
                           <Button variant="ghost" className="h-auto justify-start px-3 py-2" disabled={isSubmitting || picking}
@@ -470,31 +474,36 @@ export default function ChatScreen() {
               ) : null}
               {composerPanel === 'emoji' ? (
                 <View
-                  className="gap-2 rounded-xl border border-border bg-background p-2"
+                  className="gap-2 rounded-lg border border-border bg-background p-2"
                 >
-                  <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false}>
-                    <View role="radiogroup" aria-label={t('chat:emojiPicker')} className="flex-row gap-1">
-                      {emojiCategories.map((category) => {
-                        const selected = emojiCategory === category;
-                        return (
-                          <Pressable
-                            key={category}
-                            role="radio"
-                            aria-checked={selected}
-                            onPress={() => setEmojiCategory(category)}
-                            className={cn(
-                              'min-h-7 justify-center rounded-full px-2 web:focus-visible:ring-2 web:focus-visible:ring-ring',
-                              selected ? 'bg-primary' : 'bg-muted',
-                            )}
-                          >
-                            <Text className={cn('text-xs font-medium', selected && 'text-primary-foreground')}>
-                              {t(`chat:emojiCategories.${category}`)}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </ScrollView>
+                  <View className="flex-row items-center gap-1">
+                    <ScrollView className="min-w-0 flex-1" horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false}>
+                      <View role="radiogroup" aria-label={t('chat:emojiPicker')} className="flex-row gap-1">
+                        {emojiCategories.map((category) => {
+                          const selected = emojiCategory === category;
+                          return (
+                            <Pressable
+                              key={category}
+                              role="radio"
+                              aria-checked={selected}
+                              onPress={() => setEmojiCategory(category)}
+                              className={cn(
+                                'min-h-7 justify-center rounded-full px-2 web:focus-visible:ring-2 web:focus-visible:ring-ring',
+                                selected ? 'bg-primary' : 'bg-muted',
+                              )}
+                            >
+                              <Text className={cn('text-xs font-medium', selected && 'text-primary-foreground')}>
+                                {t(`chat:emojiCategories.${category}`)}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </ScrollView>
+                    <Button size="icon" variant="ghost" aria-label={t('chat:closeEmojiPicker')} onPress={() => setComposerPanel(null)}>
+                      <X size={18} color={palette[scheme].foreground} />
+                    </Button>
+                  </View>
                   <ScrollView
                     key={emojiCategory}
                     className="max-h-40"
@@ -524,7 +533,7 @@ export default function ChatScreen() {
                 <Button
                   variant="outline"
                   size="icon"
-                  className="rounded-[16px]"
+                  className="rounded-lg"
                   aria-label={t('chat:composerActions')}
                   aria-expanded={composerPanel === 'actions'}
                   onPress={() => setComposerPanel((panel) => panel === 'actions' ? null : 'actions')}
@@ -561,7 +570,7 @@ export default function ChatScreen() {
                   } : undefined}
                   submitBehavior="newline"
                 />
-                <Button size="icon" className="rounded-[16px]" aria-label={t('chat:send')} disabled={!canSubmit || picking} loading={isSubmitting} onPress={submit}>
+                <Button size="icon" className="rounded-lg" aria-label={t('chat:send')} disabled={!canSubmit || picking} loading={isSubmitting} onPress={submit}>
                   {isSubmitting ? null : <Send size={18} color={palette[scheme].primaryForeground} />}
                 </Button>
               </View>

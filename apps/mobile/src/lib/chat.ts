@@ -7,7 +7,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import type { Tables } from '@organizer/schemas';
 import { attachmentPath, chatAttachmentBucket, type ChatAttachment } from '@/lib/chat-attachments';
 import { fetchChatLinkPreview } from '@/lib/chat-links';
-import { profileNames } from '@/lib/org';
+import { profileSummaries } from '@/lib/org';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 
@@ -15,6 +15,7 @@ export type ConversationKind = 'tribe' | 'activity';
 
 export interface ChatMessage extends Tables<'messages'> {
   authorName: string;
+  authorAvatarPath: string | null;
   hiddenForMe: boolean;
 }
 
@@ -183,13 +184,14 @@ export function useMessages(conversationId: string | undefined) {
             .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(200),
         )) ?? [];
       const latest = rows[0];
-      const [names] = await Promise.all([
-        profileNames(rows.map((r) => r.author_id)),
+      const [profiles] = await Promise.all([
+        profileSummaries(rows.map((r) => r.author_id)),
         acknowledgeDelivery(latest ? [latest.id] : []),
       ]);
       return rows.reverse().map(({ hidden_deleted_messages: hidden, ...message }) => ({
         ...message,
-        authorName: names.get(message.author_id) ?? '?',
+        authorName: profiles.get(message.author_id)?.display_name ?? '?',
+        authorAvatarPath: profiles.get(message.author_id)?.avatar_path ?? null,
         hiddenForMe: hidden.length > 0,
       }));
     },

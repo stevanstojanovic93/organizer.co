@@ -122,6 +122,9 @@ export function useUpdateAvatar() {
       }
       if (oldPath?.startsWith(`${me}/`)) await storage.remove([oldPath]);
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: ['my-profile', me] }),
+    onSettled: () => Promise.all([
+      qc.invalidateQueries({ queryKey: ['my-profile', me] }),
+      qc.invalidateQueries({ queryKey: ['messages'] }),
+    ]),
   });
 }

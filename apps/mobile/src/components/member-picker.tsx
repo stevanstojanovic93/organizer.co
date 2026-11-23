@@ -36,7 +36,7 @@ export function MemberPicker({
   return (
     <View className="gap-2">
       <Input value={query} onChangeText={setQuery} placeholder={t('common:search')} aria-label={t('common:search')} autoCapitalize="none" />
-      <View className="overflow-hidden rounded-md border border-border">
+      <View className="overflow-hidden rounded-lg border border-border">
         {visible.length === 0 ? (
           <Text variant="muted" className="p-3">
             {t('common:noResults')}
@@ -54,7 +54,7 @@ export function MemberPicker({
               >
                 <View
                   className={cn(
-                    'h-5 w-5 items-center justify-center rounded border',
+                    'h-5 w-5 items-center justify-center rounded-lg border',
                     checked ? 'border-primary bg-primary' : 'border-input bg-background',
                   )}
                 >
