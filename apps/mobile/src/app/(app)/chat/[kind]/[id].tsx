@@ -7,7 +7,7 @@ import { Check, CheckCheck, ImagePlus, KeyboardOff, Paperclip, Plus, Send, Smile
 
 import { Button, cn, Input, palette, Text } from '@organizer/ui';
 import { UserAvatar } from '@/components/user-avatar';
-import { SwipeActions } from '@/components/swipe-actions';
+import { SwipeActions, SwipePressable } from '@/components/swipe-actions';
 import { ChatMessageContent, ChatPhoto, isChatPhoto } from '@/components/chat-message-content';
 import { BottomNav } from '@/components/bottom-nav';
 import { LoadingScreen } from '@/components/loading-screen';
@@ -86,6 +86,7 @@ export default function ChatScreen() {
   const [composerHeight, setComposerHeight] = useState(composerMinHeight);
   const [composerPanel, setComposerPanel] = useState<'actions' | 'emoji' | null>(null);
   const [emojiCategory, setEmojiCategory] = useState<keyof typeof composerEmojis>('faces');
+  const [messageMenuId, setMessageMenuId] = useState<string | null>(null);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [editing, setEditing] = useState<ChatMessage | null>(null);
   const [reporting, setReporting] = useState<ChatMessage | null>(null);
@@ -133,13 +134,16 @@ export default function ChatScreen() {
   }, [composerFocused]);
 
   useEffect(() => {
-    if (!isWeb || composerPanel !== 'actions') return;
+    if (!isWeb || (composerPanel !== 'actions' && !messageMenuId)) return;
     const dismissActions = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setComposerPanel(null);
+      if (event.key === 'Escape') {
+        if (messageMenuId) setMessageMenuId(null);
+        else setComposerPanel(null);
+      }
     };
     window.addEventListener('keydown', dismissActions);
     return () => window.removeEventListener('keydown', dismissActions);
-  }, [composerPanel]);
+  }, [composerPanel, messageMenuId]);
 
   const visibleMessages = (messages.data ?? []).filter((m) => !m.deleted_at || !m.hiddenForMe);
   const today = localCalendarDay(new Date());
@@ -204,13 +208,20 @@ export default function ChatScreen() {
 
   const error = send.error ?? edit.error ?? del.error ?? hide.error;
 
+  const replyToMessage = (message: ChatMessage) => {
+    setReplyTo(message);
+    setEditing(null);
+    composer.current?.focus();
+  };
+
+  const messageMenu = visibleMessages.find((message) => message.id === messageMenuId && !message.deleted_at);
   return (
     <SafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-background">
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={isWeb && composerFocused ? { paddingBottom: webKeyboardInset } : undefined}
       >
         <View className="w-full max-w-2xl self-center px-5 pt-4 sm:px-8">
-          <SubHeader title={title ?? t('chat:title')} subtitle={subtitle} fallback="/chats" />
+          <SubHeader title={title ?? t('chat:title')} subtitle={subtitle} fallback="/chats" showProfile={false} />
         </View>
         {(conversation.isLoading || messages.isLoading) ? <LoadingScreen /> : !conversationId ? (
           <View className="w-full max-w-2xl flex-1 self-center px-5 py-6">
@@ -246,9 +257,13 @@ export default function ChatScreen() {
                   const delivered = read || createdAt <= deliveredThrough;
                   const StatusIcon = delivered ? CheckCheck : Check;
                   const status = read ? 'read' : delivered ? 'delivered' : 'sent';
+                  const openMessageMenu = () => {
+                    setComposerPanel(null);
+                    setMessageMenuId(m.id);
+                  };
                   const bubble = (
                     <View className="gap-1">
-                      {photo ? <ChatPhoto message={m} /> : null}
+                      {photo ? <ChatPhoto message={m} onLongPress={openMessageMenu} /> : null}
                       {!photo || parent || m.body !== m.attachment_name ? (
                         <View
                           className={cn(
@@ -276,10 +291,20 @@ export default function ChatScreen() {
                             <Text className={cn('italic opacity-70', mine ? 'text-primary-foreground' : 'text-foreground')}>
                               {t('chat:deleted')}
                             </Text>
-                          ) : <ChatMessageContent message={m} mine={mine} />}
+                          ) : <ChatMessageContent message={m} mine={mine} onLongPress={openMessageMenu} />}
                         </View>
                       ) : null}
                     </View>
+                  );
+                  const interactiveBubble = (
+                    <SwipePressable
+                      className={cn('max-w-[85%]', mine ? 'self-end' : 'self-start')}
+                      onLongPress={openMessageMenu}
+                      accessibilityActions={[{ name: 'longpress', label: t('chat:messageActions') }]}
+                      onAccessibilityAction={openMessageMenu}
+                    >
+                      {bubble}
+                    </SwipePressable>
                   );
                   return [
                     startsDay ? (
@@ -294,7 +319,7 @@ export default function ChatScreen() {
                     <View key={m.id} onLayout={m.id === latestVisibleMessageId ? scrollToLatest : undefined}
                       className={cn('w-full min-w-0 gap-1', mine ? 'items-end' : 'items-start')}>
                       <View className="max-w-full flex-row items-center gap-1.5">
-                        <UserAvatar userId={m.author_id} path={m.authorAvatarPath} size={18} label={m.authorName} />
+                        <UserAvatar userId={m.author_id} path={m.authorAvatarPath} size={28} presenceSize={7} label={m.authorName} />
                         {!mine ? <Text variant="muted" className="min-w-0 shrink text-xs" wrapLongWords>{m.authorName}</Text> : null}
                       </View>
                       {deleted ? (
@@ -307,19 +332,6 @@ export default function ChatScreen() {
                         </SwipeActions>
                       ) : mine ? (
                         <SwipeActions busy={del.isPending} actions={[
-                          { label: t('chat:reply'), run: () => {
-                            setReplyTo(m);
-                            setEditing(null);
-                            composer.current?.focus();
-                          } },
-                          { label: t('chat:edit'), run: () => {
-                            setEditing(m);
-                            setAttachment(null);
-                            setAttachmentError(false);
-                            setReplyTo(null);
-                            setText(m.body);
-                            composer.current?.focus();
-                          } },
                           { label: t('chat:delete'), destructive: true, run: () => del.mutate(m.id, {
                             onSuccess: () => {
                               if (editing?.id === m.id) {
@@ -330,28 +342,12 @@ export default function ChatScreen() {
                             },
                           }) },
                         ]}>
-                          <View className="max-w-[85%] self-end">{bubble}</View>
+                          {interactiveBubble}
                         </SwipeActions>
                       ) : (
-                        <SwipeActions direction="right" busy={report.isPending || userReport.isPending} actions={[
-                          { label: t('chat:reply'), run: () => {
-                            setReplyTo(m);
-                            setEditing(null);
-                            composer.current?.focus();
-                          } },
-                          { label: t('chat:reportMessage'), run: () => {
-                            report.reset();
-                            setReason('');
-                            setReporting(m);
-                            setReportingMessageId(null);
-                          } },
-                          ...(organizationId ? [{ label: t('common:report.person'), run: () => {
-                            userReport.reset();
-                            setReporting(null);
-                            setReportingMessageId(m.id);
-                          } }] : []),
-                        ]}>
-                          <View className="max-w-[85%] self-start">{bubble}</View>
+                        <SwipeActions direction="right" busy={false} onOpen={() => replyToMessage(m)}
+                          actions={[{ label: t('chat:reply'), run: () => replyToMessage(m) }]}>
+                          {interactiveBubble}
                         </SwipeActions>
                       )}
                       <View className="flex-row items-center gap-1">
@@ -403,6 +399,65 @@ export default function ChatScreen() {
                   ];
                 })}
               </ScrollView>
+              {messageMenu ? (
+                <View className="absolute inset-0 z-20 items-center justify-center px-5">
+                  <Pressable className="absolute inset-0 bg-black/20" accessible={false}
+                    onPointerDown={isWeb ? () => setMessageMenuId(null) : undefined}
+                    onPress={isWeb ? undefined : () => setMessageMenuId(null)} />
+                  <View className="w-60 max-w-full gap-1 rounded-lg border border-border bg-popover p-1 shadow-lg"
+                    accessibilityViewIsModal>
+                    {messageMenu.author_id === me ? (
+                      <>
+                        <Button variant="ghost" className="h-auto justify-start px-3 py-2" onPress={() => {
+                          setMessageMenuId(null);
+                          replyToMessage(messageMenu);
+                        }}>
+                          <Text>{t('chat:reply')}</Text>
+                        </Button>
+                        <Button variant="ghost" className="h-auto justify-start px-3 py-2" onPress={() => {
+                          setMessageMenuId(null);
+                          setEditing(messageMenu);
+                          setAttachment(null);
+                          setAttachmentError(false);
+                          setReplyTo(null);
+                          setText(messageMenu.body);
+                          composer.current?.focus();
+                        }}>
+                          <Text>{t('chat:edit')}</Text>
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <Button variant="ghost" className="h-auto justify-start px-3 py-2" disabled={report.isPending}
+                          onPress={() => {
+                            setMessageMenuId(null);
+                            report.reset();
+                            setReason('');
+                            setReporting(messageMenu);
+                            setReportingMessageId(null);
+                          }}>
+                          <Text>{t('chat:reportMessage')}</Text>
+                        </Button>
+                        {organizationId ? (
+                          <Button variant="ghost" className="h-auto justify-start px-3 py-2" disabled={userReport.isPending}
+                            onPress={() => {
+                              setMessageMenuId(null);
+                              userReport.reset();
+                              setReporting(null);
+                              setReportingMessageId(messageMenu.id);
+                            }}>
+                            <Text>{t('common:report.person')}</Text>
+                          </Button>
+                        ) : null}
+                      </>
+                    )}
+                    <Button variant="ghost" className="h-auto justify-start px-3 py-2"
+                      onPress={() => setMessageMenuId(null)}>
+                      <Text>{t('common:actions.cancel')}</Text>
+                    </Button>
+                  </View>
+                </View>
+              ) : null}
               {composerPanel === 'actions' ? (
                 <View pointerEvents="box-none" className="absolute inset-0 z-10 items-center justify-end pb-2"
                   onPointerDown={isWeb && composerFocused ? keepComposerFocused : undefined}

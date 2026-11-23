@@ -67,7 +67,7 @@ export default function ActivityScreen() {
   const canChat = me.isHost || me.status === 'going';
   const active = me.status === 'going' || me.status === 'waitlisted' || me.status === 'requested';
   const location = a.location as { kind?: string; name?: string } | null;
-  const mutationError = join.error ?? leave.error ?? decide.error;
+  const mutationError = join.error ?? leave.error ?? decide.error ?? remove.error;
   const reportPerson = org.data
     ? {
         currentUserId: me.userId,
@@ -211,7 +211,7 @@ export default function ActivityScreen() {
 
       {me.isMainHost && !closed ? <CoHosts data={data} /> : null}
 
-      {me.isMainHost ? (
+      {a.host_id === me.userId ? (
         <ConfirmButton
           triggerVariant="destructive"
           onConfirm={() => remove.mutate(undefined, { onSuccess: () => router.replace('/') })}

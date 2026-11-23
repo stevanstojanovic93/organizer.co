@@ -59,11 +59,11 @@ export function CoverPicker({ value, onChange, disabled }: {
         </Pressable>
       } />
       {value ? (
-        <View className="flex-row flex-wrap gap-2">
-          <Button variant="outline" disabled={disabled} loading={selecting} onPress={() => void select()}>
+        <View className="flex-row gap-2">
+          <Button className="flex-1" size="sm" variant="outline" disabled={disabled} loading={selecting} onPress={() => void select()}>
             <Text>{t('common:cover.change')}</Text>
           </Button>
-          <Button variant="ghost" disabled={disabled || selecting} onPress={() => { setError(false); onChange(null); }}>
+          <Button className="flex-1" size="sm" variant="ghost" disabled={disabled || selecting} onPress={() => { setError(false); onChange(null); }}>
             <Text>{t('common:cover.remove')}</Text>
           </Button>
         </View>

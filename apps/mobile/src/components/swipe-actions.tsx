@@ -9,30 +9,33 @@ import { useTheme } from '@/providers/theme-provider';
 // Gesture Handler sets touch-action inline on web, so the row's CSS must take precedence.
 const SwipeableRow = remapProps(Swipeable, { className: 'containerStyle' });
 
-type Action = { label: string; run: () => void; destructive?: boolean };
+type SwipeAction = { label: string; run: () => void; destructive?: boolean };
 
 const SwipePressContext = createContext<{
   onPressIn: () => void;
   canPress: () => boolean;
 } | null>(null);
 
-export function SwipePressable({ onPress, onPressIn, ...props }: ComponentProps<typeof Pressable>) {
+export function SwipePressable({ onPress, onPressIn, onLongPress, ...props }: ComponentProps<typeof Pressable>) {
   const guard = useContext(SwipePressContext);
   return (
     <Pressable {...props}
       onPressIn={(event) => { guard?.onPressIn(); onPressIn?.(event); }}
+      onLongPress={onLongPress ? (event) => { if (!guard || guard.canPress()) onLongPress(event); } : undefined}
       onPress={(event) => { if (!guard || guard.canPress()) onPress?.(event); }}
     />
   );
 }
 
-export function SwipeActions({ children, actions, busy, direction = 'left' }: {
+export function SwipeActions({ children, actions, busy, direction = 'left', onOpen }: {
   children: ReactNode;
-  actions: Action[];
+  actions: SwipeAction[];
+  onOpen?: () => void;
   busy: boolean;
   direction?: 'left' | 'right';
 }) {
   const { scheme } = useTheme();
+  const swipeRef = useRef<SwipeableMethods>(null);
   const dragged = useRef(false);
   const open = useRef(false);
   const blockPress = () => { dragged.current = true; };
@@ -40,7 +43,7 @@ export function SwipeActions({ children, actions, busy, direction = 'left' }: {
     <View className="flex-row items-center gap-1 px-1">
       {actions.map(({ label, run, destructive }) => (
         <Button key={label} variant={destructive ? 'destructive' : 'outline'} size="sm" disabled={busy}
-          onFocus={() => direction === 'left' ? swipe.openRight() : swipe.openLeft()}
+          onFocus={onOpen ? undefined : () => direction === 'left' ? swipe.openRight() : swipe.openLeft()}
           onPress={() => { swipe.close(); run(); }}>
           <Text>{label}</Text>
         </Button>
@@ -50,6 +53,7 @@ export function SwipeActions({ children, actions, busy, direction = 'left' }: {
 
   return (
     <SwipeableRow
+      ref={swipeRef}
       className="web:![touch-action:pan-y_pinch-zoom]"
       containerStyle={{ width: '100%' }}
       childrenContainerStyle={{ backgroundColor: palette[scheme].background }}
@@ -61,6 +65,10 @@ export function SwipeActions({ children, actions, busy, direction = 'left' }: {
       onSwipeableOpenStartDrag={blockPress}
       onSwipeableCloseStartDrag={blockPress}
       onSwipeableWillOpen={() => { open.current = true; }}
+      onSwipeableOpen={onOpen ? () => {
+        swipeRef.current?.close();
+        onOpen();
+      } : undefined}
       onSwipeableClose={() => { open.current = false; }}
       renderRightActions={direction === 'left' ? renderActions : undefined}
       renderLeftActions={direction === 'right' ? renderActions : undefined}

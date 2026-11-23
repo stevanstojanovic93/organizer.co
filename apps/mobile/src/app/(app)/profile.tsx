@@ -146,25 +146,23 @@ function ProfilePhoto({ name, path }: { name: string; path: string | null }) {
 
   return (
     <Card>
-      <View className="flex-row flex-wrap items-center gap-4">
+      <View className="flex-row items-center gap-4">
         <UserAvatar userId={session?.user.id ?? ''} path={path} size={72} label={t('settings:profile.photo')}
           fallback={<Text className="text-xl font-semibold">{initials}</Text>} />
-        <View className="min-w-40 flex-1 gap-2">
-          <Text variant="label">{t('settings:profile.photo')}</Text>
-          <View className="flex-row flex-wrap gap-2">
-            <Button size="sm" variant="outline" loading={selecting || update.isPending} onPress={() => void choosePhoto()}>
-              <Text>{t(path ? 'settings:profile.changePhoto' : 'settings:profile.addPhoto')}</Text>
-            </Button>
-            {path ? (
-              <Button size="sm" variant="ghost" disabled={selecting || update.isPending} onPress={() => {
-                setPickerError(false);
-                update.mutate(null);
-              }}>
-                <Text>{t('settings:profile.removePhoto')}</Text>
-              </Button>
-            ) : null}
-          </View>
-        </View>
+        <Text variant="label" className="flex-1">{t('settings:profile.photo')}</Text>
+      </View>
+      <View className="flex-row gap-2">
+        <Button className="flex-1" size="sm" variant="outline" loading={selecting || update.isPending} onPress={() => void choosePhoto()}>
+          <Text>{t(path ? 'settings:profile.changePhoto' : 'settings:profile.addPhoto')}</Text>
+        </Button>
+        {path ? (
+          <Button className="flex-1" size="sm" variant="ghost" disabled={selecting || update.isPending} onPress={() => {
+            setPickerError(false);
+            update.mutate(null);
+          }}>
+            <Text>{t('settings:profile.removePhoto')}</Text>
+          </Button>
+        ) : null}
       </View>
       {pickerError || update.error ? (
         <Text role="alert" className="text-sm text-destructive">

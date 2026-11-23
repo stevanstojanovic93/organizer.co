@@ -2,7 +2,7 @@
 begin;
 \ir helpers/fixtures.psql
 
-select plan(20);
+select plan(26);
 
 -- 1. Raising capacity promotes the waitlist ---------------------------------------------
 select tests.login('mem1@acme.test');
@@ -62,6 +62,33 @@ select throws_ok($$select public.archive_tribe('00000000-0000-7000-8000-0000000a
 insert into public.reports (organization_id, subject_type, subject_id, reporter_id, reason)
 values ('00000000-0000-7000-8000-00000000a001', 'tribe', '00000000-0000-7000-8000-0000000a0803', tests.uid('mod@acme.test'), 'spam');
 select lives_ok($$select public.archive_tribe('00000000-0000-7000-8000-0000000a0803', 'spam')$$, 'a moderator archives a reported tribe');
+
+select tests.login('mod@acme.test');
+insert into public.tribes (id, organization_id, name, slug, leader_id, created_by)
+values ('00000000-0000-7000-8000-0000000a0805', '00000000-0000-7000-8000-00000000a001', 'Transferred group', 'transferred',
+  auth.uid(), tests.uid('mem2@acme.test'));
+select is((select created_by from public.tribes where slug = 'transferred'), auth.uid(),
+  'the group records its creator from the authenticated insert');
+select tests.login('admin@acme.test');
+select public.join_tribe('00000000-0000-7000-8000-0000000a0805');
+select tests.login('mod@acme.test');
+select public.transfer_tribe_leadership('00000000-0000-7000-8000-0000000a0805', tests.uid('admin@acme.test'));
+select tests.login('admin@acme.test');
+select throws_ok($$update public.tribes set created_by = auth.uid() where slug = 'transferred'$$,
+  '42501', null, 'the new leader cannot claim creatorship');
+select throws_ok($$update public.tribes set status = 'archived' where slug = 'transferred'$$,
+  '42501', null, 'the new leader cannot bypass deletion checks through a direct update');
+select throws_ok($$select public.archive_tribe('00000000-0000-7000-8000-0000000a0805')$$,
+  '42501', null, 'transferring leadership does not transfer deletion rights');
+select tests.login('mod@acme.test');
+select lives_ok($$select public.archive_tribe('00000000-0000-7000-8000-0000000a0805')$$,
+  'the original creator can delete a group after transferring leadership');
+
+select tests.login('mem1@acme.test');
+insert into public.tribes (id, organization_id, name, slug, leader_id)
+values ('00000000-0000-7000-8000-0000000a0806', '00000000-0000-7000-8000-00000000a001', 'Member group', 'member-group', auth.uid());
+select lives_ok($$select public.archive_tribe('00000000-0000-7000-8000-0000000a0806')$$,
+  'a member can delete their own group');
 
 -- 5. Domain verification adds earlier sign-ups -----------------------------------------------
 reset role;
