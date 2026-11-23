@@ -74,6 +74,7 @@ export default function Profile() {
 
 function Accounts({ onAdd }: { onAdd: () => void }) {
   const { t } = useTranslation('auth');
+  const { scheme } = useTheme();
   const { session } = useAuth();
   const [accounts, setAccounts] = useState<Awaited<ReturnType<typeof savedAccounts>>>([]);
   const [switching, setSwitching] = useState<string | null>(null);
@@ -108,7 +109,7 @@ function Accounts({ onAdd }: { onAdd: () => void }) {
       {accounts.filter(({ id }) => id !== session?.user.id).map(({ id, email }) => (
         <Button key={id} variant="outline" disabled={!!switching} loading={switching === id} onPress={() => void select(id)}>
           <Text className="min-w-0 flex-1" numberOfLines={1}>{email}</Text>
-          <ChevronRight size={18} />
+          <ChevronRight size={18} color={palette[scheme].mutedForeground} />
         </Button>
       ))}
       {error ? <Text role="alert" className="text-destructive">{t('accountError')}</Text> : null}

@@ -19,6 +19,19 @@ export function formatTime(iso: string) {
   return new Intl.DateTimeFormat(locale(), { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 }
 
+/** A local calendar day expressed in UTC so adjacent days stay one day apart across DST. */
+export function localCalendarDay(date: Date) {
+  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000;
+}
+
+export function formatChatDay(date: Date, today: number) {
+  const age = today - localCalendarDay(date);
+  const options: Intl.DateTimeFormatOptions = age >= 0 && age <= 6
+    ? { weekday: 'long' }
+    : { day: 'numeric', month: 'short', year: 'numeric' };
+  return new Intl.DateTimeFormat(locale(), options).format(date);
+}
+
 /** "2026-11-21 16:00" in local time, the format the date field accepts. */
 export function toLocalInput(date: Date) {
   const pad = (n: number) => String(n).padStart(2, '0');

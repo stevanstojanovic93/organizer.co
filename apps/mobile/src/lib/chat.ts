@@ -97,7 +97,10 @@ export function useDismissConversation() {
   return useMutation({
     mutationFn: ({ id, through }: { id: string; through: string | null }) =>
       ok(supabase.rpc('dismiss_conversation', { p_conversation: id, p_through: through })),
-    onSettled: () => qc.invalidateQueries({ queryKey: ['my-conversations'] }),
+    onSettled: () => Promise.all([
+      qc.invalidateQueries({ queryKey: ['my-conversations'] }),
+      qc.invalidateQueries({ queryKey: ['notifications'] }),
+    ]),
   });
 }
 

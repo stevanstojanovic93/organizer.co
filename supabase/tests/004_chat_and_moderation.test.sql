@@ -3,7 +3,7 @@
 begin;
 \ir helpers/fixtures.psql
 
-select plan(29);
+select plan(31);
 
 select tests.login('mem1@acme.test');
 insert into public.tribes (id, organization_id, name, slug, leader_id)
@@ -87,6 +87,13 @@ select is((select count(*)::integer from public.notifications where type = 'chat
 select public.set_chat_view(:'lunch_conv', '00000000-0000-7000-8000-00000000d001', true, '00000000-0000-7000-8000-0000000a0402');
 select is((select count(*)::integer from public.notifications where type = 'chat_message' and read_at is null), 1,
   'marking an older message read does not clear a newer notification');
+select public.dismiss_conversation(:'lunch_conv', now());
+select is((select count(*)::integer from public.notifications where type = 'chat_message' and read_at is null), 1,
+  'dismissing through an older message keeps newer unread messages in the badge');
+select public.dismiss_conversation(:'lunch_conv', now() + interval '1 second');
+select is((select count(*)::integer from public.notifications where type = 'chat_message' and read_at is null), 0,
+  'dismissing through the latest message clears its badge without opening the chat');
+
 
 -- Moderation only after a report
 select tests.login('mod@acme.test');

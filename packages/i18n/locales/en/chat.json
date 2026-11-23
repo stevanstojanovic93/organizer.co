@@ -11,6 +11,7 @@
   },
   "activityInGroup": "Activity chat · Group: {group}",
   "activityWithoutGroup": "Activity chat · No group",
+  "composerActions": "Message options",
   "emojiPicker": "Choose an emoji",
   "emojiCategories": {
     "faces": "Faces",

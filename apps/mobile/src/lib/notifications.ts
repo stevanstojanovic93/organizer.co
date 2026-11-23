@@ -1,15 +1,13 @@
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { Tables } from '@organizer/schemas';
-import { notificationChat, type NotificationChat } from '@/lib/notification-groups';
 import { useNotificationSound } from '@/lib/notification-sound';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 
 export type Notification = Tables<'notifications'>;
-export type NotificationSelection = { id: string; through: string } | { chat: NotificationChat; through: string };
+export type NotificationSelection = { id: string; through: string };
 
 async function unreadNotifications(userId: string) {
   const rows: Notification[] = [];
@@ -17,7 +15,7 @@ async function unreadNotifications(userId: string) {
   let cursor: string | undefined;
   do {
     let query = supabase.from('notifications').select('*')
-      .eq('user_id', userId).is('read_at', null)
+      .eq('user_id', userId).neq('type', 'chat_message').is('read_at', null)
       .order('id', { ascending: false }).limit(pageSize);
     if (cursor) query = query.lt('id', cursor);
     const { data, error } = await query;
@@ -32,7 +30,7 @@ async function unreadNotifications(userId: string) {
  * Keeps the notification list live. Call once, in the signed-in layout: Supabase returns the
  * same channel for the same topic, so subscribing from several components fails.
  */
-export function useNotificationsRealtime(onChatMessage: (notification: Notification) => void) {
+export function useNotificationsRealtime() {
   const { session } = useAuth();
   const me = session?.user.id;
   const qc = useQueryClient();
@@ -43,15 +41,15 @@ export function useNotificationsRealtime(onChatMessage: (notification: Notificat
       .channel(`notifications:${me}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${me}` }, (event) => {
         void qc.invalidateQueries({ queryKey: ['notifications', me] });
+        if (event.eventType === 'INSERT' && event.new.type === 'chat_message') {
+          void qc.invalidateQueries({ queryKey: ['my-conversations', me] });
+          return;
+        }
         if (event.eventType === 'INSERT' && event.new.read_at === null) playSound();
         // A grouped join uses the same row and marks it unread again for each new arrival.
         if (event.eventType === 'UPDATE' && event.new.read_at === null &&
           membershipNotification(event.new as Notification)) {
           playSound();
-        }
-        if (event.eventType === 'INSERT' && event.new.type === 'chat_message') {
-          void qc.invalidateQueries({ queryKey: ['my-conversations', me] });
-          if (AppState.currentState === 'active') onChatMessage(event.new as Notification);
         }
       })
       .subscribe((status) => {
@@ -60,7 +58,7 @@ export function useNotificationsRealtime(onChatMessage: (notification: Notificat
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [me, qc, onChatMessage, playSound]);
+  }, [me, qc, playSound]);
 }
 
 /** The user's latest notifications. */
@@ -72,7 +70,7 @@ export function useNotifications() {
     enabled: !!me,
     queryFn: async () => {
       const [recent, unread] = await Promise.all([
-        supabase.from('notifications').select('*').eq('user_id', me!)
+        supabase.from('notifications').select('*').eq('user_id', me!).neq('type', 'chat_message')
           .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100),
         unreadNotifications(me!),
       ]);
@@ -88,6 +86,23 @@ export function useUnreadCount() {
   return data?.filter((n) => !n.read_at).length ?? 0;
 }
 
+export function useUnreadChatCount() {
+  const { session } = useAuth();
+  const me = session?.user.id;
+  const { data } = useQuery({
+    queryKey: ['notifications', me, 'chat-unread'],
+    enabled: !!me,
+    queryFn: async () => {
+      const { count, error } = await supabase.from('notifications')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', me!).eq('type', 'chat_message').is('read_at', null);
+      if (error) throw error;
+      return count ?? 0;
+    },
+  });
+  return data ?? 0;
+}
+
 export function useMarkNotificationsRead() {
   const { session } = useAuth();
   const qc = useQueryClient();
@@ -96,15 +111,9 @@ export function useMarkNotificationsRead() {
       const readAt = new Date().toISOString();
       for (let offset = 0; offset < targets.length; offset += 10) {
         const results = await Promise.all(targets.slice(offset, offset + 10).map(async (target) => {
-          let query = supabase.from('notifications').update({ read_at: readAt })
+          const query = supabase.from('notifications').update({ read_at: readAt })
             .eq('user_id', session!.user.id).is('read_at', null).lte('created_at', target.through);
-          if ('id' in target) {
-            query = query.eq('id', target.id);
-          } else {
-            query = query.eq('type', 'chat_message')
-              .contains('payload', { kind: target.chat.kind, subject_id: target.chat.subjectId });
-          }
-          return await query;
+          return await query.eq('id', target.id).neq('type', 'chat_message');
         }));
         const failure = results.find(({ error }) => error);
         if (failure) throw failure.error;
@@ -121,15 +130,9 @@ export function useDeleteNotification() {
     mutationFn: async (targets: NotificationSelection[]) => {
       for (let offset = 0; offset < targets.length; offset += 10) {
         const results = await Promise.all(targets.slice(offset, offset + 10).map(async (target) => {
-          let query = supabase.from('notifications').delete().eq('user_id', session!.user.id)
+          const query = supabase.from('notifications').delete().eq('user_id', session!.user.id)
             .lte('created_at', target.through);
-          if ('id' in target) {
-            query = query.eq('id', target.id);
-          } else {
-            query = query.eq('type', 'chat_message')
-              .contains('payload', { kind: target.chat.kind, subject_id: target.chat.subjectId });
-          }
-          return await query;
+          return await query.eq('id', target.id).neq('type', 'chat_message');
         }));
         const failure = results.find(({ error }) => error);
         if (failure) throw failure.error;
@@ -145,8 +148,6 @@ export function notificationTarget(n: Notification): { pathname: string; params:
   if (typeof payload.report_id === 'string' && n.organization_id) {
     return { pathname: '/(app)/moderation', params: { organizationId: n.organization_id } };
   }
-  const chat = notificationChat(n);
-  if (chat) return { pathname: '/(app)/chat/[kind]/[id]', params: { kind: chat.kind, id: chat.subjectId } };
   if (typeof payload.activity_id === 'string')
     return {
       pathname: '/(app)/activities/[id]',
@@ -158,7 +159,6 @@ export function notificationTarget(n: Notification): { pathname: string; params:
 
 export function notificationSubject(n: Notification): string | null {
   const payload = (n.payload ?? {}) as Record<string, unknown>;
-  if (n.type === 'chat_message' && typeof payload.conversation_name === 'string') return payload.conversation_name;
   if (n.type === 'tribe_activity_published' && typeof payload.activity_title === 'string') return payload.activity_title;
   return null;
 }

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, type ViewProps } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Check, CheckCheck, ImagePlus, KeyboardOff, Paperclip, Send, Smile, X } from 'lucide-react-native';
+import { Check, CheckCheck, ImagePlus, KeyboardOff, Paperclip, Plus, Send, Smile, X } from 'lucide-react-native';
 
 import { Button, cn, Input, palette, Text } from '@organizer/ui';
 import { SwipeActions } from '@/components/swipe-actions';
@@ -28,7 +28,7 @@ import {
   type ConversationKind,
 } from '@/lib/chat';
 import { errorMessageKey } from '@/lib/errors';
-import { formatDateTime } from '@/lib/format';
+import { formatChatDay, formatTime, localCalendarDay } from '@/lib/format';
 import { useTribe } from '@/lib/tribes';
 import { useReport } from '@/lib/admin';
 import { useAuth } from '@/providers/auth-provider';
@@ -48,6 +48,11 @@ const composerLineHeight = 24;
 const composerMinHeight = 44;
 const composerMaxHeight = composerMinHeight + composerLineHeight * 3;
 const isWeb = Platform.OS === 'web';
+
+const keepComposerFocused: NonNullable<ViewProps['onPointerDown']> = (event) => {
+  const target: unknown = event.target;
+  if (target instanceof Element && target.closest('[role="button"], button')) event.preventDefault();
+};
 
 export default function ChatScreen() {
   const { kind, id } = useLocalSearchParams<{ kind: ConversationKind; id: string }>();
@@ -78,7 +83,7 @@ export default function ChatScreen() {
   const [composerFocused, setComposerFocused] = useState(false);
   const [webKeyboardInset, setWebKeyboardInset] = useState(0);
   const [composerHeight, setComposerHeight] = useState(composerMinHeight);
-  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [composerPanel, setComposerPanel] = useState<'actions' | 'emoji' | null>(null);
   const [emojiCategory, setEmojiCategory] = useState<keyof typeof composerEmojis>('faces');
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [editing, setEditing] = useState<ChatMessage | null>(null);
@@ -126,7 +131,17 @@ export default function ChatScreen() {
     };
   }, [composerFocused]);
 
+  useEffect(() => {
+    if (!isWeb || composerPanel !== 'actions') return;
+    const dismissActions = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setComposerPanel(null);
+    };
+    window.addEventListener('keydown', dismissActions);
+    return () => window.removeEventListener('keydown', dismissActions);
+  }, [composerPanel]);
+
   const visibleMessages = (messages.data ?? []).filter((m) => !m.deleted_at || !m.hiddenForMe);
+  const today = localCalendarDay(new Date());
   const latestVisibleMessageId = visibleMessages.at(-1)?.id;
   const scrollToLatest = useCallback(() => {
     scroll.current?.scrollToEnd({ animated: false });
@@ -154,6 +169,7 @@ export default function ChatScreen() {
   const isSubmitting = send.isPending || edit.isPending;
   const canSubmit = !!text.trim() || (!editing && !!attachment);
   const chooseAttachment = async (pick: () => Promise<ChatAttachment | null>) => {
+    setComposerPanel(null);
     setPicking(true);
     setAttachmentError(false);
     try {
@@ -182,7 +198,7 @@ export default function ChatScreen() {
     } else {
       send.mutate({ body, replyTo: replyTo?.id, attachment }, { onSuccess: clear });
     }
-    setShowEmojiPicker(false);
+    setComposerPanel(null);
   };
 
   const error = send.error ?? edit.error ?? del.error ?? hide.error;
@@ -201,179 +217,232 @@ export default function ChatScreen() {
           </View>
         ) : (
           <>
-            <ScrollView
-              ref={scroll}
-              className="flex-1"
-              keyboardShouldPersistTaps="always"
-              keyboardDismissMode="none"
-              onLayout={scrollToLatest}
-              contentContainerClassName="w-full max-w-2xl self-center gap-3 px-5 py-4"
-            >
-              {messages.error ? (
-                <Text role="alert" className="text-destructive">{t(errorMessageKey(messages.error))}</Text>
-              ) : visibleMessages.length === 0 ? <Text variant="muted">{t('chat:empty')}</Text> : null}
-              {visibleMessages.map((m) => {
-                const mine = m.author_id === me;
-                const deleted = !!m.deleted_at;
-                const parent = m.reply_to_id ? byId.get(m.reply_to_id) : undefined;
-                const photo = isChatPhoto(m);
-                const createdAt = Date.parse(m.created_at);
-                const read = createdAt <= seenThrough;
-                const delivered = read || createdAt <= deliveredThrough;
-                const StatusIcon = delivered ? CheckCheck : Check;
-                const status = read ? 'read' : delivered ? 'delivered' : 'sent';
-                const bubble = (
-                  <View className="gap-1">
-                    {photo ? <ChatPhoto message={m} /> : null}
-                    {!photo || parent || m.body !== m.attachment_name ? (
-                      <View
-                        className={cn(
-                          'relative min-w-0 max-w-full rounded-2xl px-4 py-2.5',
-                          mine ? 'mr-2 rounded-br-md bg-primary' : 'ml-2 rounded-bl-md bg-muted',
-                        )}
-                      >
+            <View className="relative z-10 flex-1">
+              <ScrollView
+                ref={scroll}
+                className="flex-1"
+                keyboardShouldPersistTaps="always"
+                keyboardDismissMode="none"
+                onTouchStart={composerPanel === 'actions' ? () => setComposerPanel(null) : undefined}
+                onPointerDown={isWeb && composerPanel === 'actions' ? () => setComposerPanel(null) : undefined}
+                onLayout={scrollToLatest}
+                contentContainerClassName="w-full max-w-2xl self-center gap-3 px-5 py-4"
+              >
+                {messages.error ? (
+                  <Text role="alert" className="text-destructive">{t(errorMessageKey(messages.error))}</Text>
+                ) : visibleMessages.length === 0 ? <Text variant="muted">{t('chat:empty')}</Text> : null}
+                {visibleMessages.flatMap((m, index) => {
+                  const messageDate = new Date(m.created_at);
+                  const day = localCalendarDay(messageDate);
+                  const previous = visibleMessages[index - 1];
+                  const startsDay = !previous || day !== localCalendarDay(new Date(previous.created_at));
+                  const mine = m.author_id === me;
+                  const deleted = !!m.deleted_at;
+                  const parent = m.reply_to_id ? byId.get(m.reply_to_id) : undefined;
+                  const photo = isChatPhoto(m);
+                  const createdAt = messageDate.getTime();
+                  const read = createdAt <= seenThrough;
+                  const delivered = read || createdAt <= deliveredThrough;
+                  const StatusIcon = delivered ? CheckCheck : Check;
+                  const status = read ? 'read' : delivered ? 'delivered' : 'sent';
+                  const bubble = (
+                    <View className="gap-1">
+                      {photo ? <ChatPhoto message={m} /> : null}
+                      {!photo || parent || m.body !== m.attachment_name ? (
                         <View
-                          pointerEvents="none"
-                          aria-hidden
                           className={cn(
-                            'absolute bottom-2 h-3 w-3 rotate-45 rounded-sm',
-                            mine ? '-right-1 bg-primary' : '-left-1 bg-muted',
+                            'relative min-w-0 max-w-full rounded-2xl px-4 py-2.5',
+                            mine ? 'mr-2 rounded-br-md bg-primary' : 'ml-2 rounded-bl-md bg-muted',
                           )}
-                        />
-                        {parent ? (
-                          <View className={cn('mb-1 flex-row items-center gap-2 border-l-2 pl-2', mine ? 'border-primary-foreground' : 'border-border')}>
-                            {isChatPhoto(parent) ? <ChatPhoto message={parent} thumbnail /> : null}
-                            <Text className={cn('min-w-0 shrink text-xs web:[overflow-wrap:anywhere]', mine ? 'text-primary-foreground' : 'text-muted-foreground')} numberOfLines={2}>
-                              {parent.authorName}: {parent.deleted_at ? t('chat:deleted') : parent.body}
+                        >
+                          <View
+                            pointerEvents="none"
+                            aria-hidden
+                            className={cn(
+                              'absolute bottom-2 h-3 w-3 rotate-45 rounded-sm',
+                              mine ? '-right-1 bg-primary' : '-left-1 bg-muted',
+                            )}
+                          />
+                          {parent ? (
+                            <View className={cn('mb-1 flex-row items-center gap-2 border-l-2 pl-2', mine ? 'border-primary-foreground' : 'border-border')}>
+                              {isChatPhoto(parent) ? <ChatPhoto message={parent} thumbnail /> : null}
+                              <Text className={cn('min-w-0 shrink text-xs web:[overflow-wrap:anywhere]', mine ? 'text-primary-foreground' : 'text-muted-foreground')} numberOfLines={2}>
+                                {parent.authorName}: {parent.deleted_at ? t('chat:deleted') : parent.body}
+                              </Text>
+                            </View>
+                          ) : null}
+                          {deleted ? (
+                            <Text className={cn('italic opacity-70', mine ? 'text-primary-foreground' : 'text-foreground')}>
+                              {t('chat:deleted')}
                             </Text>
-                          </View>
-                        ) : null}
-                        {deleted ? (
-                          <Text className={cn('italic opacity-70', mine ? 'text-primary-foreground' : 'text-foreground')}>
-                            {t('chat:deleted')}
-                          </Text>
-                        ) : <ChatMessageContent message={m} mine={mine} />}
-                      </View>
-                    ) : null}
-                  </View>
-                );
-                return (
-                  <View key={m.id} onLayout={m.id === latestVisibleMessageId ? scrollToLatest : undefined}
-                    className={cn('w-full min-w-0 gap-1', mine ? 'items-end' : 'items-start')}>
-                    {!mine ? <Text variant="muted" className="text-xs" wrapLongWords>{m.authorName}</Text> : null}
-                    {deleted ? (
-                      <SwipeActions busy={hide.isPending} actions={[{
-                        label: t('chat:hideDeleted'),
-                        destructive: true,
-                        run: () => hide.mutate(m.id),
-                      }]}>
-                        <View className={cn('max-w-[85%]', mine ? 'self-end' : 'self-start')}>{bubble}</View>
-                      </SwipeActions>
-                    ) : mine ? (
-                      <SwipeActions busy={del.isPending} actions={[
-                        { label: t('chat:reply'), run: () => {
-                          setReplyTo(m);
-                          setEditing(null);
-                          composer.current?.focus();
-                        } },
-                        { label: t('chat:edit'), run: () => {
-                          setEditing(m);
-                          setAttachment(null);
-                          setAttachmentError(false);
-                          setReplyTo(null);
-                          setText(m.body);
-                          composer.current?.focus();
-                        } },
-                        { label: t('chat:delete'), destructive: true, run: () => del.mutate(m.id, {
-                          onSuccess: () => {
-                            if (editing?.id === m.id) {
-                              setEditing(null);
-                              setText('');
-                            }
-                            if (replyTo?.id === m.id) setReplyTo(null);
-                          },
-                        }) },
-                      ]}>
-                        <View className="max-w-[85%] self-end">{bubble}</View>
-                      </SwipeActions>
-                    ) : (
-                      <SwipeActions direction="right" busy={report.isPending || userReport.isPending} actions={[
-                        { label: t('chat:reply'), run: () => {
-                          setReplyTo(m);
-                          setEditing(null);
-                          composer.current?.focus();
-                        } },
-                        { label: t('chat:reportMessage'), run: () => {
-                          report.reset();
-                          setReason('');
-                          setReporting(m);
-                          setReportingMessageId(null);
-                        } },
-                        ...(organizationId ? [{ label: t('common:report.person'), run: () => {
-                          userReport.reset();
-                          setReporting(null);
-                          setReportingMessageId(m.id);
-                        } }] : []),
-                      ]}>
-                        <View className="max-w-[85%] self-start">{bubble}</View>
-                      </SwipeActions>
-                    )}
-                    <View className="flex-row items-center gap-1">
-                      <Text variant="muted" className={mine ? 'text-xs' : 'text-[11px]'}>
-                        {formatDateTime(m.created_at)}
-                        {m.edited_at && !deleted ? ` · ${t('chat:edited')}` : ''}
-                      </Text>
-                      {mine && !deleted ? (
-                        <View accessible accessibilityLabel={t(`chat:status.${status}`)}>
-                          <StatusIcon size={14} color={read ? (scheme === 'dark' ? '#60a5fa' : '#2563eb') : palette[scheme].foreground} />
+                          ) : <ChatMessageContent message={m} mine={mine} />}
                         </View>
                       ) : null}
                     </View>
-                    {reporting?.id === m.id ? (
-                      report.isSuccess ? (
-                        <Text variant="muted">{t('common:report.sent')}</Text>
+                  );
+                  return [
+                    startsDay ? (
+                      <View key={`day-${day}`} className="my-1 flex-row items-center gap-3">
+                        <View className="h-px flex-1 bg-border" />
+                        <Text role="heading" variant="muted" className="text-xs font-medium">
+                          {formatChatDay(messageDate, today)}
+                        </Text>
+                        <View className="h-px flex-1 bg-border" />
+                      </View>
+                    ) : null,
+                    <View key={m.id} onLayout={m.id === latestVisibleMessageId ? scrollToLatest : undefined}
+                      className={cn('w-full min-w-0 gap-1', mine ? 'items-end' : 'items-start')}>
+                      {!mine ? <Text variant="muted" className="text-xs" wrapLongWords>{m.authorName}</Text> : null}
+                      {deleted ? (
+                        <SwipeActions busy={hide.isPending} actions={[{
+                          label: t('chat:hideDeleted'),
+                          destructive: true,
+                          run: () => hide.mutate(m.id),
+                        }]}>
+                          <View className={cn('max-w-[85%]', mine ? 'self-end' : 'self-start')}>{bubble}</View>
+                        </SwipeActions>
+                      ) : mine ? (
+                        <SwipeActions busy={del.isPending} actions={[
+                          { label: t('chat:reply'), run: () => {
+                            setReplyTo(m);
+                            setEditing(null);
+                            composer.current?.focus();
+                          } },
+                          { label: t('chat:edit'), run: () => {
+                            setEditing(m);
+                            setAttachment(null);
+                            setAttachmentError(false);
+                            setReplyTo(null);
+                            setText(m.body);
+                            composer.current?.focus();
+                          } },
+                          { label: t('chat:delete'), destructive: true, run: () => del.mutate(m.id, {
+                            onSuccess: () => {
+                              if (editing?.id === m.id) {
+                                setEditing(null);
+                                setText('');
+                              }
+                              if (replyTo?.id === m.id) setReplyTo(null);
+                            },
+                          }) },
+                        ]}>
+                          <View className="max-w-[85%] self-end">{bubble}</View>
+                        </SwipeActions>
                       ) : (
-                        <View className="w-72 gap-2">
-                          <Input value={reason} onChangeText={setReason} placeholder={t('chat:reportReason')} aria-label={t('chat:reportReason')} maxLength={500} />
-                          <View className="flex-row gap-2">
-                            <Button size="sm" className="flex-1" disabled={!reason.trim()} loading={report.isPending} onPress={() => report.mutate({ message: m, reason })}>
-                              <Text>{t('common:report.send')}</Text>
-                            </Button>
-                            <Button size="sm" variant="outline" className="flex-1" onPress={() => setReporting(null)}>
-                              <Text>{t('common:actions.cancel')}</Text>
-                            </Button>
+                        <SwipeActions direction="right" busy={report.isPending || userReport.isPending} actions={[
+                          { label: t('chat:reply'), run: () => {
+                            setReplyTo(m);
+                            setEditing(null);
+                            composer.current?.focus();
+                          } },
+                          { label: t('chat:reportMessage'), run: () => {
+                            report.reset();
+                            setReason('');
+                            setReporting(m);
+                            setReportingMessageId(null);
+                          } },
+                          ...(organizationId ? [{ label: t('common:report.person'), run: () => {
+                            userReport.reset();
+                            setReporting(null);
+                            setReportingMessageId(m.id);
+                          } }] : []),
+                        ]}>
+                          <View className="max-w-[85%] self-start">{bubble}</View>
+                        </SwipeActions>
+                      )}
+                      <View className="flex-row items-center gap-1">
+                        <Text variant="muted" className={mine ? 'text-xs' : 'text-[11px]'}>
+                          {formatTime(m.created_at)}
+                          {m.edited_at && !deleted ? ` · ${t('chat:edited')}` : ''}
+                        </Text>
+                        {mine && !deleted ? (
+                          <View accessible accessibilityLabel={t(`chat:status.${status}`)}>
+                            <StatusIcon size={14} color={read ? (scheme === 'dark' ? '#60a5fa' : '#2563eb') : palette[scheme].foreground} />
                           </View>
-                        </View>
-                      )
+                        ) : null}
+                      </View>
+                      {reporting?.id === m.id ? (
+                        report.isSuccess ? (
+                          <Text variant="muted">{t('common:report.sent')}</Text>
+                        ) : (
+                          <View className="w-72 gap-2">
+                            <Input value={reason} onChangeText={setReason} placeholder={t('chat:reportReason')} aria-label={t('chat:reportReason')} maxLength={500} />
+                            <View className="flex-row gap-2">
+                              <Button size="sm" className="flex-1" disabled={!reason.trim()} loading={report.isPending} onPress={() => report.mutate({ message: m, reason })}>
+                                <Text>{t('common:report.send')}</Text>
+                              </Button>
+                              <Button size="sm" variant="outline" className="flex-1" onPress={() => setReporting(null)}>
+                                <Text>{t('common:actions.cancel')}</Text>
+                              </Button>
+                            </View>
+                          </View>
+                        )
+                      ) : null}
+                      {reportingMessageId === m.id && organizationId ? (
+                        <ReportForm
+                          label={t('common:report.person')}
+                          loading={userReport.isPending}
+                          error={userReport.error}
+                          done={userReport.isSuccess}
+                          onCancel={() => setReportingMessageId(null)}
+                          onSubmit={(reason) =>
+                            userReport.mutate({
+                              orgId: organizationId,
+                              subjectType: 'user',
+                              subjectId: m.author_id,
+                              reason,
+                            })
+                          }
+                        />
+                      ) : null}
+                    </View>,
+                  ];
+                })}
+              </ScrollView>
+              {composerPanel === 'actions' ? (
+                <View pointerEvents="box-none" className="absolute inset-y-0 z-10 w-full max-w-2xl self-center items-start justify-end px-3 pb-2"
+                  onPointerDown={isWeb && composerFocused ? keepComposerFocused : undefined}
+                >
+                  <ScrollView
+                    keyboardShouldPersistTaps="always"
+                    className="max-h-full w-60 max-w-full grow-0 rounded-[16px] border border-border bg-popover shadow-lg"
+                    contentContainerClassName="gap-1 p-1"
+                  >
+                    {!editing ? (
+                      <>
+                        <Button variant="ghost" className="h-auto justify-start px-3 py-2" disabled={isSubmitting || picking}
+                          onPress={() => void chooseAttachment(pickChatPhoto)}>
+                          <ImagePlus size={20} color={palette[scheme].foreground} />
+                          <Text className="min-w-0 flex-1">{t('chat:attachPhoto')}</Text>
+                        </Button>
+                        <Button variant="ghost" className="h-auto justify-start px-3 py-2" disabled={isSubmitting || picking}
+                          onPress={() => void chooseAttachment(pickChatDocument)}>
+                          <Paperclip size={20} color={palette[scheme].foreground} />
+                          <Text className="min-w-0 flex-1">{t('chat:attachDocument')}</Text>
+                        </Button>
+                      </>
                     ) : null}
-                    {reportingMessageId === m.id && organizationId ? (
-                      <ReportForm
-                        label={t('common:report.person')}
-                        loading={userReport.isPending}
-                        error={userReport.error}
-                        done={userReport.isSuccess}
-                        onCancel={() => setReportingMessageId(null)}
-                        onSubmit={(reason) =>
-                          userReport.mutate({
-                            orgId: organizationId,
-                            subjectType: 'user',
-                            subjectId: m.author_id,
-                            reason,
-                          })
-                        }
-                      />
+                    <Button variant="ghost" className="h-auto justify-start px-3 py-2" onPress={() => setComposerPanel('emoji')}>
+                      <Smile size={20} color={palette[scheme].foreground} />
+                      <Text className="min-w-0 flex-1">{t('chat:emojiPicker')}</Text>
+                    </Button>
+                    {composerFocused ? (
+                      <Button variant="ghost" className="h-auto justify-start px-3 py-2" onPress={() => {
+                        setComposerPanel(null);
+                        composer.current?.blur();
+                      }}>
+                        <KeyboardOff size={20} color={palette[scheme].foreground} />
+                        <Text className="min-w-0 flex-1">{t('chat:dismissKeyboard')}</Text>
+                      </Button>
                     ) : null}
-                  </View>
-                );
-              })}
-            </ScrollView>
+                  </ScrollView>
+                </View>
+              ) : null}
+            </View>
 
             <View
               className="w-full max-w-2xl self-center gap-2 border-t border-border bg-card px-3 py-3"
-              onPointerDown={isWeb && composerFocused ? (event) => {
-                const target: unknown = event.target;
-                if (target instanceof Element && target.closest('[role="button"], button')) event.preventDefault();
-              } : undefined}
+              onPointerDown={isWeb && composerFocused ? keepComposerFocused : undefined}
             >
               {replyTo || editing ? (
                 <View className="flex-row items-center gap-2">
@@ -401,7 +470,7 @@ export default function ChatScreen() {
                   {t(errorMessageKey(error))}
                 </Text>
               ) : null}
-              {showEmojiPicker ? (
+              {composerPanel === 'emoji' ? (
                 <View
                   className="gap-2 rounded-xl border border-border bg-background p-2"
                 >
@@ -443,7 +512,7 @@ export default function ChatScreen() {
                         disabled={text.length + emoji.length > messageLimit}
                         onPress={() => {
                           setText((draft) => draft + emoji);
-                          setShowEmojiPicker(false);
+                          setComposerPanel(null);
                           composer.current?.focus();
                         }}
                       >
@@ -453,35 +522,17 @@ export default function ChatScreen() {
                   </ScrollView>
                 </View>
               ) : null}
-              <View className="flex-row items-center gap-1.5">
-                {!editing ? (
-                  <>
-                    <Button variant="ghost" size="icon" aria-label={t('chat:attachPhoto')} disabled={isSubmitting || picking}
-                      onPress={() => void chooseAttachment(pickChatPhoto)}>
-                      <ImagePlus size={20} color={palette[scheme].foreground} />
-                    </Button>
-                    <Button variant="ghost" size="icon" aria-label={t('chat:attachDocument')} disabled={isSubmitting || picking}
-                      onPress={() => void chooseAttachment(pickChatDocument)}>
-                      <Paperclip size={20} color={palette[scheme].foreground} />
-                    </Button>
-                  </>
-                ) : null}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t('chat:emojiPicker')}
-                  aria-expanded={showEmojiPicker}
-                  onPress={() => setShowEmojiPicker((open) => !open)}
-                >
-                  <Smile size={21} color={palette[scheme].foreground} />
-                </Button>
-                {composerFocused ? (
-                  <Button variant="ghost" size="icon" aria-label={t('chat:dismissKeyboard')} onPress={() => composer.current?.blur()}>
-                    <KeyboardOff size={20} color={palette[scheme].foreground} />
-                  </Button>
-                ) : null}
-              </View>
               <View className="flex-row items-end gap-1.5">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="rounded-[16px]"
+                  aria-label={t('chat:composerActions')}
+                  aria-expanded={composerPanel === 'actions'}
+                  onPress={() => setComposerPanel((panel) => panel === 'actions' ? null : 'actions')}
+                >
+                  <Plus size={22} color={palette[scheme].foreground} />
+                </Button>
                 <Input
                   ref={composer}
                   className="min-w-0 flex-1 web:resize-none web:[overflow-wrap:anywhere]"
@@ -494,6 +545,7 @@ export default function ChatScreen() {
                   }}
                   value={text}
                   onChangeText={setText}
+                  onPressIn={() => setComposerPanel(null)}
                   onFocus={() => setComposerFocused(true)}
                   onBlur={() => {
                     setComposerFocused(false);
@@ -511,7 +563,7 @@ export default function ChatScreen() {
                   } : undefined}
                   submitBehavior="newline"
                 />
-                <Button size="icon" aria-label={t('chat:send')} disabled={!canSubmit || picking} loading={isSubmitting} onPress={submit}>
+                <Button size="icon" className="rounded-[16px]" aria-label={t('chat:send')} disabled={!canSubmit || picking} loading={isSubmitting} onPress={submit}>
                   {isSubmitting ? null : <Send size={18} color={palette[scheme].primaryForeground} />}
                 </Button>
               </View>
