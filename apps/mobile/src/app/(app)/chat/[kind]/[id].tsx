@@ -89,7 +89,7 @@ export default function ChatScreen() {
   const [attachmentError, setAttachmentError] = useState(false);
   const [picking, setPicking] = useState(false);
   const [composerFocused, setComposerFocused] = useState(false);
-  const [webKeyboardInset, setWebKeyboardInset] = useState(0);
+  const [webViewport, setWebViewport] = useState<{ top: number; height: number }>();
   const [composerHeight, setComposerHeight] = useState(composerMinHeight);
   const [composerPanel, setComposerPanel] = useState<'actions' | 'emoji' | null>(null);
   const [emojiCategory, setEmojiCategory] = useState<keyof typeof composerEmojis>('faces');
@@ -122,21 +122,25 @@ export default function ChatScreen() {
     return () => observer.disconnect();
   }, [showComposer]);
 
-  useEffect(() => {
-    if (!isWeb || !composerFocused || !window.visualViewport) return;
+  useLayoutEffect(() => {
+    if (!isWeb || !window.visualViewport) return;
     const viewport = window.visualViewport;
-    const resize = () => {
-      const inset = window.innerHeight - viewport.height - viewport.offsetTop;
-      setWebKeyboardInset(viewport.scale === 1 ? Math.max(0, inset) : 0);
+    const updateViewport = () => {
+      const { height, offsetTop, scale } = viewport;
+      // Mobile browsers can pan the visible viewport as well as shrink it for the keyboard.
+      const next = scale === 1 && height < window.innerHeight
+        ? { top: Math.max(0, offsetTop), height }
+        : undefined;
+      setWebViewport((current) => current?.top === next?.top && current?.height === next?.height ? current : next);
     };
-    resize();
-    viewport.addEventListener('resize', resize);
-    viewport.addEventListener('scroll', resize);
+    updateViewport();
+    viewport.addEventListener('resize', updateViewport);
+    viewport.addEventListener('scroll', updateViewport);
     return () => {
-      viewport.removeEventListener('resize', resize);
-      viewport.removeEventListener('scroll', resize);
+      viewport.removeEventListener('resize', updateViewport);
+      viewport.removeEventListener('scroll', updateViewport);
     };
-  }, [composerFocused]);
+  }, []);
 
   useEffect(() => {
     if (!isWeb || (composerPanel !== 'actions' && !messageMenuId)) return;
@@ -261,13 +265,14 @@ export default function ChatScreen() {
   const selectedMessage = messageMenuId ? byId.get(messageMenuId) : undefined;
   const messageMenu = selectedMessage?.deleted_at ? undefined : selectedMessage;
   return (
-    <SafeAreaView className="min-h-0 flex-1 bg-background web:overflow-hidden">
-      <KeyboardAvoidingView className="min-h-0 flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={isWeb && composerFocused ? { paddingBottom: webKeyboardInset } : undefined}
-      >
-        <View className="w-full max-w-2xl shrink-0 self-center px-5 pt-4 sm:px-8">
-          <SubHeader title={title ?? t('chat:title')} subtitle={subtitle} fallback="/chats" showProfile={false} />
-        </View>
+    <SafeAreaView
+      className={cn('min-h-0 flex-1 bg-background web:overflow-hidden', webViewport && 'web:fixed web:inset-x-0')}
+      style={webViewport}
+    >
+      <View className="w-full max-w-2xl shrink-0 self-center px-5 pt-4 sm:px-8">
+        <SubHeader title={title ?? t('chat:title')} subtitle={subtitle} fallback="/chats" showProfile={false} />
+      </View>
+      <KeyboardAvoidingView className="min-h-0 flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {isLoading ? <LoadingScreen /> : !showComposer ? (
           <View className="w-full max-w-2xl flex-1 self-center px-5 py-6">
             <Text variant="muted">{t('chat:notMember')}</Text>
@@ -555,13 +560,16 @@ export default function ChatScreen() {
                     setComposerHeight(Math.max(composerMinHeight, Math.min(nativeEvent.contentSize.height, composerMaxHeight)));
                   }}
                   value={text}
-                  onChangeText={setText}
-                  onPressIn={() => setComposerPanel(null)}
-                  onFocus={() => setComposerFocused(true)}
-                  onBlur={() => {
-                    setComposerFocused(false);
-                    setWebKeyboardInset(0);
+                  onChangeText={(draft) => {
+                    setText(draft);
+                    scrollToLatest();
                   }}
+                  onPressIn={() => setComposerPanel(null)}
+                  onFocus={() => {
+                    setComposerFocused(true);
+                    scrollToLatest();
+                  }}
+                  onBlur={() => setComposerFocused(false)}
                   placeholder={t('chat:placeholder')}
                   aria-label={t('chat:placeholder')}
                   maxLength={messageLimit}
