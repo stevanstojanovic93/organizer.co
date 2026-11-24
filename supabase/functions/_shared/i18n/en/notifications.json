@@ -24,6 +24,10 @@
     "title": "New activity in your group",
     "body": "Open the activity to see the details and join."
   },
+  "activity_start_reminder": {
+    "title": "Activity starting soon",
+    "body": "{activity_title} starts in {minutes} min."
+  },
   "activity_join_request": {
     "title": "Activity join requests",
     "body": "Someone asked to join your activity.",

@@ -56,6 +56,8 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
   const [description, setDescription] = useState(a?.description ?? '');
   const [startsAt, setStartsAt] = useState<Date | null>(a?.starts_at ? new Date(a.starts_at) : null);
   const [startsValid, setStartsValid] = useState(true);
+  const [endsAt, setEndsAt] = useState<Date | null>(a?.ends_at ? new Date(a.ends_at) : null);
+  const [endsValid, setEndsValid] = useState(true);
   const [locationKind, setLocationKind] = useState<LocationKind>(loc.kind);
   const [locationName, setLocationName] = useState(loc.name ?? '');
   const [min, setMin] = useState(a ? String(a.min_participants) : '');
@@ -93,6 +95,8 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
 
     if (title.trim().length < 2) next.title = required;
     if (!startsValid) next.startsAt = t('activities:create.invalidDate');
+    if (!endsValid) next.endsAt = t('activities:create.invalidDate');
+    if (endsAt && startsAt && endsAt < startsAt) next.endsAt = t('activities:create.endBeforeStart');
     const repeats = !existing && recurrence !== 'none';
     const countN = Number(count);
     if (repeats) {
@@ -133,6 +137,7 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
       description,
       cover,
       startsAt,
+      endsAt,
       location: { kind: locationKind, name: locationName.trim() || undefined },
       minParticipants: minN,
       maxParticipants: maxN,
@@ -154,7 +159,6 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
         ...common,
         organizationId: org.data.id,
         typeId,
-        endsAt: null,
         occurrences: startsAt ? occurrenceDates(startsAt, recurrence, countN, weekdays) : [],
         visibility: tribeId ? 'tribe' : isPrivate ? 'invite' : 'organization',
         joinPolicy: isPrivate && joinPolicy === 'open' ? 'invite' : joinPolicy,
@@ -243,6 +247,7 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
 
           <Card>
             <Text variant="h3">{t('activities:create.when')}</Text>
+            <Text variant="label">{t('activities:fields.startsAt')}</Text>
             <DateTimeField
               label={t('activities:fields.startsAt')}
               value={startsAt}
@@ -254,6 +259,21 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
             />
             {!startsAt && recurrence === 'none' ? <Text variant="muted">{t('activities:create.noTime')}</Text> : null}
             {fieldError('startsAt')}
+
+            <View className="gap-2">
+              <Text variant="label">{t('activities:create.optionalEnd')}</Text>
+              <DateTimeField
+                label={t('activities:create.optionalEnd')}
+                value={endsAt}
+                invalid={!!errors.endsAt}
+                onChange={(date, valid) => {
+                  setEndsAt(date);
+                  setEndsValid(valid);
+                }}
+              />
+              {fieldError('endsAt')}
+              <Text variant="muted">{t('activities:create.endHint')}</Text>
+            </View>
 
             {!existing ? (
               <View className="gap-2">

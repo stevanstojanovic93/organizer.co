@@ -41,12 +41,19 @@
   "requestSent": "Request sent. The host will decide.",
   "confirmedBanner": "It's on: {going} of {max} going",
   "cancelConfirm": "Cancel this activity? Everyone going will be notified.",
+  "schedule": {
+    "upcoming": "Scheduled",
+    "active": "Active"
+  },
   "create": {
+    "optionalEnd": "Ends (optional)",
+    "endHint": "Leave this blank to keep the activity until someone deletes it.",
+    "endBeforeStart": "The end time must be at or after the start.",
     "title": "New activity",
     "chooseType": "Choose an activity type",
     "details": "Details",
     "when": "When",
-    "noTime": "Leave the date and time blank if they’re still to be decided.",
+    "noTime": "Leave the start blank if it’s still to be decided.",
     "where": "Where",
     "locationKind": {
       "office": "Office",
@@ -75,6 +82,7 @@
     "basics": "Activity details"
   },
   "detail": {
+    "endsAt": "Ends {date}",
     "hostedBy": "Hosted by {name}",
     "going": "Going",
     "waitlist": "Waitlist",

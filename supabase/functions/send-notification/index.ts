@@ -30,6 +30,18 @@ interface NotificationRow {
 
 async function pushContext(record: NotificationRow): Promise<PushContext | null> {
   const payload = record.payload;
+  if (record.type === 'activity_start_reminder') {
+    if (typeof payload.activity_id !== 'string' || typeof payload.starts_at !== 'string') return null;
+    const { data, error } = await supabase.from('activities').select('id')
+      .eq('id', payload.activity_id)
+      .eq('starts_at', payload.starts_at)
+      .gt('starts_at', new Date().toISOString())
+      .is('deleted_at', null)
+      .in('status', ['published', 'confirmed', 'full'])
+      .maybeSingle();
+    if (error) throw new Error('Could not read activity reminder context');
+    return data ? {} : null;
+  }
   if (record.type === 'chat_message') {
     if (typeof payload.message_id !== 'string' || typeof payload.conversation_id !== 'string') return null;
     const [membership, message] = await Promise.all([
@@ -110,7 +122,11 @@ Deno.serve(async (req) => {
     if (prefsError) throw new Error('Could not read push preferences');
     if (prefs?.enabled === false) return Response.json({ skipped: 'disabled' });
     const context = await pushContext(record);
-    if (!context) return Response.json({ skipped: 'message_unavailable' });
+    if (!context) {
+      return Response.json({
+        skipped: record.type === 'activity_start_reminder' ? 'activity_unavailable' : 'message_unavailable',
+      });
+    }
     const text = renderPush(profile?.locale ?? 'en', record.type, record.payload, context);
     if (!text) return Response.json({ skipped: 'no_template' });
 

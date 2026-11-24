@@ -174,7 +174,7 @@ Only people who are **going** are in the activity chat and see private details.
 
 An optional note goes with the join. Every host is notified ("joined" or "join request"). Joins lock the activity row, so two people can never take the last spot at once.
 
-**Activity status updates itself** after every join, leave or decision: going ≥ max → `full`; going ≥ min → `confirmed`; otherwise `published`. A job every 15 minutes marks activities `completed` once they have ended (end time, or start + 3 hours) and deletes their private details.
+**Activity status updates itself** after every join, leave or decision: going ≥ max → `full`; going ≥ min → `confirmed`; otherwise `published`. An explicit end time removes the activity and its private details. An activity with no end time stays available until someone with permission removes it. Scheduled activities show a clock until they start and a green dot while active. Hosts and confirmed participants receive a push reminder about five minutes before the start when push is enabled.
 
 **Leave an activity.** Going, waitlisted or requested → `left`. The earliest waitlisted people are promoted to going until the spots are full again, and each is notified. Leaving also removes them from the activity chat. The main host can't leave.
 

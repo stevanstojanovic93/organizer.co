@@ -1,3 +1,4 @@
+import { ActivityScheduleIndicator } from '@/components/activity-schedule-indicator';
 import { CoverImage } from '@/components/cover-image';
 import { Pressable, View } from 'react-native';
 import { Link } from 'expo-router';
@@ -9,7 +10,7 @@ import type { FeedItem } from '@/lib/activities';
 import { formatDateTime } from '@/lib/format';
 import { useTheme } from '@/providers/theme-provider';
 
-export function ActivityCard({ item }: { item: FeedItem }) {
+export function ActivityCard({ item, now }: { item: FeedItem; now: number }) {
   const { t } = useTranslation(['activities', 'activityTypes', 'common']);
   const { scheme } = useTheme();
   const spotsLeft = item.maxParticipants === null ? null : Math.max(0, item.maxParticipants - item.going);
@@ -36,7 +37,10 @@ export function ActivityCard({ item }: { item: FeedItem }) {
               </View>
             ) : null}
           </View>
-          <Text variant="h3">{item.title}</Text>
+          <View className="flex-row items-center gap-2">
+            <ActivityScheduleIndicator startsAt={item.startsAt} status={item.status} now={now} />
+            <Text variant="h3" className="min-w-0 flex-1">{item.title}</Text>
+          </View>
           <Text variant="muted">
             {[item.startsAt ? formatDateTime(item.startsAt) : t('activities:feed.noDate'), where].filter(Boolean).join(' · ')}
           </Text>
