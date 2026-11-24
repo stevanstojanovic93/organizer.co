@@ -1,3 +1,5 @@
+begin;
+
 -- The platform role belongs to one Auth identity independently of tenant membership.
 create table private.platform_superowner (
   singleton boolean primary key default true check (singleton),
@@ -184,3 +186,5 @@ $$;
 create trigger organizations_sync_name
   after insert or update of name or delete on public.organizations
   for each row execute function private.sync_organization_name();
+
+commit;
