@@ -1335,6 +1335,7 @@ export type Database = {
         Returns: undefined;
       };
       delete_message: { Args: { p_message: string }; Returns: undefined };
+      delete_organization: { Args: { p_org: string }; Returns: undefined };
       dismiss_conversation: { Args: { p_conversation: string; p_through: string | null }; Returns: undefined };
       handle_message_report: {
         Args: {
@@ -1375,6 +1376,7 @@ export type Database = {
       is_full_member: { Args: { org: string }; Returns: boolean };
       is_org_admin: { Args: { org: string }; Returns: boolean };
       is_org_moderator: { Args: { org: string }; Returns: boolean };
+      is_superowner: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_tribe_member: { Args: { tribe: string }; Returns: boolean };
       join_activity: {
         Args: { p_activity: string; p_note?: string };

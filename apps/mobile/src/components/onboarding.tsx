@@ -49,17 +49,22 @@ export function CreateOrganizationCard() {
     ));
   }
 
+  function changeName(value: string) {
+    setName(value);
+    if (create.error) create.reset();
+  }
+
   return (
     <Card>
       <Text variant="h3">{t('settings:onboarding.createTitle')}</Text>
       <Text variant="muted">{t('settings:onboarding.createHint')}</Text>
-      <Input value={name} onChangeText={setName} placeholder={t('settings:onboarding.orgName')} aria-label={t('settings:onboarding.orgName')} maxLength={120} />
+      <Input value={name} onChangeText={changeName} placeholder={t('settings:onboarding.orgName')} aria-label={t('settings:onboarding.orgName')} maxLength={120} />
       {create.error ? (
         <Text role="alert" className="text-destructive">
           {t(errorMessageKey(create.error))}
         </Text>
       ) : null}
-      <Button disabled={name.trim().length < 2} loading={create.isPending} onPress={() => create.mutate({ name }, { onSuccess: () => setName('') })}>
+      <Button disabled={create.isPending || name.trim().length < 2} loading={create.isPending} onPress={() => create.mutate({ name }, { onSuccess: () => setName('') })}>
         <Text>{t('settings:onboarding.create')}</Text>
       </Button>
     </Card>

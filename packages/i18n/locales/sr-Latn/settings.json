@@ -73,6 +73,15 @@
     },
     "archiveTribe": "Arhiviraj grupu"
   },
+  "platform": {
+    "title": "Administracija platforme",
+    "noOrganizations": "Nema organizacija.",
+    "archived": "Arhivirana",
+    "manage": "Upravljaj organizacijom",
+    "moderate": "Moderacija",
+    "delete": "Obriši organizaciju",
+    "confirmDelete": "Trajno obrisati organizaciju {name} i njene podatke? Ova radnja se ne može poništiti."
+  },
   "admin": {
     "title": "Administracija",
     "sections": {

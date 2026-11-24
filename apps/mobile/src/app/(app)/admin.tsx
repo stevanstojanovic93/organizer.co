@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { ScrollView, View } from 'react-native';
 import * as Linking from 'expo-linking';
 import { useTranslation } from 'react-i18next';
@@ -35,6 +36,7 @@ import {
 import { errorMessageKey } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
 import { useMyOrg } from '@/lib/org';
+import { useSuperowner } from '@/lib/platform';
 import { useAuth } from '@/providers/auth-provider';
 
 type Section = 'members' | 'invites' | 'offices' | 'domains' | 'types' | 'plan' | 'audit';
@@ -52,19 +54,23 @@ function ErrorText({ error }: { error: unknown }) {
 
 export default function Admin() {
   const { t } = useTranslation(['settings']);
+  const { organizationId } = useLocalSearchParams<{ organizationId?: string }>();
   const org = useMyOrg();
+  const superowner = useSuperowner();
   const [section, setSection] = useState<Section>('members');
 
-  if (org.isLoading) return <LoadingScreen />;
-  if (!org.data) return null;
-  const orgId = org.data.id;
-  const isOwner = org.data.role === 'owner';
+  if (org.isLoading || (organizationId && superowner.isLoading)) return <LoadingScreen />;
+  const platformAccess = !!organizationId && superowner.data === true;
+  const orgId = organizationId ?? org.data?.id;
+  const orgAdmin = org.data?.role === 'owner' || org.data?.role === 'admin';
+  if (!orgId || (organizationId ? !platformAccess : !orgAdmin)) return <Redirect href="/(app)/profile" />;
+  const isOwner = platformAccess || org.data?.role === 'owner';
 
   return (
     <Screen
       header={
         <>
-          <SubHeader title={t('settings:admin.title')} fallback="/profile" />
+          <SubHeader title={t('settings:admin.title')} fallback={platformAccess ? '/platform' : '/profile'} />
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <ChoiceChips
               label={t('settings:admin.title')}

@@ -73,6 +73,15 @@
     },
     "archiveTribe": "Archive group"
   },
+  "platform": {
+    "title": "Platform administration",
+    "noOrganizations": "There are no organizations.",
+    "archived": "Archived",
+    "manage": "Manage organization",
+    "moderate": "Moderation",
+    "delete": "Delete organization",
+    "confirmDelete": "Permanently delete {name} and its organization data? This cannot be undone."
+  },
   "admin": {
     "title": "Administration",
     "sections": {
