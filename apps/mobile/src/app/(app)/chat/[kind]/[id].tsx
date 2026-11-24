@@ -9,7 +9,6 @@ import { Button, cn, Input, palette, Text } from '@organizer/ui';
 import { UserAvatar } from '@/components/user-avatar';
 import { SwipeActions, SwipePressable } from '@/components/swipe-actions';
 import { ChatMessageContent, ChatPhoto, isChatPhoto } from '@/components/chat-message-content';
-import { BottomNav } from '@/components/bottom-nav';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SubHeader } from '@/components/main-screen';
 import { ReportForm } from '@/components/report-form';
@@ -216,11 +215,11 @@ export default function ChatScreen() {
 
   const messageMenu = visibleMessages.find((message) => message.id === messageMenuId && !message.deleted_at);
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-background">
-      <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    <SafeAreaView className="min-h-0 flex-1 bg-background web:overflow-hidden">
+      <KeyboardAvoidingView className="min-h-0 flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={isWeb && composerFocused ? { paddingBottom: webKeyboardInset } : undefined}
       >
-        <View className="w-full max-w-2xl self-center px-5 pt-4 sm:px-8">
+        <View className="w-full max-w-2xl shrink-0 self-center px-5 pt-4 sm:px-8">
           <SubHeader title={title ?? t('chat:title')} subtitle={subtitle} fallback="/chats" showProfile={false} />
         </View>
         {(conversation.isLoading || messages.isLoading) ? <LoadingScreen /> : !conversationId ? (
@@ -229,10 +228,10 @@ export default function ChatScreen() {
           </View>
         ) : (
           <>
-            <View className="relative z-10 flex-1">
+            <View className="relative z-10 min-h-0 flex-1">
               <ScrollView
                 ref={scroll}
-                className="flex-1"
+                className="min-h-0 flex-1 web:overscroll-contain"
                 keyboardShouldPersistTaps="always"
                 keyboardDismissMode="none"
                 onTouchStart={composerPanel === 'actions' ? () => setComposerPanel(null) : undefined}
@@ -498,7 +497,7 @@ export default function ChatScreen() {
             </View>
 
             <View
-              className="w-full max-w-2xl self-center gap-2 border-t border-border bg-card px-3 py-3"
+              className="w-full max-w-2xl shrink-0 self-center gap-2 border-t border-border bg-card px-3 py-3"
               onPointerDown={isWeb && composerFocused ? keepComposerFocused : undefined}
             >
               {replyTo || editing ? (
@@ -632,7 +631,6 @@ export default function ChatScreen() {
             </View>
           </>
         )}
-        {composerFocused ? null : <BottomNav />}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
