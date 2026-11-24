@@ -28,13 +28,13 @@ export function Screen({
     </View>
   );
   return (
-    <SafeAreaView edges={footer ? ['top', 'left', 'right'] : undefined} className="flex-1 bg-background">
+    <SafeAreaView edges={footer ? ['top', 'left', 'right'] : undefined} className="min-h-0 flex-1 bg-background web:overflow-hidden">
       {header ? (
-        <View className="w-full max-w-2xl self-center gap-4 px-5 pt-5 sm:px-8 sm:pt-8">{header}</View>
+        <View className="w-full max-w-2xl shrink-0 self-center gap-4 px-5 pt-5 sm:px-8 sm:pt-8">{header}</View>
       ) : null}
       {scroll ? (
         <ScrollView
-          className="flex-1"
+          className="min-h-0 flex-1 web:overscroll-contain"
           contentContainerClassName="grow"
           refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} /> : undefined}
         >

@@ -26,7 +26,7 @@ export function BottomNav() {
   const insets = useSafeAreaInsets();
 
   return (
-    <View className="w-full items-center bg-background px-3 pt-3" style={{ paddingBottom: insets.bottom + 12 }}>
+    <View className="w-full shrink-0 items-center bg-background px-3 pt-3" style={{ paddingBottom: insets.bottom + 12 }}>
       <View role="navigation" className="w-full max-w-lg flex-row gap-0.5 rounded-full border border-border bg-card p-1 shadow-sm sm:gap-1 sm:px-2">
         {items.map((item) => {
           const active = item.match(pathname);
