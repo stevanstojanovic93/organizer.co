@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { Badge, Button, Card, Text } from '@organizer/ui';
@@ -22,24 +22,32 @@ import {
 import { errorMessageKey } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
 import { useMemberships, useMyOrg } from '@/lib/org';
+import { useSuperowner } from '@/lib/platform';
 
 export default function Moderation() {
   const { t } = useTranslation(['settings', 'errors']);
   const { organizationId } = useLocalSearchParams<{ organizationId?: string }>();
   const org = useMyOrg();
   const memberships = useMemberships();
+  const superowner = useSuperowner();
+  const platformAccess = !!organizationId && superowner.data === true;
   const requestedOrg = memberships.data?.find((m) => m.id === organizationId && m.status === 'active'
     && (m.role === 'owner' || m.role === 'admin' || m.role === 'moderator'));
-  const orgId = organizationId ? requestedOrg?.id : org.data?.id;
+  const currentRole = org.data?.role;
+  const currentModerator = currentRole === 'owner' || currentRole === 'admin' || currentRole === 'moderator';
+  const orgId = platformAccess ? organizationId : organizationId ? requestedOrg?.id : currentModerator ? org.data?.id : undefined;
+  const role = organizationId ? requestedOrg?.role : currentRole;
+  const isAdmin = platformAccess || role === 'owner' || role === 'admin';
   const queue = useReportQueue(orgId);
   const members = useAdminMembers(orgId);
   const decide = useDecideMember(orgId);
 
-  if (org.isLoading || queue.isLoading || members.isLoading) return <LoadingScreen />;
+  if (org.isLoading || (organizationId && superowner.isLoading) || queue.isLoading || members.isLoading) return <LoadingScreen />;
+  if (!orgId) return <Redirect href="/(app)/profile" />;
   const pending = (members.data ?? []).filter((m) => m.status === 'pending');
 
   return (
-    <Screen header={<SubHeader title={t('settings:moderation.title')} fallback="/profile" />}>
+    <Screen header={<SubHeader title={t('settings:moderation.title')} fallback={platformAccess ? '/platform' : '/profile'} />}>
 
       <Card>
         <Text variant="h3">
@@ -71,7 +79,7 @@ export default function Moderation() {
         {queue.error ? <Text role="alert">{t(errorMessageKey(queue.error))}</Text> : null}
         {queue.data?.length === 0 ? <Text variant="muted">{t('settings:moderation.noReports')}</Text> : null}
         {(queue.data ?? []).map((r) => (
-          <ReportCard key={`${r.kind}-${r.id}`} report={r} orgId={orgId} isAdmin={org.data?.role === 'owner' || org.data?.role === 'admin'} />
+          <ReportCard key={`${r.kind}-${r.id}`} report={r} orgId={orgId} isAdmin={isAdmin} />
         ))}
       </View>
     </Screen>

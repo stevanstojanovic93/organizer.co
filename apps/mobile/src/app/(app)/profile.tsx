@@ -16,6 +16,7 @@ import { useAuth } from '@/providers/auth-provider';
 import { useOffices } from '@/lib/admin';
 import { errorMessageKey } from '@/lib/errors';
 import { useMemberships, useMyOrg, useSwitchOrg } from '@/lib/org';
+import { useSuperowner } from '@/lib/platform';
 import { useMyProfile, useUpdateAvatar, useUpdateProfile } from '@/lib/profile';
 import { useTheme } from '@/providers/theme-provider';
 
@@ -26,6 +27,7 @@ export default function Profile() {
   const profile = useMyProfile(org.data?.id);
   const memberships = useMemberships();
   const switchOrg = useSwitchOrg();
+  const superowner = useSuperowner();
   const activeOrgs = (memberships.data ?? []).filter((m) => m.status === 'active');
 
   if (adding) return <EmailSignIn onClose={() => setAdding(false)} />;
@@ -66,6 +68,7 @@ export default function Profile() {
       ) : null}
       <View className="gap-2">
         <NavRow href="/(app)/settings" icon={Settings} label={t('settings:profile.settings')} />
+        {superowner.data ? <NavRow href="/(app)/platform" icon={Shield} label={t('settings:platform.title')} /> : null}
         {isModerator ? <NavRow href="/(app)/moderation" icon={Shield} label={t('settings:profile.moderation')} /> : null}
         {isAdmin ? <NavRow href="/(app)/admin" icon={Wrench} label={t('settings:profile.admin')} /> : null}
       </View>
@@ -175,7 +178,7 @@ function ProfilePhoto({ name, path }: { name: string; path: string | null }) {
   );
 }
 
-function NavRow({ href, icon: Icon, label }: { href: '/(app)/settings' | '/(app)/moderation' | '/(app)/admin'; icon: typeof Settings; label: string }) {
+function NavRow({ href, icon: Icon, label }: { href: '/(app)/settings' | '/(app)/moderation' | '/(app)/admin' | '/(app)/platform'; icon: typeof Settings; label: string }) {
   const { scheme } = useTheme();
   return (
     <Link href={href} asChild>

@@ -289,6 +289,12 @@ Tribes are interest groups inside an org. Any full member creates one without ap
 
 **Automatic handover.** When the leader leaves or is removed from the org, leadership passes to the longest-serving tribe moderator, then the longest-serving member, who is notified. A tribe with no one left is archived.
 
+## Superowner
+
+The superowner can open **Profile → Platform administration** to manage any active organization's members, roles, invitations, offices, domains, activity types and reports. The platform console also supports permanent deletion of an organization and its dependent database records.
+
+Only a database operator can provision the single platform role in `private.platform_superowner` by Auth user ID. It is independent of organization memberships. The schema starts with no holder, and a normal owner cannot assign it.
+
 ## Moderator, admin and owner flows
 
 Moderators never pre-approve content: they act only on reported items and on pending sign-ups. Admins run the org; owners also control who is an admin or owner.
