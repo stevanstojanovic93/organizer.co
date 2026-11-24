@@ -72,6 +72,12 @@ Keep the Edge Functions serving and restart Expo so the web app picks up the pub
 
 The script keeps local keys in the ignored `supabase/functions/.env.local-push` file and writes the webhook configuration to local Vault. Rerun it after a database reset to restore Vault using the same keys. It uses the API port from the app environment and assumes the database port is one higher. Pass the database port as the script's first argument to override it. The dispatcher uses Docker Desktop's `host.docker.internal` hostname.
 
+### Native push
+
+Use a signed native build with remote notifications enabled. Expo Go does not register for remote push. For an iOS build, enable the push capability and configure an APNs key in EAS. For Android, set `GOOGLE_SERVICES_FILE` to the Firebase config file for the build's application ID and configure matching FCM v1 credentials in EAS. Rebuild after changing native credentials or configuration. See [Expo push setup](https://docs.expo.dev/push-notifications/push-notifications-setup/).
+
+Run the local webhook setup while the app environment points at loopback. Then use a Supabase URL the device can reach, such as the development host’s LAN address. After signing in, allow notifications and verify a row for the signed-in user and platform in `public.push_tokens`. The same local webhook setup above dispatches native notifications. If Expo push security is enabled, pass `EXPO_ACCESS_TOKEN` to the Edge Function through its ignored env file.
+
 ### Everyday commands
 
 | Command | What it does |

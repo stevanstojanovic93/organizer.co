@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
     const { record } = (await req.json()) as { record: NotificationRow };
     if (record.type === 'chat_message') return Response.json({ skipped: 'chat_badge_only' });
 
-    const [{ data: profile }, { data: prefs }, { data: tokens }] = await Promise.all([
+    const [{ data: profile }, { data: prefs, error: prefsError }, { data: tokens, error: tokensError }] = await Promise.all([
       supabase.from('profiles').select('locale').eq('id', record.user_id).single(),
       supabase
         .from('notification_preferences')
@@ -85,6 +85,7 @@ Deno.serve(async (req) => {
       supabase.from('push_tokens').select('token').eq('user_id', record.user_id),
     ]);
 
+    if (prefsError) throw new Error('Could not read push preferences');
     if (prefs && prefs.enabled === false) return Response.json({ skipped: 'disabled' });
     const context = await pushContext(record);
     const text = renderPush(profile?.locale ?? 'en', record.type, record.payload, context);
@@ -96,12 +97,15 @@ Deno.serve(async (req) => {
     const vapid = publicKey && privateKey && subject ? { publicKey, privateKey, subject } : null;
 
     const [expo, browser] = await Promise.allSettled([
-      sendExpo(tokens ?? [], text, record),
+      tokensError ? Promise.reject(new Error('Could not read native push tokens')) : sendExpo(tokens ?? [], text, record),
       vapid ? sendWeb(record, text, vapid) : Promise.resolve({ sent: 0, removed: 0, failed: 0 }),
     ]);
 
     for (const outcome of [expo, browser]) {
       if (outcome.status === 'rejected') Sentry.captureException(outcome.reason);
+    }
+    if (expo.status === 'fulfilled' && expo.value.failed) {
+      Sentry.captureMessage('Expo rejected one or more push tickets', 'warning');
     }
     if (browser.status === 'fulfilled' && browser.value.failed) {
       Sentry.captureMessage('Web push delivery failed for one or more subscriptions', 'warning');
@@ -124,7 +128,7 @@ async function sendExpo(tokens: { token: string }[], text: PushText, record: Not
     data: { ...record.payload, notificationId: record.id, type: record.type },
   }));
   const messages = tokens.map(({ token }) => ({ to: token, ...content }));
-  if (!messages.length) return { sent: 0, removed: 0 };
+  if (!messages.length) return { accepted: 0, removed: 0, failed: 0 };
 
   const res = await fetch('https://exp.host/--/api/v2/push/send', {
     method: 'POST',
@@ -136,14 +140,21 @@ async function sendExpo(tokens: { token: string }[], text: PushText, record: Not
   });
   if (!res.ok) throw new Error(`Expo push returned HTTP ${res.status}`);
 
-  const result = await res.json();
-  const stale = (result.data ?? [])
-    .map((r: { status: string; details?: { error?: string } }, i: number) =>
-      r.status === 'error' && r.details?.error === 'DeviceNotRegistered' ? messages[i]?.to : null,
-    )
-    .filter(Boolean);
-  if (stale.length) await supabase.from('push_tokens').delete().in('token', stale);
-  return { sent: messages.length, removed: stale.length };
+  const result = await res.json() as { data?: { status: string; details?: { error?: string } }[] };
+  const tickets = result.data;
+  if (!Array.isArray(tickets) || tickets.length !== messages.length) {
+    throw new Error('Expo returned an unexpected set of push tickets');
+  }
+
+  const stale = tickets.flatMap((ticket, index) =>
+    ticket.status === 'error' && ticket.details?.error === 'DeviceNotRegistered' ? [messages[index]!.to] : [],
+  );
+  if (stale.length) {
+    const { error } = await supabase.from('push_tokens').delete().eq('user_id', record.user_id).in('token', stale);
+    if (error) throw new Error('Could not remove expired Expo push tokens');
+  }
+  const accepted = tickets.filter((ticket) => ticket.status === 'ok').length;
+  return { accepted, removed: stale.length, failed: tickets.length - accepted - stale.length };
 }
 
 async function sendWeb(
