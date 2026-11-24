@@ -147,7 +147,7 @@ function ProfilePhoto({ name, path }: { name: string; path: string | null }) {
   return (
     <Card>
       <View className="flex-row items-center gap-4">
-        <UserAvatar userId={session?.user.id ?? ''} path={path} size={72} label={t('settings:profile.photo')}
+        <UserAvatar userId={session?.user.id ?? ''} path={path} size={72} presenceSize={18} label={t('settings:profile.photo')}
           fallback={<Text className="text-xl font-semibold">{initials}</Text>} />
         <Text variant="label" className="flex-1">{t('settings:profile.photo')}</Text>
       </View>
