@@ -61,7 +61,16 @@ The web app offers an opt-in under Settings in browsers that support Web Push on
 
 Generate a VAPID key pair with `npx web-push@3.6.7 generate-vapid-keys`. In each GitHub environment, set `WEB_PUSH_PUBLIC_KEY` and `WEB_PUSH_SUBJECT` as variables and `WEB_PUSH_PRIVATE_KEY` as a secret. Use a `mailto:` address or an HTTPS contact URL for the subject. The deploy workflow publishes the public key with the web build and configures the notification Edge Function. Keep the pair stable so existing browser subscriptions keep working.
 
-For local testing, set `EXPO_PUBLIC_WEB_PUSH_PUBLIC_KEY` in `apps/mobile/.env.local` and supply the three `WEB_PUSH_*` values and `NOTIFICATION_WEBHOOK_SECRET` to the local Edge Function. Set `project_url` and `notification_webhook_secret` in the **local** Vault using the same values as the function and the local stack's reachable API URL. Real browser delivery requires access to its push provider.
+For local browser testing, start Supabase, apply the repository migrations and configure `apps/mobile/.env.local` with the standard local API URL and anon key as above. From the repo root, run:
+
+```bash
+node scripts/setup-local-push.mjs
+supabase functions serve --env-file supabase/functions/.env.local-push
+```
+
+Keep the Edge Functions serving and restart Expo so the web app picks up the public key. Open the app on localhost, sign in and enable browser notifications in Settings. From another account, trigger a notification such as a new activity published to a group the recipient belongs to. Chat messages update the in-app badge only. Browser delivery requires access to the browser's push provider.
+
+The script keeps local keys in the ignored `supabase/functions/.env.local-push` file and writes the webhook configuration to local Vault. Rerun it after a database reset to restore Vault using the same keys. It uses the API port from the app environment and assumes the database port is one higher. Pass the database port as the script's first argument to override it. The dispatcher uses Docker Desktop's `host.docker.internal` hostname.
 
 ### Everyday commands
 
