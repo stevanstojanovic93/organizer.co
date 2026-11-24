@@ -3,6 +3,7 @@ import { Redirect, router, Stack, usePathname } from 'expo-router';
 
 import { LoadingScreen } from '@/components/loading-screen';
 import { Onboarding } from '@/components/onboarding';
+import { useNativePush } from '@/lib/native-push';
 import { useMemberships } from '@/lib/org';
 import { useNotificationsRealtime } from '@/lib/notifications';
 import { PresenceProvider } from '@/providers/presence-provider';
@@ -13,6 +14,7 @@ export default function AppLayout() {
   const { session, loading } = useAuth();
   const pathname = usePathname();
   const userId = session?.user.id;
+  useNativePush(loading ? undefined : userId);
   const [account, setAccount] = useState({ userId, switched: false });
   if (userId !== account.userId) {
     setAccount({ userId, switched: !!userId && !!account.userId });

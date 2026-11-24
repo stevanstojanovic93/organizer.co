@@ -77,9 +77,3 @@ export async function disableWebPush(registration?: ServiceWorkerRegistration) {
   ]);
   if (results.every((result) => result.status === 'rejected')) throw new Error('Could not disable web push');
 }
-
-export async function signOut() {
-  // A failure to revoke a browser subscription must not prevent sign-out.
-  await disableWebPush().catch(() => {});
-  return supabase.auth.signOut();
-}

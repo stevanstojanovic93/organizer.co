@@ -18,21 +18,31 @@ export function WebPushSettings() {
 
   useEffect(() => {
     if (!available || !userId) return;
+    const accountId = userId;
     let active = true;
-    void (async () => {
+    async function refresh(clearIssue: boolean) {
       try {
         const worker = await prepareWebPush();
-        const subscribed = await isWebPushEnabled(userId, worker);
+        const subscribed = await isWebPushEnabled(accountId, worker);
         if (!active) return;
         setRegistration(worker);
         setEnabled(subscribed);
         if (Notification.permission === 'denied') setIssue('blocked');
+        else if (clearIssue) setIssue(undefined);
       } catch {
         if (active) setIssue('error');
       }
-    })();
-    return () => { active = false; };
-  }, [available, userId]);
+    }
+    function onFocus() {
+      if (!pending) void refresh(true);
+    }
+    if (!pending) void refresh(false);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [available, pending, userId]);
 
   if (!available || !userId) return null;
 
