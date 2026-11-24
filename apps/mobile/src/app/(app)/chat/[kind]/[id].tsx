@@ -50,7 +50,7 @@ const isWeb = Platform.OS === 'web';
 
 const keepComposerFocused: NonNullable<ViewProps['onPointerDown']> = (event) => {
   const target: unknown = event.target;
-  if (target instanceof Element && target.closest('[role="button"], button')) event.preventDefault();
+  if (target instanceof Element && target.closest('[role="button"], [role="radio"], button')) event.preventDefault();
 };
 
 function resizeWebComposer(textarea: HTMLTextAreaElement) {
@@ -89,7 +89,6 @@ export default function ChatScreen() {
   const [attachmentError, setAttachmentError] = useState(false);
   const [picking, setPicking] = useState(false);
   const [composerFocused, setComposerFocused] = useState(false);
-  const [webViewport, setWebViewport] = useState<{ top: number; height: number }>();
   const [composerHeight, setComposerHeight] = useState(composerMinHeight);
   const [composerPanel, setComposerPanel] = useState<'actions' | 'emoji' | null>(null);
   const [emojiCategory, setEmojiCategory] = useState<keyof typeof composerEmojis>('faces');
@@ -121,26 +120,6 @@ export default function ChatScreen() {
     observer.observe(textarea);
     return () => observer.disconnect();
   }, [showComposer]);
-
-  useLayoutEffect(() => {
-    if (!isWeb || !window.visualViewport) return;
-    const viewport = window.visualViewport;
-    const updateViewport = () => {
-      const { height, offsetTop, scale } = viewport;
-      // Mobile browsers can pan the visible viewport as well as shrink it for the keyboard.
-      const next = scale === 1 && height < window.innerHeight
-        ? { top: Math.max(0, offsetTop), height }
-        : undefined;
-      setWebViewport((current) => current?.top === next?.top && current?.height === next?.height ? current : next);
-    };
-    updateViewport();
-    viewport.addEventListener('resize', updateViewport);
-    viewport.addEventListener('scroll', updateViewport);
-    return () => {
-      viewport.removeEventListener('resize', updateViewport);
-      viewport.removeEventListener('scroll', updateViewport);
-    };
-  }, []);
 
   useEffect(() => {
     if (!isWeb || (composerPanel !== 'actions' && !messageMenuId)) return;
@@ -265,28 +244,25 @@ export default function ChatScreen() {
   const selectedMessage = messageMenuId ? byId.get(messageMenuId) : undefined;
   const messageMenu = selectedMessage?.deleted_at ? undefined : selectedMessage;
   return (
-    <SafeAreaView
-      className={cn('min-h-0 flex-1 bg-background web:overflow-hidden', webViewport && 'web:fixed web:inset-x-0')}
-      style={webViewport}
-    >
+    <SafeAreaView className="min-h-0 flex-1 bg-background web:overflow-hidden">
       <View className="w-full max-w-2xl shrink-0 self-center px-5 pt-4 sm:px-8">
         <SubHeader title={title ?? t('chat:title')} subtitle={subtitle} fallback="/chats" showProfile={false} />
       </View>
-      <KeyboardAvoidingView className="min-h-0 flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView className="min-h-0 flex-1 justify-end overflow-hidden" behavior={isWeb ? undefined : 'padding'}>
         {isLoading ? <LoadingScreen /> : !showComposer ? (
           <View className="w-full max-w-2xl flex-1 self-center px-5 py-6">
             <Text variant="muted">{t('chat:notMember')}</Text>
           </View>
         ) : (
           <>
-            <View className="relative z-10 min-h-0 flex-1">
+            <View className="relative z-10 min-h-0 flex-1 overflow-hidden">
               <ScrollView
                 ref={scroll}
-                className="min-h-0 flex-1 web:overscroll-contain"
+                className="min-h-0 flex-1 web:overscroll-none"
                 keyboardShouldPersistTaps="always"
                 keyboardDismissMode="none"
-                onTouchStart={composerPanel === 'actions' ? () => setComposerPanel(null) : undefined}
-                onPointerDown={isWeb && composerPanel === 'actions' ? () => setComposerPanel(null) : undefined}
+                onTouchStart={composerPanel ? () => setComposerPanel(null) : undefined}
+                onPointerDown={isWeb && composerPanel ? () => setComposerPanel(null) : undefined}
                 onLayout={scrollToLatest}
                 contentContainerClassName="w-full max-w-2xl self-center gap-3 px-5 py-4"
               >
@@ -416,8 +392,12 @@ export default function ChatScreen() {
                 <View pointerEvents="box-none" className="absolute inset-0 z-10 items-center justify-end pb-2"
                   onPointerDown={isWeb && composerFocused ? keepComposerFocused : undefined}
                 >
-                  <View pointerEvents="box-none" className="w-full max-w-2xl px-3">
-                    <View className="w-60 max-w-full gap-1 rounded-lg border border-border bg-popover p-1 shadow-lg">
+                  <View pointerEvents="box-none" className="w-full max-w-2xl max-h-full px-3">
+                    <ScrollView
+                      className="w-60 min-h-0 max-w-full rounded-lg border border-border bg-popover shadow-lg web:overscroll-contain"
+                      contentContainerClassName="gap-1 p-1"
+                      keyboardShouldPersistTaps="always"
+                    >
                       {!editing ? (
                         <>
                           <Button variant="ghost" className="h-auto justify-start px-3 py-2" disabled={isSubmitting || picking}
@@ -445,7 +425,67 @@ export default function ChatScreen() {
                           <Text className="min-w-0 flex-1">{t('chat:dismissKeyboard')}</Text>
                         </Button>
                       ) : null}
-                    </View>
+                    </ScrollView>
+                  </View>
+                </View>
+              ) : null}
+              {composerPanel === 'emoji' ? (
+                <View pointerEvents="box-none" className="absolute inset-0 z-10 items-center justify-end px-3 pb-2"
+                  onPointerDown={isWeb && composerFocused ? keepComposerFocused : undefined}
+                >
+                  <View className="w-full max-w-2xl min-h-0 max-h-full">
+                    <ScrollView
+                      className="min-h-0 max-h-56 rounded-lg border border-border bg-background web:overscroll-contain"
+                      contentContainerClassName="gap-2 p-2"
+                      keyboardShouldPersistTaps="always"
+                    >
+                      <View className="shrink-0 flex-row items-center gap-1">
+                        <ScrollView className="min-w-0 flex-1" horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false}>
+                          <View role="radiogroup" aria-label={t('chat:emojiPicker')} className="flex-row gap-1">
+                            {emojiCategories.map((category) => {
+                              const selected = emojiCategory === category;
+                              return (
+                                <Pressable
+                                  key={category}
+                                  role="radio"
+                                  aria-checked={selected}
+                                  onPress={() => setEmojiCategory(category)}
+                                  className={cn(
+                                    'min-h-7 justify-center rounded-full px-2 web:focus-visible:ring-2 web:focus-visible:ring-ring',
+                                    selected ? 'bg-primary' : 'bg-muted',
+                                  )}
+                                >
+                                  <Text className={cn('text-xs font-medium', selected && 'text-primary-foreground')}>
+                                    {t(`chat:emojiCategories.${category}`)}
+                                  </Text>
+                                </Pressable>
+                              );
+                            })}
+                          </View>
+                        </ScrollView>
+                        <Button size="icon" variant="ghost" aria-label={t('chat:closeEmojiPicker')} onPress={() => setComposerPanel(null)}>
+                          <X size={18} color={palette[scheme].foreground} />
+                        </Button>
+                      </View>
+                      <View key={emojiCategory} className="flex-row flex-wrap gap-1">
+                        {composerEmojis[emojiCategory].map((emoji) => (
+                          <Button
+                            key={emoji}
+                            variant="ghost"
+                            size="icon"
+                            aria-label={emoji}
+                            disabled={text.length + emoji.length > messageLimit}
+                            onPress={() => {
+                              setText((draft) => draft + emoji);
+                              setComposerPanel(null);
+                              composer.current?.focus();
+                            }}
+                          >
+                            <Text className="text-xl">{emoji}</Text>
+                          </Button>
+                        ))}
+                      </View>
+                    </ScrollView>
                   </View>
                 </View>
               ) : null}
@@ -480,63 +520,6 @@ export default function ChatScreen() {
                 <Text role="alert" className="text-sm text-destructive">
                   {t(errorMessageKey(error))}
                 </Text>
-              ) : null}
-              {composerPanel === 'emoji' ? (
-                <View
-                  className="gap-2 rounded-lg border border-border bg-background p-2"
-                >
-                  <View className="flex-row items-center gap-1">
-                    <ScrollView className="min-w-0 flex-1" horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false}>
-                      <View role="radiogroup" aria-label={t('chat:emojiPicker')} className="flex-row gap-1">
-                        {emojiCategories.map((category) => {
-                          const selected = emojiCategory === category;
-                          return (
-                            <Pressable
-                              key={category}
-                              role="radio"
-                              aria-checked={selected}
-                              onPress={() => setEmojiCategory(category)}
-                              className={cn(
-                                'min-h-7 justify-center rounded-full px-2 web:focus-visible:ring-2 web:focus-visible:ring-ring',
-                                selected ? 'bg-primary' : 'bg-muted',
-                              )}
-                            >
-                              <Text className={cn('text-xs font-medium', selected && 'text-primary-foreground')}>
-                                {t(`chat:emojiCategories.${category}`)}
-                              </Text>
-                            </Pressable>
-                          );
-                        })}
-                      </View>
-                    </ScrollView>
-                    <Button size="icon" variant="ghost" aria-label={t('chat:closeEmojiPicker')} onPress={() => setComposerPanel(null)}>
-                      <X size={18} color={palette[scheme].foreground} />
-                    </Button>
-                  </View>
-                  <ScrollView
-                    key={emojiCategory}
-                    className="max-h-40"
-                    contentContainerClassName="flex-row flex-wrap gap-1"
-                    keyboardShouldPersistTaps="handled"
-                  >
-                    {composerEmojis[emojiCategory].map((emoji) => (
-                      <Button
-                        key={emoji}
-                        variant="ghost"
-                        size="icon"
-                        aria-label={emoji}
-                        disabled={text.length + emoji.length > messageLimit}
-                        onPress={() => {
-                          setText((draft) => draft + emoji);
-                          setComposerPanel(null);
-                          composer.current?.focus();
-                        }}
-                      >
-                        <Text className="text-xl">{emoji}</Text>
-                      </Button>
-                    ))}
-                  </ScrollView>
-                </View>
               ) : null}
               <View className="flex-row items-end gap-1.5">
                 <Button
