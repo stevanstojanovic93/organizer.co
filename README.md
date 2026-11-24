@@ -57,7 +57,11 @@ Demo accounts (local): `ana@demo.organizer.test`, `marko@…`, `jelena@…`, `ni
 
 ### Browser push notifications
 
-The web app offers an opt-in under Settings in browsers that support Web Push on HTTPS or localhost. Open a notification to go to its chat, activity, or group. Push delivery honors the user's existing push preferences.
+The web app offers an opt-in under Settings in browsers that support Web Push on HTTPS or localhost. Push delivery honors the recipient's push preferences. Chat messages can send a push that opens the conversation on web. Unread messages appear on the Chats badge. When a join event updates an existing grouped notification, the app refreshes the inbox through Realtime. The push dispatcher runs on new notification rows.
+
+Each app instance uses one active account. Switching accounts removes the outgoing account's push registration on that instance. On web, enable browser notifications again in Settings after switching. A supported native build registers for the newly active account when notification permission is granted. Messages for saved accounts are available when you switch to those accounts.
+
+To check hosted web push, enable it for the recipient in Settings and publish a new activity to a group they belong to from another account. Check `send-notification` and the database webhook response for the delivery result. A response with zero sends can mean the recipient has no registered subscription. An ordinary dev deploy applies migrations incrementally and refreshes the webhook configuration.
 
 Generate a VAPID key pair with `npx web-push@3.6.7 generate-vapid-keys`. In each GitHub environment, set `WEB_PUSH_PUBLIC_KEY` and `WEB_PUSH_SUBJECT` as variables and `WEB_PUSH_PRIVATE_KEY` as a secret. Use a `mailto:` address or an HTTPS contact URL for the subject. The deploy workflow publishes the public key with the web build and configures the notification Edge Function. Keep the pair stable so existing browser subscriptions keep working.
 
@@ -68,7 +72,7 @@ node scripts/setup-local-push.mjs
 supabase functions serve --env-file supabase/functions/.env.local-push
 ```
 
-Keep the Edge Functions serving and restart Expo so the web app picks up the public key. Open the app on localhost, sign in and enable browser notifications in Settings. From another account, trigger a notification such as a new activity published to a group the recipient belongs to. Chat messages update the in-app badge only. Browser delivery requires access to the browser's push provider.
+Keep the Edge Functions serving and restart Expo so the web app picks up the public key. Open the app on localhost, sign in and enable browser notifications in Settings. From another account, trigger a notification such as a new activity published to a group the recipient belongs to. To test chat push, send a message from another account while the recipient is outside the conversation and the chat is unmuted. Browser delivery requires access to the browser's push provider.
 
 The script keeps local keys in the ignored `supabase/functions/.env.local-push` file and writes the webhook configuration to local Vault. Rerun it after a database reset to restore Vault using the same keys. It uses the API port from the app environment and assumes the database port is one higher. Pass the database port as the script's first argument to override it. The dispatcher uses Docker Desktop's `host.docker.internal` hostname.
 
