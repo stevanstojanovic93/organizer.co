@@ -57,7 +57,7 @@ Demo accounts (local): `ana@demo.organizer.test`, `marko@…`, `jelena@…`, `ni
 
 ### Browser push notifications
 
-The web app offers an opt-in under Settings in browsers that support Web Push on HTTPS or localhost. Push delivery honors the recipient's push preferences. Chat messages update the in-app unread badge. When a join event updates an existing grouped notification, the app refreshes the inbox through Realtime. The push dispatcher runs on new notification rows.
+The web app offers an opt-in under Settings in browsers that support Web Push on HTTPS or localhost. Push delivery honors the recipient's push preferences. Chat messages can send a push that opens the conversation on web. Unread messages appear on the Chats badge. When a join event updates an existing grouped notification, the app refreshes the inbox through Realtime. The push dispatcher runs on new notification rows.
 
 Each app instance uses one active account. Switching accounts removes the outgoing account's push registration on that instance. On web, enable browser notifications again in Settings after switching. A supported native build registers for the newly active account when notification permission is granted. Messages for saved accounts are available when you switch to those accounts.
 
@@ -72,7 +72,7 @@ node scripts/setup-local-push.mjs
 supabase functions serve --env-file supabase/functions/.env.local-push
 ```
 
-Keep the Edge Functions serving and restart Expo so the web app picks up the public key. Open the app on localhost, sign in and enable browser notifications in Settings. From another account, trigger a notification such as a new activity published to a group the recipient belongs to. Chat messages update the in-app badge only. Browser delivery requires access to the browser's push provider.
+Keep the Edge Functions serving and restart Expo so the web app picks up the public key. Open the app on localhost, sign in and enable browser notifications in Settings. From another account, trigger a notification such as a new activity published to a group the recipient belongs to. To test chat push, send a message from another account while the recipient is outside the conversation and the chat is unmuted. Browser delivery requires access to the browser's push provider.
 
 The script keeps local keys in the ignored `supabase/functions/.env.local-push` file and writes the webhook configuration to local Vault. Rerun it after a database reset to restore Vault using the same keys. It uses the API port from the app environment and assumes the database port is one higher. Pass the database port as the script's first argument to override it. The dispatcher uses Docker Desktop's `host.docker.internal` hostname.
 
