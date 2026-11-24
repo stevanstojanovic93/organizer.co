@@ -1,14 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, type ViewProps } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Check, CheckCheck, ImagePlus, KeyboardOff, Paperclip, Plus, Send, Smile, X } from 'lucide-react-native';
+import { ImagePlus, KeyboardOff, Paperclip, Plus, Send, Smile, X } from 'lucide-react-native';
 
 import { Button, cn, Input, palette, Text } from '@organizer/ui';
-import { UserAvatar } from '@/components/user-avatar';
-import { SwipeActions, SwipePressable } from '@/components/swipe-actions';
-import { ChatMessageContent, ChatPhoto, isChatPhoto } from '@/components/chat-message-content';
+import { ChatPhoto, isChatPhoto } from '@/components/chat-message-content';
+import { ChatMessageRow } from '@/components/chat-message-row';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SubHeader } from '@/components/main-screen';
 import { ReportForm } from '@/components/report-form';
@@ -28,7 +27,7 @@ import {
   type ConversationKind,
 } from '@/lib/chat';
 import { errorMessageKey } from '@/lib/errors';
-import { formatChatDay, formatTime, localCalendarDay } from '@/lib/format';
+import { localCalendarDay } from '@/lib/format';
 import { useTribe } from '@/lib/tribes';
 import { useReport } from '@/lib/admin';
 import { useAuth } from '@/providers/auth-provider';
@@ -54,6 +53,13 @@ const keepComposerFocused: NonNullable<ViewProps['onPointerDown']> = (event) => 
   if (target instanceof Element && target.closest('[role="button"], button')) event.preventDefault();
 };
 
+function resizeWebComposer(textarea: HTMLTextAreaElement) {
+  textarea.style.height = '0px';
+  const height = textarea.scrollHeight + 2;
+  textarea.style.height = `${Math.max(composerMinHeight, Math.min(height, composerMaxHeight))}px`;
+  textarea.style.overflowY = height > composerMaxHeight ? 'auto' : 'hidden';
+}
+
 export default function ChatScreen() {
   const { kind, id } = useLocalSearchParams<{ kind: ConversationKind; id: string }>();
   const { t } = useTranslation(['chat', 'common', 'errors']);
@@ -65,6 +71,8 @@ export default function ChatScreen() {
   const organizationId = conversation.data?.organization_id;
   const messages = useMessages(conversationId);
   const receipts = useReadReceipts(conversationId);
+  const isLoading = conversation.isLoading || messages.isLoading;
+  const showComposer = !isLoading && !!conversationId;
   const send = useSendMessage(conversationId);
   const edit = useEditMessage(conversationId);
   const del = useDeleteMessage(conversationId);
@@ -95,26 +103,24 @@ export default function ChatScreen() {
   const composer = useRef<ComponentRef<typeof TextInput>>(null);
 
   useLayoutEffect(() => {
-    if (!isWeb || !composer.current) return;
-    const textarea = composer.current as unknown as HTMLTextAreaElement;
-    const resize = () => {
-      textarea.style.height = '0px';
-      const height = textarea.scrollHeight + 2;
-      textarea.style.height = `${Math.max(composerMinHeight, Math.min(height, composerMaxHeight))}px`;
-      textarea.style.overflowY = height > composerMaxHeight ? 'auto' : 'hidden';
-    };
-    resize();
+    if (isWeb && showComposer && composer.current) {
+      resizeWebComposer(composer.current as unknown as HTMLTextAreaElement);
+    }
+  }, [text, showComposer]);
 
+  useLayoutEffect(() => {
+    if (!isWeb || !showComposer || !composer.current || typeof ResizeObserver === 'undefined') return;
+    const textarea = composer.current as unknown as HTMLTextAreaElement;
     let width = textarea.clientWidth;
     const observer = new ResizeObserver(() => {
       const nextWidth = textarea.clientWidth;
       if (nextWidth === width) return;
       width = nextWidth;
-      resize();
+      resizeWebComposer(textarea);
     });
     observer.observe(textarea);
     return () => observer.disconnect();
-  }, [text, conversationId, messages.isLoading]);
+  }, [showComposer]);
 
   useEffect(() => {
     if (!isWeb || !composerFocused || !window.visualViewport) return;
@@ -144,9 +150,30 @@ export default function ChatScreen() {
     return () => window.removeEventListener('keydown', dismissActions);
   }, [composerPanel, messageMenuId]);
 
-  const visibleMessages = (messages.data ?? []).filter((m) => !m.deleted_at || !m.hiddenForMe);
+  const { rows, byId } = useMemo(() => {
+    const all = messages.data ?? [];
+    const byId = new Map(all.map((message) => [message.id, message]));
+    const rows = [];
+    let previousDay: number | undefined;
+
+    for (const message of all) {
+      if (message.deleted_at && message.hiddenForMe) continue;
+      const date = new Date(message.created_at);
+      const day = localCalendarDay(date);
+      const dayStart = day === previousDay ? undefined : date;
+      previousDay = day;
+      rows.push({
+        message,
+        parent: message.reply_to_id ? byId.get(message.reply_to_id) : undefined,
+        createdAt: date.getTime(),
+        dayStart,
+      });
+    }
+
+    return { rows, byId };
+  }, [messages.data]);
   const today = localCalendarDay(new Date());
-  const latestVisibleMessageId = visibleMessages.at(-1)?.id;
+  const latestVisibleMessageId = rows.at(-1)?.message.id;
   const scrollToLatest = useCallback(() => {
     scroll.current?.scrollToEnd({ animated: false });
   }, []);
@@ -166,7 +193,6 @@ export default function ChatScreen() {
       : groupId === null
         ? t('chat:activityWithoutGroup')
         : t('chat:list.activity');
-  const byId = new Map((messages.data ?? []).map((m) => [m.id, m]));
   const seenThrough = receipts.data?.read ? Date.parse(receipts.data.read) : -Infinity;
   const deliveredThrough = receipts.data?.delivered ? Date.parse(receipts.data.delivered) : -Infinity;
 
@@ -207,13 +233,33 @@ export default function ChatScreen() {
 
   const error = send.error ?? edit.error ?? del.error ?? hide.error;
 
-  const replyToMessage = (message: ChatMessage) => {
+  const replyToMessage = useCallback((message: ChatMessage) => {
     setReplyTo(message);
     setEditing(null);
     composer.current?.focus();
-  };
+  }, []);
 
-  const messageMenu = visibleMessages.find((message) => message.id === messageMenuId && !message.deleted_at);
+  const openMessageMenu = useCallback((id: string) => {
+    setComposerPanel(null);
+    setMessageMenuId(id);
+  }, []);
+
+  const { mutate: deleteMessage } = del;
+  const editingId = editing?.id;
+  const deleteFromChat = useCallback((id: string) => {
+    deleteMessage(id, {
+      onSuccess: () => {
+        if (editingId === id) {
+          setEditing(null);
+          setText('');
+        }
+        setReplyTo((current) => current?.id === id ? null : current);
+      },
+    });
+  }, [deleteMessage, editingId]);
+
+  const selectedMessage = messageMenuId ? byId.get(messageMenuId) : undefined;
+  const messageMenu = selectedMessage?.deleted_at ? undefined : selectedMessage;
   return (
     <SafeAreaView className="min-h-0 flex-1 bg-background web:overflow-hidden">
       <KeyboardAvoidingView className="min-h-0 flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -222,7 +268,7 @@ export default function ChatScreen() {
         <View className="w-full max-w-2xl shrink-0 self-center px-5 pt-4 sm:px-8">
           <SubHeader title={title ?? t('chat:title')} subtitle={subtitle} fallback="/chats" showProfile={false} />
         </View>
-        {(conversation.isLoading || messages.isLoading) ? <LoadingScreen /> : !conversationId ? (
+        {isLoading ? <LoadingScreen /> : !showComposer ? (
           <View className="w-full max-w-2xl flex-1 self-center px-5 py-6">
             <Text variant="muted">{t('chat:notMember')}</Text>
           </View>
@@ -241,133 +287,38 @@ export default function ChatScreen() {
               >
                 {messages.error ? (
                   <Text role="alert" className="text-destructive">{t(errorMessageKey(messages.error))}</Text>
-                ) : visibleMessages.length === 0 ? <Text variant="muted">{t('chat:empty')}</Text> : null}
-                {visibleMessages.flatMap((m, index) => {
-                  const messageDate = new Date(m.created_at);
-                  const day = localCalendarDay(messageDate);
-                  const previous = visibleMessages[index - 1];
-                  const startsDay = !previous || day !== localCalendarDay(new Date(previous.created_at));
-                  const mine = m.author_id === me;
-                  const deleted = !!m.deleted_at;
-                  const parent = m.reply_to_id ? byId.get(m.reply_to_id) : undefined;
-                  const photo = isChatPhoto(m);
-                  const createdAt = messageDate.getTime();
-                  const read = createdAt <= seenThrough;
-                  const delivered = read || createdAt <= deliveredThrough;
-                  const StatusIcon = delivered ? CheckCheck : Check;
-                  const status = read ? 'read' : delivered ? 'delivered' : 'sent';
-                  const openMessageMenu = () => {
-                    setComposerPanel(null);
-                    setMessageMenuId(m.id);
-                  };
-                  const bubble = (
-                    <View className="gap-1">
-                      {photo ? <ChatPhoto message={m} onLongPress={openMessageMenu} /> : null}
-                      {!photo || parent || m.body !== m.attachment_name ? (
-                        <View
-                          className={cn(
-                            'relative min-w-0 max-w-full rounded-lg px-4 py-2.5',
-                            mine ? 'mr-2 bg-primary' : 'ml-2 bg-muted',
-                          )}
-                        >
-                          <View
-                            pointerEvents="none"
-                            aria-hidden
-                            className={cn(
-                              'absolute bottom-4 h-3 w-3 rotate-45 rounded-sm',
-                              mine ? '-right-1 bg-primary' : '-left-1 bg-muted',
-                            )}
-                          />
-                          {parent ? (
-                            <View className={cn('mb-1 flex-row items-center gap-2 border-l-2 pl-2', mine ? 'border-primary-foreground' : 'border-border')}>
-                              {isChatPhoto(parent) ? <ChatPhoto message={parent} thumbnail /> : null}
-                              <Text className={cn('min-w-0 shrink text-xs web:[overflow-wrap:anywhere]', mine ? 'text-primary-foreground' : 'text-muted-foreground')} numberOfLines={2}>
-                                {parent.authorName}: {parent.deleted_at ? t('chat:deleted') : parent.body}
-                              </Text>
-                            </View>
-                          ) : null}
-                          {deleted ? (
-                            <Text className={cn('italic opacity-70', mine ? 'text-primary-foreground' : 'text-foreground')}>
-                              {t('chat:deleted')}
-                            </Text>
-                          ) : <ChatMessageContent message={m} mine={mine} onLongPress={openMessageMenu} />}
-                        </View>
-                      ) : null}
-                    </View>
-                  );
-                  const interactiveBubble = (
-                    <SwipePressable
-                      className={cn('max-w-[85%]', mine ? 'self-end' : 'self-start')}
-                      onLongPress={openMessageMenu}
-                      accessibilityActions={[{ name: 'longpress', label: t('chat:messageActions') }]}
-                      onAccessibilityAction={openMessageMenu}
+                ) : rows.length === 0 ? <Text variant="muted">{t('chat:empty')}</Text> : null}
+                {rows.map(({ message, parent, createdAt, dayStart }) => {
+                  const mine = message.author_id === me;
+                  const status = mine && createdAt <= seenThrough ? 'read'
+                    : mine && createdAt <= deliveredThrough ? 'delivered' : 'sent';
+
+                  return (
+                    <ChatMessageRow
+                      key={message.id}
+                      message={message}
+                      parent={parent}
+                      dayStart={dayStart}
+                      today={today}
+                      mine={mine}
+                      scheme={scheme}
+                      t={t}
+                      status={status}
+                      busy={message.deleted_at ? hide.isPending : mine && del.isPending}
+                      onOpenMenu={openMessageMenu}
+                      onReply={replyToMessage}
+                      onDelete={deleteFromChat}
+                      onHide={hide.mutate}
+                      onLayout={message.id === latestVisibleMessageId ? scrollToLatest : undefined}
                     >
-                      {bubble}
-                    </SwipePressable>
-                  );
-                  return [
-                    startsDay ? (
-                      <View key={`day-${day}`} className="my-1 flex-row items-center gap-3">
-                        <View className="h-px flex-1 bg-border" />
-                        <Text role="heading" variant="muted" className="text-xs font-medium">
-                          {formatChatDay(messageDate, today)}
-                        </Text>
-                        <View className="h-px flex-1 bg-border" />
-                      </View>
-                    ) : null,
-                    <View key={m.id} onLayout={m.id === latestVisibleMessageId ? scrollToLatest : undefined}
-                      className={cn('w-full min-w-0 gap-1', mine ? 'items-end' : 'items-start')}>
-                      <View className="max-w-full flex-row items-center gap-1.5">
-                        <UserAvatar userId={m.author_id} path={m.authorAvatarPath} size={28} presenceSize={7} label={m.authorName} />
-                        {!mine ? <Text variant="muted" className="min-w-0 shrink text-xs" wrapLongWords>{m.authorName}</Text> : null}
-                      </View>
-                      {deleted ? (
-                        <SwipeActions busy={hide.isPending} actions={[{
-                          label: t('chat:hideDeleted'),
-                          destructive: true,
-                          run: () => hide.mutate(m.id),
-                        }]}>
-                          <View className={cn('max-w-[85%]', mine ? 'self-end' : 'self-start')}>{bubble}</View>
-                        </SwipeActions>
-                      ) : mine ? (
-                        <SwipeActions busy={del.isPending} actions={[
-                          { label: t('chat:delete'), destructive: true, run: () => del.mutate(m.id, {
-                            onSuccess: () => {
-                              if (editing?.id === m.id) {
-                                setEditing(null);
-                                setText('');
-                              }
-                              if (replyTo?.id === m.id) setReplyTo(null);
-                            },
-                          }) },
-                        ]}>
-                          {interactiveBubble}
-                        </SwipeActions>
-                      ) : (
-                        <SwipeActions direction="right" busy={false} onOpen={() => replyToMessage(m)}
-                          actions={[{ label: t('chat:reply'), run: () => replyToMessage(m) }]}>
-                          {interactiveBubble}
-                        </SwipeActions>
-                      )}
-                      <View className="flex-row items-center gap-1">
-                        <Text variant="muted" className={mine ? 'text-xs' : 'text-[11px]'}>
-                          {formatTime(m.created_at)}
-                          {m.edited_at && !deleted ? ` · ${t('chat:edited')}` : ''}
-                        </Text>
-                        {mine && !deleted ? (
-                          <View accessible accessibilityLabel={t(`chat:status.${status}`)}>
-                            <StatusIcon size={14} color={read ? (scheme === 'dark' ? '#60a5fa' : '#2563eb') : palette[scheme].foreground} />
-                          </View>
-                        ) : null}
-                      </View>
-                      {reporting?.id === m.id ? (
+                      {reporting?.id === message.id ? (
                         report.isSuccess ? (
                           <Text variant="muted">{t('common:report.sent')}</Text>
                         ) : (
                           <View className="w-72 gap-2">
                             <Input value={reason} onChangeText={setReason} placeholder={t('chat:reportReason')} aria-label={t('chat:reportReason')} maxLength={500} />
                             <View className="flex-row gap-2">
-                              <Button size="sm" className="flex-1" disabled={!reason.trim()} loading={report.isPending} onPress={() => report.mutate({ message: m, reason })}>
+                              <Button size="sm" className="flex-1" disabled={!reason.trim()} loading={report.isPending} onPress={() => report.mutate({ message, reason })}>
                                 <Text>{t('common:report.send')}</Text>
                               </Button>
                               <Button size="sm" variant="outline" className="flex-1" onPress={() => setReporting(null)}>
@@ -376,8 +327,7 @@ export default function ChatScreen() {
                             </View>
                           </View>
                         )
-                      ) : null}
-                      {reportingMessageId === m.id && organizationId ? (
+                      ) : reportingMessageId === message.id && organizationId ? (
                         <ReportForm
                           label={t('common:report.person')}
                           loading={userReport.isPending}
@@ -388,14 +338,14 @@ export default function ChatScreen() {
                             userReport.mutate({
                               orgId: organizationId,
                               subjectType: 'user',
-                              subjectId: m.author_id,
+                              subjectId: message.author_id,
                               reason,
                             })
                           }
                         />
                       ) : null}
-                    </View>,
-                  ];
+                    </ChatMessageRow>
+                  );
                 })}
               </ScrollView>
               {messageMenu ? (
@@ -497,7 +447,7 @@ export default function ChatScreen() {
             </View>
 
             <View
-              className="w-full max-w-2xl shrink-0 self-center gap-2 border-t border-border bg-card px-3 py-3"
+              className="w-full max-w-2xl shrink-0 self-center gap-2 border-t border-border bg-card px-3 pb-6 pt-3"
               onPointerDown={isWeb && composerFocused ? keepComposerFocused : undefined}
             >
               {replyTo || editing ? (
