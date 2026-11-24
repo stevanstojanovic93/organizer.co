@@ -5,19 +5,19 @@ description: Map of where everything for Organizer.co lives across local, dev, s
 
 # Organizer.co environments: where everything lives
 
-Four environments, one codebase. `EXPO_PUBLIC_APP_ENV` (`local | dev | stg | prod`) selects which one the app talks to.
+`EXPO_PUBLIC_APP_ENV` labels the app environment. `EXPO_PUBLIC_SUPABASE_URL` and the matching public key determine which backend it connects to.
 
 | | local | dev | stg | prod |
 |---|---|---|---|---|
 | Supabase | Docker via `supabase start` | project `uqcpljxewyzjrcbxauyz` ("organizer.co", eu-west-1, adopted) | `organizer-co-stg` (eu-central-1) — created by first stg deploy | `organizer-co` (eu-central-1) — created by first prod deploy |
 | API URL | `http://127.0.0.1:54321` | `https://uqcpljxewyzjrcbxauyz.supabase.co` | Terraform output `api_url` | Terraform output `api_url` |
-| Web app | `http://localhost:8081` | EAS Hosting alias `dev` (planned domain `dev.organizer.co`) | EAS alias `stg` (`stg.organizer.co`) | EAS `--prod` (`organizer.co`) |
+| Web app | `http://localhost:8081` | EAS Hosting alias `dev` | EAS alias `stg` (`stg.organizer.co`) | EAS `--prod` (`organizer.co`) |
 | App id / name | `co.organizer.app.local` "Organizer.co (Local)" | `.dev` "(Dev)" | `.stg` "(Staging)" | `co.organizer.app` |
 | EAS update channel | – | `development` | `staging` | `production` |
 | Deploy trigger | manual | push to `main` | tag `rc-*` | tag `v*` + reviewer approval |
 | Demo data | yes | yes | never | never |
 
-The domains in `infra/terraform/envs/*.tfvars` are placeholders until the domain is registered.
+Check `infra/terraform/envs/*.tfvars` for configured hosted site URLs and callback allow-lists. Confirm the current hosted URL in the target deployment when needed.
 
 ## Dashboards
 
@@ -46,8 +46,8 @@ Prefer the MCP tools (or `gh`) over browser automation for PRs, checks and workf
 | `infra/terraform/envs/{dev,stg,prod}.tfvars` | Per-env region, site URL, redirect URLs, adopted project ref |
 | `infra/terraform/versions.tf` | S3 backend → R2 bucket `organizer-co-tfstate`, key `organizer-co/supabase.tfstate`, one **workspace per env** |
 | `supabase/migrations/` | Schema, RLS, RPC, cron, storage buckets (applied by `supabase db push`) |
-| `supabase/seed/` + `scripts/seed.sh` | Reference data (all envs), TransPerfect pilot org (all), demo data (local/dev only) |
-| `supabase/functions/` | Edge Functions `send-notification`, `verify-domain` |
+| `supabase/seed/` + `scripts/seed.sh` | Reference data (all envs) and demo Auth users (local/dev only) |
+| `supabase/functions/` | Edge Function source, with hosted deployment in `.github/workflows/_deploy.yml` |
 | `supabase/config.toml` | **Local only** settings (ports, local auth). Does not affect remote projects |
 | `apps/mobile/app.config.ts` | App ids, names, EAS project, Sentry plugin per env |
 | `apps/mobile/eas.json` | Build profiles: development, preview, staging, production |
@@ -59,7 +59,7 @@ Prefer the MCP tools (or `gh`) over browser automation for PRs, checks and workf
 
 Secrets: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_ORG_ID`, `SUPABASE_DB_PASSWORD`, `DATABASE_URL` (session pooler URI incl. password), `SUPABASE_SERVICE_ROLE_KEY` (dev), `DEMO_USER_PASSWORD` (dev, generated once by the setup script), `NOTIFICATION_WEBHOOK_SECRET` (generated), `EXPO_TOKEN`, `EXPO_PUSH_ACCESS_TOKEN`, `SENTRY_AUTH_TOKEN` (optional), `TF_STATE_ACCESS_KEY_ID`, `TF_STATE_SECRET_ACCESS_KEY` (R2 API token), optional `GOOGLE_CLIENT_ID/SECRET`, `AZURE_CLIENT_ID/SECRET`.
 
-Variables: `SUPABASE_ANON_KEY`, `SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT`, `EAS_PROJECT_ID`, `TF_STATE_BUCKET`, `TF_STATE_REGION` (`auto`), `TF_STATE_ENDPOINT` (`https://ac7a2ec7fa9c0dfddb5b07a3670d7e32.r2.cloudflarestorage.com`), `PILOT_OWNER_EMAIL`.
+Variables: `SUPABASE_ANON_KEY`, `SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT`, `EAS_PROJECT_ID`, `TF_STATE_BUCKET`, `TF_STATE_REGION` (`auto`), `TF_STATE_ENDPOINT` (`https://ac7a2ec7fa9c0dfddb5b07a3670d7e32.r2.cloudflarestorage.com`). The deploy workflow also consumes web push variables and secrets.
 
 Where to get each value:
 - Supabase access token: supabase.com → Account → Access tokens. Org id: org settings URL.
@@ -70,12 +70,8 @@ Where to get each value:
 
 Never print secret values in chat or logs; refer to them by name.
 
-## Status snapshot (2026-11-19 — re-check before relying on it)
+## Check current status
 
-- dev GitHub Environment has only `EXPO_TOKEN`, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_ORG_ID` + vars `SENTRY_*`, `TF_STATE_*`. Missing R2 keys, `DATABASE_URL`, service role, anon key, etc. → Deploy dev fails in `terraform init` (Infrastructure job, ~11s).
-- stg and prod GitHub Environments exist but are empty; their Supabase projects don't exist yet.
-- Remote dev database is **empty** (no tables, no migrations, no users).
-- Dev auth URL config was set by hand on 2026-11-19 (redirects from dev.tfvars, site URL `http://localhost:8081`); Terraform will reset site URL to `https://dev.organizer.co` on next apply.
-- `gh` CLI is not authenticated on the dev machine.
+Use the target environment's workflow and latest run to confirm its deployment status. Check current infrastructure or database state through the relevant authenticated tools when the task depends on it.
 
 Related skills: `local-dev`, `deploy`, `database-changes`.
