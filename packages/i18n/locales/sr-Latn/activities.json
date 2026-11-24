@@ -41,12 +41,19 @@
   "requestSent": "Zahtev je poslat. Domaćin odlučuje.",
   "confirmedBanner": "Igra se: dolazi {going} od {max}",
   "cancelConfirm": "Otkazati ovu aktivnost? Svi koji dolaze biće obavešteni.",
+  "schedule": {
+    "upcoming": "Zakazana aktivnost",
+    "active": "Aktivna"
+  },
   "create": {
+    "optionalEnd": "Završava se (opciono)",
+    "endHint": "Ako ostaviš ovo polje prazno, aktivnost ostaje dok je neko ručno ne obriše.",
+    "endBeforeStart": "Vreme završetka mora biti isto kao vreme početka ili kasnije.",
     "title": "Nova aktivnost",
     "chooseType": "Izaberi vrstu aktivnosti",
     "details": "Detalji",
     "when": "Kada",
-    "noTime": "Ostavi datum i vreme prazne ako termin još nije dogovoren.",
+    "noTime": "Ostavi vreme početka prazno ako još nije dogovoreno.",
     "where": "Gde",
     "locationKind": {
       "office": "Kancelarija",
@@ -75,6 +82,7 @@
     "basics": "Opis aktivnosti"
   },
   "detail": {
+    "endsAt": "Završava se {date}",
     "hostedBy": "Organizuje {name}",
     "going": "Idu",
     "waitlist": "Lista čekanja",

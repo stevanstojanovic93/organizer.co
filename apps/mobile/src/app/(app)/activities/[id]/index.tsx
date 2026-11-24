@@ -6,6 +6,7 @@ import { Copy, Lock, MessageCircle, Pencil, Trash2 } from 'lucide-react-native';
 
 import { savedActivityTypeDefinitions, type Json } from '@organizer/schemas';
 import { Badge, Button, Card, Input, palette, Text } from '@organizer/ui';
+import { ActivityScheduleIndicator } from '@/components/activity-schedule-indicator';
 import { ConfirmButton } from '@/components/confirm-button';
 import { CoverImage } from '@/components/cover-image';
 import { nsKey } from '@/components/details-fields';
@@ -141,7 +142,10 @@ export default function ActivityScreen() {
             </View>
           ) : null}
         </View>
-        <Text variant="h1">{a.title}</Text>
+        <View className="flex-row items-center gap-2">
+          <ActivityScheduleIndicator startsAt={a.starts_at} status={a.status} now={query.now} />
+          <Text variant="h1" className="min-w-0 flex-1">{a.title}</Text>
+        </View>
         <CoverImage cover={a.cover_path} />
         <Text variant="muted">
           {[
@@ -151,6 +155,9 @@ export default function ActivityScreen() {
             .filter(Boolean)
             .join(' · ')}
         </Text>
+        {a.ends_at ? (
+          <Text variant="muted">{t('activities:detail.endsAt', { date: formatDateTime(a.ends_at) })}</Text>
+        ) : null}
         {mainHost ? <Text variant="small" wrapLongWords>{me.isMainHost ? t('activities:detail.youAreHost') : t('activities:detail.hostedBy', { name: mainHost.displayName })}</Text> : null}
         {a.description ? <Text>{a.description}</Text> : null}
       </View>

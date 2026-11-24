@@ -84,6 +84,8 @@ export default function Inbox() {
           const body = t(`notifications:${n.type}.body`, {
             defaultValue: '',
             subject_name: typeof payload.subject_name === 'string' ? payload.subject_name : '',
+            activity_title: typeof payload.activity_title === 'string' ? payload.activity_title : '',
+            minutes: typeof payload.minutes === 'number' ? payload.minutes : 5,
           });
           const checked = selectedKeys.includes(key);
           const selection = selectNotification(n);

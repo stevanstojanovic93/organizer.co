@@ -173,7 +173,7 @@ export default function TribeScreen() {
           </View>
           {feed.isLoading ? <LoadingScreen /> : activities.length === 0 ? <Text variant="muted">{t('tribes:noActivities')}</Text> : null}
           {activities.map((a) => (
-            <ActivityCard key={a.id} item={a} />
+            <ActivityCard key={a.id} item={a} now={feed.now} />
           ))}
         </Card>
       ) : null}
