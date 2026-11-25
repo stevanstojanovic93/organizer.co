@@ -34,9 +34,11 @@ export async function isWebPushEnabled(userId: string, registration: ServiceWork
   return !!data;
 }
 
-export async function enableWebPush(userId: string, registration: ServiceWorkerRegistration) {
+export async function enableWebPush(userId: string, registration?: ServiceWorkerRegistration) {
   if (!env.webPushPublicKey) throw new Error('Web push is not configured');
-  if (await Notification.requestPermission() !== 'granted') return false;
+  if (Notification.permission === 'denied') return false;
+  if (Notification.permission === 'default' && await Notification.requestPermission() !== 'granted') return false;
+  registration ??= await prepareWebPush();
 
   // An unregistered subscription can belong to a previous account on this browser.
   if (await isWebPushEnabled(userId, registration)) return true;

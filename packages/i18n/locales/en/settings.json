@@ -1,9 +1,15 @@
 {
+  "push": {
+    "enable": "Enable push notifications",
+    "disable": "Disable push notifications",
+    "offer": "Get notified about new chat messages and activity updates.",
+    "notNow": "Not now",
+    "error": "Could not update push notifications. Try again.",
+    "blocked": "Notifications are blocked on this device. Allow them in system settings to receive push notifications.",
+    "openSystemSettings": "Open system settings"
+  },
   "webPush": {
-    "title": "Browser notifications",
     "hint": "Receive notifications from Organizer in this browser, even when the app is closed.",
-    "enable": "Enable browser notifications",
-    "disable": "Disable browser notifications",
     "blocked": "Notifications are blocked. Allow them in this browser’s site settings and reload the app.",
     "error": "Could not update browser notifications. Try again."
   },

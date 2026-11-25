@@ -1,9 +1,15 @@
 {
+  "push": {
+    "enable": "Uključi push obaveštenja",
+    "disable": "Isključi push obaveštenja",
+    "offer": "Primaj obaveštenja o novim porukama i promenama aktivnosti.",
+    "notNow": "Ne sada",
+    "error": "Podešavanje push obaveštenja nije uspelo. Pokušaj ponovo.",
+    "blocked": "Obaveštenja su blokirana na ovom uređaju. Dozvoli ih u sistemskim podešavanjima da bi primao/la push obaveštenja.",
+    "openSystemSettings": "Otvori sistemska podešavanja"
+  },
   "webPush": {
-    "title": "Obaveštenja iz pregledača",
     "hint": "Primaj obaveštenja iz Organizera u ovom pregledaču i kad aplikacija nije otvorena.",
-    "enable": "Uključi obaveštenja iz pregledača",
-    "disable": "Isključi obaveštenja iz pregledača",
     "blocked": "Pregledač blokira obaveštenja. Dozvoli ih u podešavanjima sajta i osveži aplikaciju.",
     "error": "Podešavanje obaveštenja nije uspelo. Pokušaj ponovo."
   },

@@ -9,7 +9,7 @@ import { SegmentedControl } from '@/components/segmented-control';
 import { setLocale } from '@/lib/i18n';
 import { openBugReport } from '@/lib/sentry';
 import { WebInstallSettings } from '@/components/web-install';
-import { WebPushSettings } from '@/components/web-push-settings';
+import { PushSettings } from '@/components/push-settings';
 import { SignOutButton } from '@/components/sign-out-button';
 import { useTheme, type ThemePreference } from '@/providers/theme-provider';
 
@@ -59,7 +59,7 @@ export default function SettingsScreen() {
       </Card>
 
       <WebInstallSettings />
-      <WebPushSettings />
+      <PushSettings />
       <CreateOrganizationCard />
 
       <SignOutButton variant="destructive" />
