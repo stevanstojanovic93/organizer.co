@@ -1,28 +1,21 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { Modal, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Card, CardContent, Text, cn } from '@organizer/ui';
 import { env } from '@/lib/env';
 import { disableWebPush, enableWebPush, isWebPushEnabled, prepareWebPush, supportsWebPush } from '@/lib/web-push';
 import { useNativePush } from '@/lib/native-push';
+import { preferences } from '@/lib/preferences';
 
 function useWebPush(userId: string) {
   const available = !!env.webPushPublicKey && supportsWebPush();
   const [registration, setRegistration] = useState<ServiceWorkerRegistration>();
   const [enabled, setEnabled] = useState(false);
   const [pending, setPending] = useState(false);
-  const [issue, setIssue] = useState<'blocked' | 'error'>();
+  const [error, setError] = useState(false);
 
-  const [prompt, setPrompt] = useState<'offer' | 'guidance'>();
-  useEffect(() => {
-    if (!available) return;
-    const frame = requestAnimationFrame(() => {
-      if (Notification.permission === 'default') setPrompt('offer');
-      if (Notification.permission === 'denied') setPrompt('guidance');
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [available]);
+  const [permission, setPermission] = useState<NotificationPermission>();
 
   useEffect(() => {
     if (!available) return;
@@ -33,12 +26,12 @@ function useWebPush(userId: string) {
         const worker = await prepareWebPush();
         const subscribed = await isWebPushEnabled(accountId, worker);
         if (!active) return;
+        setPermission(Notification.permission);
         setRegistration(worker);
         setEnabled(subscribed);
-        if (Notification.permission === 'denied') setIssue('blocked');
-        else if (clearIssue) setIssue(undefined);
+        if (clearIssue) setError(false);
       } catch {
-        if (active) setIssue('error');
+        if (active) setError(true);
       }
     }
     function onFocus() {
@@ -52,10 +45,10 @@ function useWebPush(userId: string) {
     };
   }, [available, pending, userId]);
 
-  async function toggle(fromStartup = false) {
-    if (pending) return;
+  async function toggle() {
+    if (pending) return false;
     setPending(true);
-    setIssue(undefined);
+    setError(false);
     try {
       if (enabled) {
         await disableWebPush(registration);
@@ -63,87 +56,96 @@ function useWebPush(userId: string) {
       } else {
         const subscribed = await enableWebPush(userId, registration);
         setEnabled(subscribed);
-        if (!subscribed && Notification.permission === 'denied') setIssue('blocked');
-        if (fromStartup) setPrompt(subscribed ? undefined : 'guidance');
+        setPermission(Notification.permission);
       }
+      return true;
     } catch {
-      setIssue('error');
-      if (fromStartup) setPrompt('guidance');
+      setError(true);
+      return false;
     } finally {
       setPending(false);
     }
   }
 
-  return { available, enabled, pending, issue, prompt, setPrompt, toggle };
+  return { available, enabled, pending, error, canOffer: permission === 'default', blocked: permission === 'denied', toggle };
 }
 
-const PushContext = createContext<{
-  native: ReturnType<typeof useNativePush>;
-  web: ReturnType<typeof useWebPush>;
-} | null>(null);
+type PushControls = ReturnType<typeof useNativePush> & {
+  isNative: boolean;
+  offerDismissed: boolean;
+  dismissOffer: () => void;
+};
+
+const PushContext = createContext<PushControls | null>(null);
 
 export function PushProvider({ userId, children }: { userId: string; children: ReactNode }) {
-  const { t } = useTranslation(['settings', 'common']);
   const native = useNativePush(userId);
   const web = useWebPush(userId);
-  const [dismissed, setDismissed] = useState(false);
-  const offer = web.prompt === 'offer';
-  const visible = !dismissed && (!!web.prompt || native.deniedAtStartup);
-  const dismiss = () => {
-    if (web.pending) return;
-    if (offer) web.setPrompt('guidance');
-    else setDismissed(true);
-  };
+  const key = `organizer.push-offer.${userId}`;
+  const [offerDismissed, setOfferDismissed] = useState(() => preferences.get(key) === '1');
+
+  function dismissOffer() {
+    setOfferDismissed(true);
+    preferences.set(key, '1');
+  }
 
   return (
-    <PushContext.Provider value={{ native, web }}>
+    <PushContext.Provider value={{ ...(native.available ? native : web), isNative: native.available, offerDismissed, dismissOffer }}>
       {children}
-      {visible ? (
-        <Modal visible transparent animationType="fade" onRequestClose={dismiss}>
-          <View className="flex-1 items-center justify-center bg-black/50 px-4" accessibilityViewIsModal>
-            <Card className="w-full max-w-md">
-              <CardContent className="gap-4">
-                <Text variant="label">{t('settings:notifications')}</Text>
-                <Text>{t(offer ? 'settings:push.offer' : 'settings:push.guidance')}</Text>
-                {offer ? (
-                  <Button loading={web.pending} onPress={() => void web.toggle(true)}>
-                    <Text>{t('settings:push.enable')}</Text>
-                  </Button>
-                ) : null}
-                <Button variant="outline" disabled={web.pending} onPress={dismiss}>
-                  <Text>{t(offer ? 'settings:push.notNow' : 'common:actions.done')}</Text>
-                </Button>
-              </CardContent>
-            </Card>
-          </View>
-        </Modal>
-      ) : null}
     </PushContext.Provider>
+  );
+}
+
+export function PushChatOffer() {
+  const { t } = useTranslation('settings');
+  const push = useContext(PushContext);
+  if (!push?.available || !push.canOffer || push.offerDismissed || push.enabled) return null;
+
+  const { dismissOffer, error, pending, toggle } = push;
+  async function enable() {
+    if (await toggle()) dismissOffer();
+  }
+
+  return (
+    <View className="w-full max-w-2xl shrink-0 self-center px-5">
+      <Card>
+        <CardContent className="gap-3">
+          <Text>{t('push.offer')}</Text>
+          {error ? <Text role="alert" variant="muted">{t('push.error')}</Text> : null}
+          <View className="flex-row flex-wrap items-center gap-2">
+            <Button size="sm" loading={pending} onPress={() => void enable()}>
+              <Text>{t('push.enable')}</Text>
+            </Button>
+            <Button size="sm" variant="ghost" disabled={pending} onPress={dismissOffer}>
+              <Text>{t('push.notNow')}</Text>
+            </Button>
+          </View>
+        </CardContent>
+      </Card>
+    </View>
   );
 }
 
 export function PushSettings() {
   const { t } = useTranslation('settings');
   const push = useContext(PushContext);
-  if (!push || (!push.native.available && !push.web.available)) return null;
-  const { native, web } = push;
-  const { enabled, pending, toggle } = native.available ? native : web;
+  if (!push?.available) return null;
+  const { isNative, enabled, pending, toggle, blocked, error } = push;
   const label = t(enabled ? 'push.disable' : 'push.enable');
-  const issue = native.available
-    ? (native.error ? t('push.error') : undefined)
-    : (web.issue ? t(`webPush.${web.issue}`) : undefined);
+  const issue = blocked ? t(isNative ? 'push.blocked' : 'webPush.blocked') : error ? t('push.error') : undefined;
+  const disabled = pending || blocked;
 
   return (
     <Card>
       <CardContent className="gap-3">
-        {web.available ? <Text variant="muted">{t('webPush.hint')}</Text> : null}
+        {!isNative ? <Text variant="muted">{t('webPush.hint')}</Text> : null}
         {issue ? <Text role="alert" variant="muted">{issue}</Text> : null}
         <Pressable
           accessibilityRole="switch"
           accessibilityLabel={label}
-          accessibilityState={{ checked: enabled, disabled: pending, busy: pending }}
+          accessibilityState={{ checked: enabled, disabled, busy: pending }}
           className="min-h-touch flex-row items-center justify-between gap-3 disabled:opacity-50"
-          disabled={pending}
+          disabled={disabled}
           onPress={() => void toggle()}
         >
           <Text className="flex-shrink">{label}</Text>
@@ -155,6 +157,11 @@ export function PushSettings() {
             <View className={cn('h-4 w-4 rounded-full', enabled ? 'bg-primary-foreground' : 'bg-muted-foreground')} />
           </View>
         </Pressable>
+        {blocked && isNative ? (
+          <Button variant="outline" loading={pending} onPress={() => void toggle()}>
+            <Text>{t('push.openSystemSettings')}</Text>
+          </Button>
+        ) : null}
       </CardContent>
     </Card>
   );

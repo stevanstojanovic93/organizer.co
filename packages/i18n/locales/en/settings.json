@@ -2,10 +2,11 @@
   "push": {
     "enable": "Enable push notifications",
     "disable": "Disable push notifications",
-    "offer": "Would you like to enable push notifications?",
-    "guidance": "If you want to enable notifications, go to Profile / Settings. There you’ll find the toggle for enabling push notifications.",
+    "offer": "Get notified about new chat messages and activity updates.",
     "notNow": "Not now",
-    "error": "Could not update push notifications. Try again."
+    "error": "Could not update push notifications. Try again.",
+    "blocked": "Notifications are blocked on this device. Allow them in system settings to receive push notifications.",
+    "openSystemSettings": "Open system settings"
   },
   "webPush": {
     "hint": "Receive notifications from Organizer in this browser, even when the app is closed.",

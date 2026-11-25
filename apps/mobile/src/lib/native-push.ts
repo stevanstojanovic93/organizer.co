@@ -53,9 +53,10 @@ export async function withNativePushDisabled<T>(changeAccount: () => Promise<T>)
 export function useNativePush(userId: string | undefined) {
   const [enabled, setEnabled] = useState(false);
   const [pending, setPending] = useState(true);
-  const [deniedAtStartup, setDeniedAtStartup] = useState(false);
+  const [canOffer, setCanOffer] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const [error, setError] = useState(false);
-  const update = useRef<(enable: boolean) => void>(null);
+  const update = useRef<(enable: boolean) => Promise<boolean>>(null);
 
   useEffect(() => {
     if (!supported || !platform || !userId) return;
@@ -66,15 +67,15 @@ export function useNativePush(userId: string | undefined) {
     const key = storageKey(accountId);
     const disabledKey = `${key}.disabled`;
 
-    async function register(startup = false, enable?: boolean) {
-      if (busy || authChanges) return;
+    async function register(enable?: boolean) {
+      if (busy || authChanges) return false;
       busy = true;
       setPending(true);
       setError(false);
       const version = registrationVersion;
       try {
         const notifications = await import('expo-notifications');
-        if (!active || version !== registrationVersion) return;
+        if (!active || version !== registrationVersion) return false;
         notifications.setNotificationHandler({
           handleNotification: async () => ({
             shouldShowBanner: true,
@@ -92,14 +93,15 @@ export function useNativePush(userId: string | undefined) {
         const optedOut = (await secureStorage.getItem(disabledKey)) === '1';
         const desired = enable ?? !optedOut;
         const current = await notifications.getPermissionsAsync();
-        if (!active || version !== registrationVersion) return;
-        const canRequest = desired && (startup || enable === true) && current.canAskAgain &&
+        if (!active || version !== registrationVersion) return false;
+        const canRequest = enable === true && current.canAskAgain &&
           !current.granted && current.ios?.status !== notifications.IosAuthorizationStatus.PROVISIONAL;
         const permission = canRequest ? await notifications.requestPermissionsAsync() : current;
-        if (!active || version !== registrationVersion) return;
+        if (!active || version !== registrationVersion) return false;
         const permitted = permission.granted ||
           permission.ios?.status === notifications.IosAuthorizationStatus.PROVISIONAL;
-        if (startup && desired && !permitted) setDeniedAtStartup(true);
+        setCanOffer(!optedOut && !permitted && permission.canAskAgain && permission.status === 'undetermined');
+        setBlocked(!permitted && !permission.canAskAgain);
         const openSettings = enable === true && !permitted && !current.canAskAgain;
         const projectId = Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId;
         if (desired && permitted && !projectId) throw new Error('Missing EAS project ID for native push');
@@ -128,19 +130,22 @@ export function useNativePush(userId: string | undefined) {
         if (active && version === registrationVersion) {
           setEnabled(!!token);
           if (openSettings) await Linking.openSettings();
+          return true;
         }
+        return false;
       } catch (error) {
         if (active) setError(true);
         if (__DEV__) console.warn('Native push registration failed', error);
         Sentry.captureException(error);
+        return false;
       } finally {
         busy = false;
         if (active) setPending(false);
       }
     }
 
-    update.current = (enable) => void register(false, enable);
-    void register(true);
+    update.current = register;
+    void register();
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') void register();
     });
@@ -156,7 +161,8 @@ export function useNativePush(userId: string | undefined) {
     enabled,
     pending,
     error,
-    deniedAtStartup,
+    canOffer,
+    blocked,
     toggle: () => update.current?.(!enabled),
   };
 }

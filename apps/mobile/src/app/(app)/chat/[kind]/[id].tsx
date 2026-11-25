@@ -9,6 +9,7 @@ import { Button, cn, Input, palette, Text } from '@organizer/ui';
 import { ChatPhoto, isChatPhoto } from '@/components/chat-message-content';
 import { ChatMessageRow } from '@/components/chat-message-row';
 import { LoadingScreen } from '@/components/loading-screen';
+import { PushChatOffer } from '@/components/push-settings';
 import { SubHeader } from '@/components/main-screen';
 import { ReportForm } from '@/components/report-form';
 import { pickChatDocument, pickChatPhoto, type ChatAttachment } from '@/lib/chat-attachments';
@@ -255,6 +256,7 @@ export default function ChatScreen() {
           </View>
         ) : (
           <>
+            <PushChatOffer />
             <View className="relative z-10 min-h-0 flex-1 overflow-hidden">
               <ScrollView
                 ref={scroll}
