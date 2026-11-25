@@ -115,7 +115,7 @@ Dev, staging and production are created and changed only by the pipelines.
 
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
-| `ci.yml` | Every pull request and push to main | Lint, types, unit tests, i18n check, Expo dependency compatibility, production bundle exports, migrations from scratch, `supabase db lint`, pgTAP tests, seed twice, Terraform validate, dependency audit, CodeQL, EAS preview update |
+| `ci.yml` | Every pull request and push to main | Lint, types, unit tests, i18n check, Expo dependency compatibility, production bundle exports, migrations from scratch, `supabase db lint`, pgTAP tests, seed twice, Terraform validate, dependency audit, CodeQL |
 | `deploy-dev.yml` | Merge to main | Terraform apply, migrations, Edge Functions + secrets, Vault secrets, seed with demo accounts, web deploy, OTA update |
 | `deploy-stg.yml` | Tag `rc-*` | Same for staging (no demo accounts) |
 | `deploy-prod.yml` | Tag `v*` + manual approval | Same for production, with a database backup first, plus store builds and submission |
