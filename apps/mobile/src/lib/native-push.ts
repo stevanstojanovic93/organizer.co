@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
-import { AppState, Platform } from 'react-native';
+import { AppState, Linking, Platform } from 'react-native';
 
 import { env } from './env';
 import { secureStorage } from './secure-storage';
@@ -51,16 +51,26 @@ export async function withNativePushDisabled<T>(changeAccount: () => Promise<T>)
 }
 
 export function useNativePush(userId: string | undefined) {
+  const [enabled, setEnabled] = useState(false);
+  const [pending, setPending] = useState(true);
+  const [deniedAtStartup, setDeniedAtStartup] = useState(false);
+  const [error, setError] = useState(false);
+  const update = useRef<(enable: boolean) => void>(null);
+
   useEffect(() => {
     if (!supported || !platform || !userId) return;
     const devicePlatform = platform;
     const accountId = userId;
     let active = true;
-    let pending = false;
+    let busy = false;
+    const key = storageKey(accountId);
+    const disabledKey = `${key}.disabled`;
 
-    async function register() {
-      if (pending || authChanges) return;
-      pending = true;
+    async function register(startup = false, enable?: boolean) {
+      if (busy || authChanges) return;
+      busy = true;
+      setPending(true);
+      setError(false);
       const version = registrationVersion;
       try {
         const notifications = await import('expo-notifications');
@@ -79,26 +89,31 @@ export function useNativePush(userId: string | undefined) {
             importance: notifications.AndroidImportance.DEFAULT,
           });
         }
+        const optedOut = (await secureStorage.getItem(disabledKey)) === '1';
+        const desired = enable ?? !optedOut;
         const current = await notifications.getPermissionsAsync();
         if (!active || version !== registrationVersion) return;
-        const permission = current.granted || !current.canAskAgain ||
-          current.ios?.status === notifications.IosAuthorizationStatus.PROVISIONAL
-          ? current
-          : await notifications.requestPermissionsAsync();
+        const canRequest = desired && (startup || enable === true) && current.canAskAgain &&
+          !current.granted && current.ios?.status !== notifications.IosAuthorizationStatus.PROVISIONAL;
+        const permission = canRequest ? await notifications.requestPermissionsAsync() : current;
+        if (!active || version !== registrationVersion) return;
         const permitted = permission.granted ||
           permission.ios?.status === notifications.IosAuthorizationStatus.PROVISIONAL;
+        if (startup && desired && !permitted) setDeniedAtStartup(true);
+        const openSettings = enable === true && !permitted && !current.canAskAgain;
         const projectId = Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId;
-        if (permitted && !projectId) throw new Error('Missing EAS project ID for native push');
+        if (desired && permitted && !projectId) throw new Error('Missing EAS project ID for native push');
 
-        const token = permitted ? (await notifications.getExpoPushTokenAsync({ projectId })).data : null;
+        const token = desired && permitted ? (await notifications.getExpoPushTokenAsync({ projectId })).data : null;
         await queueWrite(async () => {
           if (!active || version !== registrationVersion) return;
-          const key = storageKey(accountId);
           const previous = await secureStorage.getItem(key);
           if (previous && previous !== token) {
             await removeToken(accountId, previous);
             await secureStorage.removeItem(key);
           }
+          if (enable === false) await secureStorage.setItem(disabledKey, '1');
+          if (enable === true && (permitted || openSettings)) await secureStorage.removeItem(disabledKey);
           if (!token) return;
           // Keep the token locally before writing so a subsequent sign-out can revoke it.
           if (previous !== token) await secureStorage.setItem(key, token);
@@ -110,21 +125,38 @@ export function useNativePush(userId: string | undefined) {
           }, { onConflict: 'token' });
           if (error) throw new Error('Could not register native push token');
         });
+        if (active && version === registrationVersion) {
+          setEnabled(!!token);
+          if (openSettings) await Linking.openSettings();
+        }
       } catch (error) {
+        if (active) setError(true);
         if (__DEV__) console.warn('Native push registration failed', error);
         Sentry.captureException(error);
       } finally {
-        pending = false;
+        busy = false;
+        if (active) setPending(false);
       }
     }
 
-    void register();
+    update.current = (enable) => void register(false, enable);
+    void register(true);
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') void register();
     });
     return () => {
       active = false;
+      update.current = null;
       subscription.remove();
     };
   }, [userId]);
+
+  return {
+    available: supported,
+    enabled,
+    pending,
+    error,
+    deniedAtStartup,
+    toggle: () => update.current?.(!enabled),
+  };
 }

@@ -1,9 +1,14 @@
 {
+  "push": {
+    "enable": "Enable push notifications",
+    "disable": "Disable push notifications",
+    "offer": "Would you like to enable push notifications?",
+    "guidance": "If you want to enable notifications, go to Profile / Settings. There you’ll find the toggle for enabling push notifications.",
+    "notNow": "Not now",
+    "error": "Could not update push notifications. Try again."
+  },
   "webPush": {
-    "title": "Browser notifications",
     "hint": "Receive notifications from Organizer in this browser, even when the app is closed.",
-    "enable": "Enable browser notifications",
-    "disable": "Disable browser notifications",
     "blocked": "Notifications are blocked. Allow them in this browser’s site settings and reload the app.",
     "error": "Could not update browser notifications. Try again."
   },

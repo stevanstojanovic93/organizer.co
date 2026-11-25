@@ -1,9 +1,14 @@
 {
+  "push": {
+    "enable": "Uključi push obaveštenja",
+    "disable": "Isključi push obaveštenja",
+    "offer": "Želiš li da uključiš push obaveštenja?",
+    "guidance": "Ako želiš da uključiš obaveštenja, otvori Profil / Podešavanja. Tamo ćeš pronaći prekidač za uključivanje push obaveštenja.",
+    "notNow": "Ne sada",
+    "error": "Podešavanje push obaveštenja nije uspelo. Pokušaj ponovo."
+  },
   "webPush": {
-    "title": "Obaveštenja iz pregledača",
     "hint": "Primaj obaveštenja iz Organizera u ovom pregledaču i kad aplikacija nije otvorena.",
-    "enable": "Uključi obaveštenja iz pregledača",
-    "disable": "Isključi obaveštenja iz pregledača",
     "blocked": "Pregledač blokira obaveštenja. Dozvoli ih u podešavanjima sajta i osveži aplikaciju.",
     "error": "Podešavanje obaveštenja nije uspelo. Pokušaj ponovo."
   },
