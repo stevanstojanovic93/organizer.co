@@ -172,13 +172,9 @@ export default function ChatScreen() {
   const groupName = tribe.data?.tribe.name;
   const title = kind === 'tribe' ? groupName : activity.data?.activity.title;
   const coverPath = kind === 'tribe' ? tribe.data?.tribe.cover_path : activity.data?.activity.cover_path;
-  const subtitle = kind === 'tribe'
-    ? t('chat:list.group')
-    : groupName
-      ? t('chat:activityInGroup', { group: groupName })
-      : groupId === null
-        ? t('chat:activityWithoutGroup')
-        : t('chat:list.activity');
+  const subtitle = kind === 'activity' && groupName
+    ? t('chat:activityInGroup', { group: groupName })
+    : undefined;
   const seenThrough = receipts.data?.read ? Date.parse(receipts.data.read) : -Infinity;
   const deliveredThrough = receipts.data?.delivered ? Date.parse(receipts.data.delivered) : -Infinity;
 
