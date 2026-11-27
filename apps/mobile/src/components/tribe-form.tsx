@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Card, Input, Text } from '@organizer/ui';
 import { CoverPicker } from '@/components/cover-image';
 import type { CoverInput } from '@/lib/cover-images';
-import { ChoiceChips } from '@/components/choice-chips';
+import { ChoiceDropdown } from '@/components/choice-dropdown';
 import { errorMessageKey } from '@/lib/errors';
 import type { TribeInput } from '@/lib/tribes';
 
@@ -65,7 +65,7 @@ export function TribeForm({
         />
       </View>
       <Text variant="label">{t('tribes:joinPolicyLabel')}</Text>
-      <ChoiceChips
+      <ChoiceDropdown
         label={t('tribes:joinPolicyLabel')}
         options={(['open', 'approval', 'invite'] as const).map((k) => ({ value: k, label: t(`tribes:joinPolicy.${k}`) }))}
         value={joinPolicy}
@@ -73,7 +73,7 @@ export function TribeForm({
         required
       />
       <Text variant="label" className="mt-2">{t('tribes:visibilityLabel')}</Text>
-      <ChoiceChips
+      <ChoiceDropdown
         label={t('tribes:visibilityLabel')}
         options={[
           { value: true, label: t('tribes:listed') },

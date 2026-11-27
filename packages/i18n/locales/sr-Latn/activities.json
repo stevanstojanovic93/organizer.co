@@ -143,6 +143,7 @@
     "privateHint": "Učesnike možeš pozvati u novu aktivnost nakon objavljivanja."
   },
   "recurrence": {
+    "chooseDays": "Izaberi dane",
     "label": "Ponavljanje",
     "none": "Bez ponavljanja",
     "daily": "Dnevno",

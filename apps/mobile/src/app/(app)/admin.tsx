@@ -5,7 +5,7 @@ import * as Linking from 'expo-linking';
 import { useTranslation } from 'react-i18next';
 
 import { Badge, Button, Card, Input, Text } from '@organizer/ui';
-import { ChoiceChips } from '@/components/choice-chips';
+import { ChoiceDropdown } from '@/components/choice-dropdown';
 import { ConfirmButton } from '@/components/confirm-button';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SubHeader } from '@/components/main-screen';
@@ -72,7 +72,7 @@ export default function Admin() {
         <>
           <SubHeader title={t('settings:admin.title')} fallback={platformAccess ? '/platform' : '/profile'} />
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <ChoiceChips
+            <ChoiceDropdown
               label={t('settings:admin.title')}
               options={sections.map((s) => ({ value: s, label: t(`settings:admin.sections.${s}`) }))}
               value={section}
@@ -141,7 +141,7 @@ function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
           {open === m.userId ? (
             <View className="gap-2">
               <Text variant="label">{t('settings:admin.changeRole')}</Text>
-              <ChoiceChips
+              <ChoiceDropdown
                 label={t('settings:admin.changeRole')}
                 options={roleOptions(isOwner, t)}
                 value={m.role}
@@ -186,7 +186,7 @@ function Invites({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
         <Text variant="label">{t('settings:admin.inviteEmail')}</Text>
         <Input value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" aria-label={t('settings:admin.inviteEmail')} />
         <Text variant="label">{t('settings:admin.inviteRole')}</Text>
-        <ChoiceChips label={t('settings:admin.inviteRole')} options={options} value={role} onChange={(v) => setRole(v ?? 'member')} required />
+        <ChoiceDropdown label={t('settings:admin.inviteRole')} options={options} value={role} onChange={(v) => setRole(v ?? 'member')} required />
         <ErrorText error={create.error} />
         <Button
           disabled={!/^\S+@\S+\.\S+$/.test(email.trim())}

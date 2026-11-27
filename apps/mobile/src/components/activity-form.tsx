@@ -1,15 +1,15 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { Link, router } from 'expo-router';
 import { Users } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 
 import { detailsSchemaToZod, type Json } from '@organizer/schemas';
-import { Button, Card, cn, Input, palette, Text } from '@organizer/ui';
+import { Button, Card, Input, palette, Text } from '@organizer/ui';
 import { CoverPicker } from '@/components/cover-image';
 import { maximumOccurrences, occurrenceDates, recurrenceModes, type RecurrenceMode } from '@/lib/activity-recurrence';
 import type { CoverInput } from '@/lib/cover-images';
-import { ChoiceChips } from '@/components/choice-chips';
+import { ChoiceDropdown } from '@/components/choice-dropdown';
 import { DateTimeField } from '@/components/date-time-field';
 import { DetailsFields, type DetailsValues } from '@/components/details-fields';
 import { LoadingScreen } from '@/components/loading-screen';
@@ -218,7 +218,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
           <CoverPicker value={cover} onChange={setCover} disabled={mutation.isPending} />
           <Text variant="h3">{t('activities:create.chooseType')}</Text>
           {!definition ? <Text variant="muted">{t('activities:create.chooseTypeHint')}</Text> : null}
-          <ChoiceChips
+          <ChoiceDropdown
             label={t('activities:create.chooseType')}
             options={(types.data ?? []).map((x) => ({ value: x.id, label: x.name ?? t(`activityTypes:${x.key}.name`, { defaultValue: x.key }) }))}
             value={typeId}
@@ -305,7 +305,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
             {!existing ? (
               <View className="gap-2">
                 <Text variant="label">{t('activities:recurrence.label')}</Text>
-                <ChoiceChips
+                <ChoiceDropdown
                   label={t('activities:recurrence.label')}
                   options={recurrenceModes.map((mode) => ({ value: mode, label: t(`activities:recurrence.${mode}`) }))}
                   value={recurrence}
@@ -313,22 +313,13 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
                   required
                 />
                 {recurrence === 'weekdays' ? (
-                  <View className="flex-row flex-wrap gap-2">
-                    {[1, 2, 3, 4, 5, 6, 0].map((day) => {
-                      const selected = weekdays.includes(day);
-                      return (
-                        <Pressable
-                          key={day}
-                          role="checkbox"
-                          aria-checked={selected}
-                          className={cn('min-h-touch justify-center rounded-full border px-4', selected ? 'border-primary bg-primary' : 'border-border')}
-                          onPress={() => setWeekdays((days) => selected ? days.filter((value) => value !== day) : [...days, day])}
-                        >
-                          <Text className={selected ? 'text-primary-foreground' : undefined}>{t(`activities:recurrence.days.${day}`)}</Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
+                  <ChoiceDropdown<number>
+                    multiple
+                    label={t('activities:recurrence.chooseDays')}
+                    options={[1, 2, 3, 4, 5, 6, 0].map((day) => ({ value: day, label: t(`activities:recurrence.days.${day}`) }))}
+                    value={weekdays}
+                    onChange={setWeekdays}
+                  />
                 ) : null}
                 {recurrence === 'weekdays' ? fieldError('weekdays') : null}
                 {recurrence !== 'none' ? (
@@ -349,7 +340,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
             ) : null}
 
             <Text variant="h3" className="mt-2 border-t border-border pt-4">{t('activities:create.where')}</Text>
-            <ChoiceChips
+            <ChoiceDropdown
               label={t('activities:create.where')}
               options={(['office', 'venue', 'online', 'tbd'] as const).map((k) => ({ value: k, label: t(`activities:create.locationKind.${k}`) }))}
               value={locationKind}
@@ -397,7 +388,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
               </View>
               <Text variant="h3" className="min-w-0 flex-1">{t('activities:fields.joinPolicy')}</Text>
             </View>
-            <ChoiceChips
+            <ChoiceDropdown
               label={t('activities:fields.joinPolicy')}
               options={(['open', 'approval'] as const).map((k) => ({ value: k, label: t(`activities:joinPolicy.${k}`) }))}
               value={joinPolicy === 'invite' ? 'open' : joinPolicy}
@@ -408,7 +399,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
               <View className="gap-2 border-t border-border pt-3">
                 <Text variant="label">{t('activities:create.waitlist')}</Text>
                 <Text variant="muted">{t('activities:create.waitlistHint')}</Text>
-                <ChoiceChips
+                <ChoiceDropdown
                   label={t('activities:create.waitlist')}
                   options={[
                     { value: true, label: t('common:yes') },
@@ -425,7 +416,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
           {!existing && !tribeId ? (
             <Card>
               <Text variant="h3">{t('activities:create.privacy')}</Text>
-              <ChoiceChips
+              <ChoiceDropdown
                 label={t('activities:create.privacy')}
                 options={[
                   { value: false, label: t('activities:create.public') },
