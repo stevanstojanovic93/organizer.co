@@ -57,7 +57,7 @@ export default function TribeScreen() {
   const data = query.data;
   if (!data || data.tribe.status !== 'active') {
     return (
-      <Screen header={<SubHeader fallback="/tribes" />}>
+      <Screen header={<SubHeader title={t('tribes:detailTitle')} fallback="/tribes" showProfile={false} />}>
         <Text>{query.error ? t(errorMessageKey(query.error)) : t('tribes:notFound')}</Text>
       </Screen>
     );
@@ -82,6 +82,7 @@ export default function TribeScreen() {
     <Screen
       header={
         <SubHeader
+          title={t('tribes:detailTitle')}
           fallback="/tribes"
           showProfile={false}
           actions={canPost ? (
