@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { Link, router } from 'expo-router';
 import { Users } from 'lucide-react-native';
@@ -33,7 +33,11 @@ type LocationKind = 'office' | 'venue' | 'online' | 'tbd';
  * Create or edit an activity. Creating: pick a type, optionally private with invites, or
  * inside a tribe (`tribeId`). Editing (`existing`): type, visibility and tribe stay fixed.
  */
-export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail; tribeId?: string }) {
+export function ActivityForm({ existing, tribeId, renderLayout }: {
+  existing?: ActivityDetail;
+  tribeId?: string;
+  renderLayout?: (content: ReactNode, action?: ReactNode, feedback?: ReactNode) => ReactNode;
+}) {
   const { t } = useTranslation(['activities', 'activityTypes', 'common', 'errors', 'tribes']);
   const { session } = useAuth();
   const { scheme } = useTheme();
@@ -76,7 +80,10 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
   const definition = type?.definition;
   const privateFields = new Set(definition?.uiSchema.fields.filter((f) => f.private).map((f) => f.name));
 
-  if (org.isLoading || types.isLoading) return <LoadingScreen />;
+  if (org.isLoading || types.isLoading) {
+    const loading = <LoadingScreen />;
+    return renderLayout ? renderLayout(loading) : loading;
+  }
 
   const chooseType = (id: string | undefined) => {
     setTypeId(id);
@@ -178,7 +185,27 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
 
   const mutation = existing ? update : create;
 
-  return (
+  const feedback = (
+    <>
+      {mutation.error ? (
+        <Text role="alert" className="text-destructive">
+          {t(errorMessageKey(mutation.error))}
+        </Text>
+      ) : null}
+      {Object.values(errors).some(Boolean) ? (
+        <Text role="alert" className="text-destructive">
+          {t('errors:invalidDetails')}
+        </Text>
+      ) : null}
+    </>
+  );
+  const action = (
+    <Button onPress={submit} disabled={!definition} loading={mutation.isPending}>
+      <Text>{existing ? t('common:actions.save') : t('activities:create.publish')}</Text>
+    </Button>
+  );
+
+  const content = (
     <>
       {tribeId && tribe.data ? (
         <Text variant="muted" wrapLongWords>
@@ -421,22 +448,10 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
             </Card>
           ) : null}
 
-          {mutation.error ? (
-            <Text role="alert" className="text-destructive">
-              {t(errorMessageKey(mutation.error))}
-            </Text>
-          ) : null}
-          {Object.values(errors).some(Boolean) ? (
-            <Text role="alert" className="text-destructive">
-              {t('errors:invalidDetails')}
-            </Text>
-          ) : null}
-
-          <Button onPress={submit} loading={mutation.isPending}>
-            <Text>{existing ? t('common:actions.save') : t('activities:create.publish')}</Text>
-          </Button>
+          {renderLayout ? null : <>{feedback}{action}</>}
         </>
       ) : null}
     </>
   );
+  return renderLayout ? renderLayout(content, action, feedback) : content;
 }
