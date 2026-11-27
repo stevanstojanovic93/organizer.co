@@ -82,6 +82,7 @@
     "basics": "Opis aktivnosti"
   },
   "detail": {
+    "title": "Aktivnost",
     "endsAt": "Završava se {date}",
     "hostedBy": "Organizuje {name}",
     "going": "Idu",

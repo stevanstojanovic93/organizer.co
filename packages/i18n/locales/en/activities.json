@@ -82,6 +82,7 @@
     "basics": "Activity details"
   },
   "detail": {
+    "title": "Activity",
     "endsAt": "Ends {date}",
     "hostedBy": "Hosted by {name}",
     "going": "Going",

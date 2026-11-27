@@ -50,10 +50,11 @@ export default function ActivityScreen() {
   const [reportingUserId, setReportingUserId] = useState<string | null>(null);
 
   if (query.isLoading) return <LoadingScreen />;
+  const header = <SubHeader title={t('activities:detail.title')} showProfile={false} />;
   const data = query.data;
   if (!data) {
     return (
-      <Screen header={<SubHeader />}>
+      <Screen header={header}>
         <Text>{query.error ? t(errorMessageKey(query.error)) : t('activities:detail.notFound')}</Text>
       </Screen>
     );
@@ -92,7 +93,7 @@ export default function ActivityScreen() {
 
   return (
     <Screen
-      header={<SubHeader />}
+      header={header}
       footer={canChat || canDelete || canLeave ? (
         <BottomActionBar
           leading={canDelete ? (
