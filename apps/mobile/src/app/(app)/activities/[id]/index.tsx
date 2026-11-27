@@ -132,8 +132,8 @@ export default function ActivityScreen() {
           ) : null}
           {canChat ? (
             <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'activity', id: a.id } }} asChild>
-              <Button variant="outline" size="icon" aria-label={t('activities:chat')}>
-                <MessageCircle size={18} color={palette[scheme].foreground} />
+              <Button size="icon" className="rounded-full" aria-label={t('activities:chat')}>
+                <MessageCircle size={22} color={palette[scheme].primaryForeground} />
               </Button>
             </Link>
           ) : null}
