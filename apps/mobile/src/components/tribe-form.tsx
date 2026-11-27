@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
@@ -16,12 +16,14 @@ export function TribeForm({
   onSubmit,
   loading,
   error,
+  renderLayout,
 }: {
   initial?: TribeInput;
   submitLabel: string;
   onSubmit: (input: TribeInput) => void;
   loading?: boolean;
   error?: unknown;
+  renderLayout?: (content: ReactNode, action: ReactNode, feedback: ReactNode) => ReactNode;
 }) {
   const { t } = useTranslation(['tribes', 'common', 'errors']);
   const [cover, setCover] = useState<CoverInput>(initial?.cover ?? null);
@@ -31,7 +33,18 @@ export function TribeForm({
   const [isListed, setIsListed] = useState(initial?.isListed ?? true);
   const valid = name.trim().length >= 2;
 
-  return (
+  const feedback = error ? (
+    <Text role="alert" className="text-destructive">
+      {t(errorMessageKey(error))}
+    </Text>
+  ) : null;
+  const action = (
+    <Button disabled={!valid} loading={loading} onPress={() => onSubmit({ name, description, joinPolicy, isListed, cover })}>
+      <Text>{submitLabel}</Text>
+    </Button>
+  );
+
+  const content = (
     <Card>
       <CoverPicker value={cover} onChange={setCover} disabled={loading} />
       <View className="gap-2">
@@ -71,14 +84,8 @@ export function TribeForm({
         required
       />
       <Text variant="muted">{t('tribes:listedHint')}</Text>
-      {error ? (
-        <Text role="alert" className="text-destructive">
-          {t(errorMessageKey(error))}
-        </Text>
-      ) : null}
-      <Button disabled={!valid} loading={loading} onPress={() => onSubmit({ name, description, joinPolicy, isListed, cover })}>
-        <Text>{submitLabel}</Text>
-      </Button>
+      {renderLayout ? null : <>{feedback}{action}</>}
     </Card>
   );
+  return renderLayout ? renderLayout(content, action, feedback) : content;
 }
