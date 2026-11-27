@@ -2,8 +2,9 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { MessageCircle, Plus, X } from 'lucide-react-native';
 
-import { Badge, Button, Card, Input, Text } from '@organizer/ui';
+import { Badge, Button, Card, Input, palette, Text } from '@organizer/ui';
 import { ActivityCard } from '@/components/activity-card';
 import { BottomActionBar } from '@/components/bottom-action-bar';
 import { ConfirmButton } from '@/components/confirm-button';
@@ -32,10 +33,12 @@ import {
   type TribeDetail,
   type TribeMember,
 } from '@/lib/tribes';
+import { useTheme } from '@/providers/theme-provider';
 
 export default function TribeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t } = useTranslation(['tribes', 'common', 'errors']);
+  const { t } = useTranslation(['tribes', 'activities', 'common', 'errors']);
+  const { scheme } = useTheme();
   const org = useMyOrg();
   const query = useTribe(id);
   const feed = useFeed(org.data?.id);
@@ -70,17 +73,26 @@ export default function TribeScreen() {
   const activities = (feed.data ?? []).filter((a) => a.tribeId === tribe.id);
   const canPost = isMember && !!orgId && org.data?.role !== 'guest';
   const canChat = isMember && !!data.conversationId;
+  const canLeave = isMember && !isLeader;
   const canDelete = tribe.created_by === me.userId;
-  const error = join.error ?? leave.error;
+  const error = join.error ?? (!canLeave ? leave.error : null);
+  const actionError = archive.error ?? (canLeave ? leave.error : null);
 
   return (
     <Screen
       header={<SubHeader fallback="/tribes" showProfile={false} />}
       scrollRef={scrollRef}
-      footer={isLeader || canChat || canPost || canDelete ? (
-        <BottomActionBar feedback={archive.error ? (
-          <Text role="alert" className="text-destructive">{t(errorMessageKey(archive.error))}</Text>
-        ) : null}>
+      footer={isLeader || canChat || canPost || canDelete || canLeave ? (
+        <BottomActionBar
+          leading={canLeave ? (
+            <ConfirmButton variant="outline" onConfirm={() => leave.mutate(undefined)} loading={leave.isPending}>
+              <Text>{t('common:actions.leave')}</Text>
+            </ConfirmButton>
+          ) : null}
+          feedback={actionError ? (
+            <Text role="alert" className="text-destructive">{t(errorMessageKey(actionError))}</Text>
+          ) : null}
+        >
           {isLeader ? (
             <Button
               variant="outline"
@@ -95,20 +107,26 @@ export default function TribeScreen() {
           ) : null}
           {canChat ? (
             <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'tribe', id: tribe.id } }} asChild>
-              <Button variant="outline"><Text>{t('tribes:chat')}</Text></Button>
+              <Button variant="outline">
+                <MessageCircle size={18} color={palette[scheme].foreground} />
+                <Text>{t('activities:chat')}</Text>
+              </Button>
             </Link>
           ) : null}
           {canPost ? (
             <Link href={{ pathname: '/(app)/activities/new', params: { tribeId: tribe.id } }} asChild>
-              <Button><Text>{t('tribes:postActivity')}</Text></Button>
+              <Button>
+                <Plus size={18} color={palette[scheme].primaryForeground} />
+                <Text>{t('common:actions.addActivity')}</Text>
+              </Button>
             </Link>
           ) : null}
           {canDelete ? (
             <ConfirmButton
-              triggerVariant="destructive"
               loading={archive.isPending}
               onConfirm={() => archive.mutate(undefined, { onSuccess: () => router.replace('/tribes') })}
             >
+              <X size={18} color={palette[scheme].destructive} />
               <Text>{t('common:actions.delete')}</Text>
             </ConfirmButton>
           ) : null}
@@ -167,11 +185,6 @@ export default function TribeScreen() {
               <Text>{t('common:actions.cancel')}</Text>
             </Button>
           </View>
-        ) : null}
-        {isMember && !isLeader ? (
-          <ConfirmButton variant="outline" onConfirm={() => leave.mutate(undefined)} loading={leave.isPending}>
-            <Text>{t('tribes:leave')}</Text>
-          </ConfirmButton>
         ) : null}
         {error ? (
           <Text role="alert" className="text-destructive">

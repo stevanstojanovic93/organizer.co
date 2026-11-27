@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Lock, Trash2 } from 'lucide-react-native';
+import { Copy, Lock, MessageCircle, Trash2, X } from 'lucide-react-native';
 
 import { savedActivityTypeDefinitions, type Json } from '@organizer/schemas';
 import { Badge, Button, Card, Input, palette, Text } from '@organizer/ui';
@@ -69,8 +69,11 @@ export default function ActivityScreen() {
   const canChat = me.isHost || me.status === 'going';
   const active = me.status === 'going' || me.status === 'waitlisted' || me.status === 'requested';
   const location = a.location as { kind?: string; name?: string } | null;
+  const canLeave = !closed && !me.isMainHost && active;
+  const canJoin = !closed && !me.isMainHost && !active;
   const canDelete = a.host_id === me.userId;
-  const mutationError = join.error ?? leave.error ?? decide.error;
+  const mutationError = join.error ?? decide.error;
+  const actionError = remove.error ?? leave.error;
   const reportPerson = org.data
     ? {
         currentUserId: me.userId,
@@ -90,10 +93,17 @@ export default function ActivityScreen() {
   return (
     <Screen
       header={<SubHeader />}
-      footer={canChat || canDelete ? (
-        <BottomActionBar feedback={remove.error ? (
-          <Text role="alert" className="text-destructive">{t(errorMessageKey(remove.error))}</Text>
-        ) : null}>
+      footer={canChat || canDelete || canLeave ? (
+        <BottomActionBar
+          leading={canLeave ? (
+            <Button variant="outline" onPress={() => leave.mutate(undefined)} loading={leave.isPending}>
+              <Text>{t('common:actions.leave')}</Text>
+            </Button>
+          ) : null}
+          feedback={actionError ? (
+            <Text role="alert" className="text-destructive">{t(errorMessageKey(actionError))}</Text>
+          ) : null}
+        >
           {!closed && me.isHost ? (
             <Link href={{ pathname: '/(app)/activities/[id]/edit', params: { id: a.id } }} asChild>
               <Button variant="outline"><Text>{t('common:actions.edit')}</Text></Button>
@@ -104,20 +114,24 @@ export default function ActivityScreen() {
               variant="outline"
               onPress={() => router.push({ pathname: '/(app)/activities/[id]/copy', params: { id: a.id } })}
             >
-              <Text>{t('common:actions.copy')}</Text>
+              <Copy size={18} color={palette[scheme].foreground} />
+              <Text>{t('common:actions.copyActivity')}</Text>
             </Button>
           ) : null}
           {canChat ? (
             <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'activity', id: a.id } }} asChild>
-              <Button variant="outline"><Text>{t('activities:chat')}</Text></Button>
+              <Button variant="outline">
+                <MessageCircle size={18} color={palette[scheme].foreground} />
+                <Text>{t('activities:chat')}</Text>
+              </Button>
             </Link>
           ) : null}
           {canDelete ? (
             <ConfirmButton
-              triggerVariant="destructive"
               onConfirm={() => remove.mutate(undefined, { onSuccess: () => router.replace('/') })}
               loading={remove.isPending}
             >
+              <X size={18} color={palette[scheme].destructive} />
               <Text>{t('common:actions.delete')}</Text>
             </ConfirmButton>
           ) : null}
@@ -161,22 +175,15 @@ export default function ActivityScreen() {
         {a.description ? <Text>{a.description}</Text> : null}
       </View>
 
-      {!closed && (!me.isMainHost || mutationError) ? (
+      {canJoin || (canLeave && me.status !== 'going') || (!closed && mutationError) ? (
         <View className="gap-2">
-          {!me.isMainHost && !active ? (
+          {canJoin ? (
             <Button onPress={() => join.mutate(undefined)} loading={join.isPending}>
               <Text>{t('common:actions.join')}</Text>
             </Button>
           ) : null}
-          {!me.isMainHost && active ? (
-            <View className="gap-2">
-              {me.status === 'waitlisted' ? <Text>{t('activities:waitlisted')}</Text> : null}
-              {me.status === 'requested' ? <Text>{t('activities:requestSent')}</Text> : null}
-              <Button variant="outline" onPress={() => leave.mutate(undefined)} loading={leave.isPending}>
-                <Text>{t('common:actions.leave')}</Text>
-              </Button>
-            </View>
-          ) : null}
+          {canLeave && me.status === 'waitlisted' ? <Text>{t('activities:waitlisted')}</Text> : null}
+          {canLeave && me.status === 'requested' ? <Text>{t('activities:requestSent')}</Text> : null}
           {mutationError ? (
             <Text role="alert" className="text-destructive">
               {t(errorMessageKey(mutationError))}
