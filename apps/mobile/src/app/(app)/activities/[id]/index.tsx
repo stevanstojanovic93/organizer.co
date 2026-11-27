@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Copy, Lock, MessageCircle, Pencil, Trash2 } from 'lucide-react-native';
+import { Lock, Trash2 } from 'lucide-react-native';
 
 import { savedActivityTypeDefinitions, type Json } from '@organizer/schemas';
 import { Badge, Button, Card, Input, palette, Text } from '@organizer/ui';
 import { ActivityScheduleIndicator } from '@/components/activity-schedule-indicator';
+import { BottomActionBar } from '@/components/bottom-action-bar';
 import { ConfirmButton } from '@/components/confirm-button';
 import { CoverImage } from '@/components/cover-image';
 import { nsKey } from '@/components/details-fields';
@@ -68,7 +69,8 @@ export default function ActivityScreen() {
   const canChat = me.isHost || me.status === 'going';
   const active = me.status === 'going' || me.status === 'waitlisted' || me.status === 'requested';
   const location = a.location as { kind?: string; name?: string } | null;
-  const mutationError = join.error ?? leave.error ?? decide.error ?? remove.error;
+  const canDelete = a.host_id === me.userId;
+  const mutationError = join.error ?? leave.error ?? decide.error;
   const reportPerson = org.data
     ? {
         currentUserId: me.userId,
@@ -87,44 +89,41 @@ export default function ActivityScreen() {
 
   return (
     <Screen
-      header={
-        <>
-          <SubHeader
-            actions={canChat || me.isHost ? (
-              <>
-                {canChat ? (
-                  <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'activity', id: a.id } }} asChild>
-                    <Button variant="outline" size="icon" className="rounded-full" aria-label={t('activities:chat')}>
-                      <MessageCircle size={19} color={palette[scheme].foreground} />
-                    </Button>
-                  </Link>
-                ) : null}
-                {me.isHost ? (
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="rounded-full"
-                    aria-label={t('activities:copy.title')}
-                    onPress={() => router.push({ pathname: '/(app)/activities/[id]/copy', params: { id: a.id } })}
-                  >
-                    <Copy size={19} color={palette[scheme].foreground} />
-                  </Button>
-                ) : null}
-                {!closed && me.isHost ? (
-                  <Link href={{ pathname: '/(app)/activities/[id]/edit', params: { id: a.id } }} asChild>
-                    <Button variant="outline" size="icon" className="rounded-full" aria-label={t('activities:edit.title')}>
-                      <Pencil size={19} color={palette[scheme].foreground} />
-                    </Button>
-                  </Link>
-                ) : null}
-              </>
-            ) : undefined}
-          />
-
-        </>
-      }
+      header={<SubHeader />}
+      footer={canChat || canDelete ? (
+        <BottomActionBar feedback={remove.error ? (
+          <Text role="alert" className="text-destructive">{t(errorMessageKey(remove.error))}</Text>
+        ) : null}>
+          {!closed && me.isHost ? (
+            <Link href={{ pathname: '/(app)/activities/[id]/edit', params: { id: a.id } }} asChild>
+              <Button variant="outline"><Text>{t('common:actions.edit')}</Text></Button>
+            </Link>
+          ) : null}
+          {me.isHost ? (
+            <Button
+              variant="outline"
+              onPress={() => router.push({ pathname: '/(app)/activities/[id]/copy', params: { id: a.id } })}
+            >
+              <Text>{t('common:actions.copy')}</Text>
+            </Button>
+          ) : null}
+          {canChat ? (
+            <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'activity', id: a.id } }} asChild>
+              <Button variant="outline"><Text>{t('activities:chat')}</Text></Button>
+            </Link>
+          ) : null}
+          {canDelete ? (
+            <ConfirmButton
+              triggerVariant="destructive"
+              onConfirm={() => remove.mutate(undefined, { onSuccess: () => router.replace('/') })}
+              loading={remove.isPending}
+            >
+              <Text>{t('common:actions.delete')}</Text>
+            </ConfirmButton>
+          ) : null}
+        </BottomActionBar>
+      ) : undefined}
     >
-
       <View className="gap-2">
         <View className="flex-row flex-wrap items-center gap-2">
           {data.typeKey !== 'freeform' ? (
@@ -217,16 +216,6 @@ export default function ActivityScreen() {
       {definition?.modules.includes('orders') || data.typeModules.includes('orders') ? <Orders data={data} /> : null}
 
       {me.isMainHost && !closed ? <CoHosts data={data} /> : null}
-
-      {a.host_id === me.userId ? (
-        <ConfirmButton
-          triggerVariant="destructive"
-          onConfirm={() => remove.mutate(undefined, { onSuccess: () => router.replace('/') })}
-          loading={remove.isPending}
-        >
-          <Text>{t('activities:edit.delete')}</Text>
-        </ConfirmButton>
-      ) : null}
 
       {!me.isHost && org.data ? (
         <ReportForm
