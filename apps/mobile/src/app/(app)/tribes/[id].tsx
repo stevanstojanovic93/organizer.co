@@ -85,8 +85,8 @@ export default function TribeScreen() {
       footer={isLeader || canChat || canPost || canDelete || canLeave ? (
         <BottomActionBar
           leading={canLeave ? (
-            <ConfirmButton variant="outline" triggerIconLabel={t('common:actions.leave')} onConfirm={() => leave.mutate(undefined)} loading={leave.isPending}>
-              <LogOut size={18} color={palette[scheme].foreground} />
+            <ConfirmButton triggerVariant="destructive" triggerIconLabel={t('common:actions.leave')} onConfirm={() => leave.mutate(undefined)} loading={leave.isPending}>
+              <LogOut size={18} color={palette[scheme].destructiveForeground} />
             </ConfirmButton>
           ) : null}
           feedback={actionError ? (
@@ -107,13 +107,6 @@ export default function TribeScreen() {
               <Pencil size={18} color={palette[scheme].foreground} />
             </Button>
           ) : null}
-          {canChat ? (
-            <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'tribe', id: tribe.id } }} asChild>
-              <Button variant="outline" size="icon" aria-label={t('activities:chat')}>
-                <MessageCircle size={18} color={palette[scheme].foreground} />
-              </Button>
-            </Link>
-          ) : null}
           {canPost ? (
             <Link href={{ pathname: '/(app)/activities/new', params: { tribeId: tribe.id } }} asChild>
               <Button size="icon" aria-label={t('common:actions.addActivity')}>
@@ -129,6 +122,13 @@ export default function TribeScreen() {
             >
               <Trash2 size={18} color={palette[scheme].destructive} />
             </ConfirmButton>
+          ) : null}
+          {canChat ? (
+            <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'tribe', id: tribe.id } }} asChild>
+              <Button variant="outline" size="icon" aria-label={t('activities:chat')}>
+                <MessageCircle size={18} color={palette[scheme].foreground} />
+              </Button>
+            </Link>
           ) : null}
         </BottomActionBar>
       ) : undefined}
