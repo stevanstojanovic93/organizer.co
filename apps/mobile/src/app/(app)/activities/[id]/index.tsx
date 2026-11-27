@@ -106,8 +106,8 @@ export default function ActivityScreen() {
               <Trash2 size={18} color={palette[scheme].destructiveForeground} />
             </ConfirmButton>
           ) : canLeave ? (
-            <Button variant="outline" size="icon" aria-label={t('common:actions.leave')} onPress={() => leave.mutate(undefined)} loading={leave.isPending}>
-              <LogOut size={18} color={palette[scheme].foreground} />
+            <Button variant="destructive" size="icon" aria-label={t('common:actions.leave')} onPress={() => leave.mutate(undefined)} loading={leave.isPending}>
+              <LogOut size={18} color={palette[scheme].destructiveForeground} />
             </Button>
           ) : null}
           feedback={actionError ? (
