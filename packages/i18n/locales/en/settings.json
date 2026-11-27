@@ -43,6 +43,7 @@
     "occupation": "Occupation",
     "office": "Office",
     "noOffice": "No office",
+    "noOfficesYet": "No offices yet",
     "role": "Role in {org}",
     "email": "Email",
     "settings": "Settings",

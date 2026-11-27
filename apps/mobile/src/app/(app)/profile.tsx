@@ -1,10 +1,10 @@
 import { UserAvatar } from '@/components/user-avatar';
 import { useCallback, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Link, useFocusEffect } from 'expo-router';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { useTranslation } from 'react-i18next';
-import { ChevronRight, Settings, Shield, Wrench } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronRight, Settings, Shield, Wrench } from 'lucide-react-native';
 
 import { Button, Card, Input, palette, Text } from '@organizer/ui';
 import { ChoiceChips } from '@/components/choice-chips';
@@ -198,6 +198,12 @@ function ProfileForm(props: { orgId?: string; displayName: string; department: s
   const [displayName, setDisplayName] = useState(props.displayName);
   const [occupation, setOccupation] = useState(props.department);
   const [officeId, setOfficeId] = useState<string | null>(props.officeId);
+  const [officeMenuOpen, setOfficeMenuOpen] = useState(false);
+  const { scheme } = useTheme();
+  const officeLabel = t('settings:profile.office');
+  const noOffice = t('settings:profile.noOffice');
+  const officeOptions = offices.data ?? [];
+  const currentOffice = officeOptions.find(({ id }) => id === officeId)?.name ?? noOffice;
 
   return (
     <Card>
@@ -213,18 +219,48 @@ function ProfileForm(props: { orgId?: string; displayName: string; department: s
         <Text variant="label">{t('settings:profile.occupation')}</Text>
         <Input value={occupation} onChangeText={setOccupation} maxLength={80} aria-label={t('settings:profile.occupation')} />
       </View>
-      {offices.data?.length ? (
-        <View className="gap-2">
-          <Text variant="label">{t('settings:profile.office')}</Text>
-          <ChoiceChips
-            label={t('settings:profile.office')}
-            options={[{ value: '', label: t('settings:profile.noOffice') }, ...offices.data.map((o) => ({ value: o.id, label: o.name }))]}
-            value={officeId ?? ''}
-            onChange={(v) => setOfficeId(v ? v : null)}
-            required
-          />
-        </View>
-      ) : null}
+      <View className="gap-2">
+        <Text variant="label">{officeLabel}</Text>
+        <Button
+          variant="outline"
+          className="h-auto min-h-11 justify-between py-2"
+          aria-label={`${officeLabel}: ${currentOffice}`}
+          aria-expanded={officeMenuOpen}
+          onPress={() => setOfficeMenuOpen((open) => !open)}
+        >
+          <Text wrapLongWords className="flex-1">{currentOffice}</Text>
+          <ChevronDown size={18} color={palette[scheme].foreground} />
+        </Button>
+        {officeMenuOpen ? (
+          <View className="rounded-lg border border-border bg-card p-1">
+            {offices.isLoading ? (
+              <Text variant="muted" className="px-3 py-2">{t('common:states.loading')}</Text>
+            ) : offices.error ? (
+              <Text role="alert" className="px-3 py-2 text-destructive">{t(errorMessageKey(offices.error))}</Text>
+            ) : officeOptions.length ? (
+              <View role="radiogroup" aria-label={officeLabel}>
+                {[{ id: null, name: noOffice }, ...officeOptions].map(({ id, name }) => (
+                  <Pressable
+                    key={id ?? ''}
+                    role="radio"
+                    aria-checked={officeId === id}
+                    className="min-h-11 flex-row items-center gap-2 rounded-md px-3 py-2 active:bg-muted web:focus-visible:ring-2 web:focus-visible:ring-ring"
+                    onPress={() => {
+                      setOfficeId(id);
+                      setOfficeMenuOpen(false);
+                    }}
+                  >
+                    <Text wrapLongWords className="flex-1">{name}</Text>
+                    {officeId === id ? <Check size={18} color={palette[scheme].foreground} /> : null}
+                  </Pressable>
+                ))}
+              </View>
+            ) : (
+              <Text variant="muted" className="px-3 py-2">{t('settings:profile.noOfficesYet')}</Text>
+            )}
+          </View>
+        ) : null}
+      </View>
       {update.error ? (
         <Text role="alert" className="text-destructive">
           {t(errorMessageKey(update.error))}

@@ -43,6 +43,7 @@
     "occupation": "Zanimanje",
     "office": "Kancelarija",
     "noOffice": "Bez kancelarije",
+    "noOfficesYet": "Još nema kancelarija",
     "role": "Uloga u {org}",
     "email": "Email",
     "settings": "Podešavanja",
