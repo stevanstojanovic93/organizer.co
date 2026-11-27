@@ -209,7 +209,7 @@ function Invites({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
         {link ? (
           <View className="gap-1 rounded-lg bg-muted p-3">
             <Text variant="small">{t('settings:admin.inviteLink', { email: link.email })}</Text>
-            <Text selectable className="text-sm">
+            <Text selectable wrapLongWords className="text-sm web:[overflow-wrap:anywhere]">
               {link.url}
             </Text>
             {sendEmail.isSuccess ? (
