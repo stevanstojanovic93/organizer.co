@@ -1,6 +1,7 @@
 import { UserAvatar } from '@/components/user-avatar';
-import { useCallback, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
+import { Modal, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Link, useFocusEffect } from 'expo-router';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { useTranslation } from 'react-i18next';
@@ -198,12 +199,28 @@ function ProfileForm(props: { orgId?: string; displayName: string; department: s
   const [displayName, setDisplayName] = useState(props.displayName);
   const [occupation, setOccupation] = useState(props.department);
   const [officeId, setOfficeId] = useState<string | null>(props.officeId);
-  const [officeMenuOpen, setOfficeMenuOpen] = useState(false);
+  const officeTrigger = useRef<ComponentRef<typeof View>>(null);
+  const [officeAnchor, setOfficeAnchor] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
+  const { height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const { scheme } = useTheme();
   const officeLabel = t('settings:profile.office');
   const noOffice = t('settings:profile.noOffice');
   const officeOptions = offices.data ?? [];
   const currentOffice = officeOptions.find(({ id }) => id === officeId)?.name ?? noOffice;
+  const closeOfficeMenu = () => setOfficeAnchor(null);
+  const openOfficeMenu = () => {
+    officeTrigger.current?.measureInWindow((x, y, width, height) => {
+      if (width > 0 && height > 0) setOfficeAnchor({ x, y, width, height });
+    });
+  };
+
+  const menuGap = 6;
+  const menuMaxHeight = 256;
+  const anchorBottom = officeAnchor ? officeAnchor.y + officeAnchor.height : 0;
+  const spaceAbove = (officeAnchor?.y ?? 0) - insets.top - menuGap;
+  const spaceBelow = windowHeight - anchorBottom - insets.bottom - menuGap;
+  const openAbove = spaceBelow < menuMaxHeight && spaceAbove > spaceBelow;
 
   return (
     <Card>
@@ -221,44 +238,68 @@ function ProfileForm(props: { orgId?: string; displayName: string; department: s
       </View>
       <View className="gap-2">
         <Text variant="label">{officeLabel}</Text>
-        <Button
-          variant="outline"
-          className="h-auto min-h-11 justify-between py-2"
-          aria-label={`${officeLabel}: ${currentOffice}`}
-          aria-expanded={officeMenuOpen}
-          onPress={() => setOfficeMenuOpen((open) => !open)}
-        >
-          <Text wrapLongWords className="flex-1">{currentOffice}</Text>
-          <ChevronDown size={18} color={palette[scheme].foreground} />
-        </Button>
-        {officeMenuOpen ? (
-          <View className="rounded-lg border border-border bg-card p-1">
-            {offices.isLoading ? (
-              <Text variant="muted" className="px-3 py-2">{t('common:states.loading')}</Text>
-            ) : offices.error ? (
-              <Text role="alert" className="px-3 py-2 text-destructive">{t(errorMessageKey(offices.error))}</Text>
-            ) : officeOptions.length ? (
-              <View role="radiogroup" aria-label={officeLabel}>
-                {[{ id: null, name: noOffice }, ...officeOptions].map(({ id, name }) => (
-                  <Pressable
-                    key={id ?? ''}
-                    role="radio"
-                    aria-checked={officeId === id}
-                    className="min-h-11 flex-row items-center gap-2 rounded-md px-3 py-2 active:bg-muted web:focus-visible:ring-2 web:focus-visible:ring-ring"
-                    onPress={() => {
-                      setOfficeId(id);
-                      setOfficeMenuOpen(false);
-                    }}
-                  >
-                    <Text wrapLongWords className="flex-1">{name}</Text>
-                    {officeId === id ? <Check size={18} color={palette[scheme].foreground} /> : null}
-                  </Pressable>
-                ))}
-              </View>
-            ) : (
-              <Text variant="muted" className="px-3 py-2">{t('settings:profile.noOfficesYet')}</Text>
-            )}
-          </View>
+        <View ref={officeTrigger} collapsable={false}>
+          <Button
+            variant="outline"
+            className="h-auto min-h-11 justify-between py-2"
+            aria-label={`${officeLabel}: ${currentOffice}`}
+            aria-expanded={!!officeAnchor}
+            onPress={openOfficeMenu}
+          >
+            <Text wrapLongWords className="flex-1">{currentOffice}</Text>
+            <ChevronDown size={18} color={palette[scheme].foreground} />
+          </Button>
+        </View>
+        {officeAnchor ? (
+          <Modal visible transparent statusBarTranslucent onRequestClose={closeOfficeMenu}>
+            <View className="flex-1" accessibilityViewIsModal>
+              <Pressable
+                accessible={false}
+                importantForAccessibility="no"
+                tabIndex={-1}
+                className="absolute inset-0"
+                onPress={closeOfficeMenu}
+              />
+              <ScrollView
+                className="absolute rounded-lg border border-border bg-card shadow-lg"
+                contentContainerClassName="p-1"
+                style={{
+                  left: officeAnchor.x,
+                  width: officeAnchor.width,
+                  maxHeight: Math.min(menuMaxHeight, Math.max(0, openAbove ? spaceAbove : spaceBelow)),
+                  ...(openAbove
+                    ? { bottom: windowHeight - officeAnchor.y + menuGap }
+                    : { top: anchorBottom + menuGap }),
+                }}
+              >
+                {offices.isLoading ? (
+                  <Text variant="muted" className="px-3 py-2">{t('common:states.loading')}</Text>
+                ) : offices.error ? (
+                  <Text role="alert" className="px-3 py-2 text-destructive">{t(errorMessageKey(offices.error))}</Text>
+                ) : officeOptions.length ? (
+                  <View role="radiogroup" aria-label={officeLabel}>
+                    {[{ id: null, name: noOffice }, ...officeOptions].map(({ id, name }) => (
+                      <Pressable
+                        key={id ?? ''}
+                        role="radio"
+                        aria-checked={officeId === id}
+                        className="min-h-11 flex-row items-center gap-2 rounded-md px-3 py-2 active:bg-muted web:focus-visible:ring-2 web:focus-visible:ring-ring"
+                        onPress={() => {
+                          setOfficeId(id);
+                          closeOfficeMenu();
+                        }}
+                      >
+                        <Text wrapLongWords className="flex-1">{name}</Text>
+                        {officeId === id ? <Check size={18} color={palette[scheme].foreground} /> : null}
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : (
+                  <Text variant="muted" className="px-3 py-2">{t('settings:profile.noOfficesYet')}</Text>
+                )}
+              </ScrollView>
+            </View>
+          </Modal>
         ) : null}
       </View>
       {update.error ? (
