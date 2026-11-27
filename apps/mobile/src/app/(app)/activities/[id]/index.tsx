@@ -98,16 +98,15 @@ export default function ActivityScreen() {
           leading={canDelete ? (
             <ConfirmButton
               triggerVariant="destructive"
+              triggerIconLabel={t('common:actions.delete')}
               onConfirm={() => remove.mutate(undefined, { onSuccess: () => router.replace('/') })}
               loading={remove.isPending}
             >
               <Trash2 size={18} color={palette[scheme].destructiveForeground} />
-              <Text>{t('common:actions.delete')}</Text>
             </ConfirmButton>
           ) : canLeave ? (
-            <Button variant="outline" onPress={() => leave.mutate(undefined)} loading={leave.isPending}>
+            <Button variant="outline" size="icon" aria-label={t('common:actions.leave')} onPress={() => leave.mutate(undefined)} loading={leave.isPending}>
               <LogOut size={18} color={palette[scheme].foreground} />
-              <Text>{t('common:actions.leave')}</Text>
             </Button>
           ) : null}
           feedback={actionError ? (
@@ -116,26 +115,25 @@ export default function ActivityScreen() {
         >
           {!closed && me.isHost ? (
             <Link href={{ pathname: '/(app)/activities/[id]/edit', params: { id: a.id } }} asChild>
-              <Button variant="outline">
+              <Button variant="outline" size="icon" aria-label={t('common:actions.edit')}>
                 <Pencil size={18} color={palette[scheme].foreground} />
-                <Text>{t('common:actions.edit')}</Text>
               </Button>
             </Link>
           ) : null}
           {me.isHost ? (
             <Button
               variant="outline"
+              size="icon"
+              aria-label={t('common:actions.copyActivity')}
               onPress={() => router.push({ pathname: '/(app)/activities/[id]/copy', params: { id: a.id } })}
             >
               <Copy size={18} color={palette[scheme].foreground} />
-              <Text>{t('common:actions.copyActivity')}</Text>
             </Button>
           ) : null}
           {canChat ? (
             <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'activity', id: a.id } }} asChild>
-              <Button variant="outline">
+              <Button variant="outline" size="icon" aria-label={t('activities:chat')}>
                 <MessageCircle size={18} color={palette[scheme].foreground} />
-                <Text>{t('activities:chat')}</Text>
               </Button>
             </Link>
           ) : null}

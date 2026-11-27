@@ -2,7 +2,7 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { LogOut, MessageCircle, Plus, Trash2 } from 'lucide-react-native';
+import { LogOut, MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react-native';
 
 import { Badge, Button, Card, Input, palette, Text } from '@organizer/ui';
 import { ActivityCard } from '@/components/activity-card';
@@ -85,9 +85,8 @@ export default function TribeScreen() {
       footer={isLeader || canChat || canPost || canDelete || canLeave ? (
         <BottomActionBar
           leading={canLeave ? (
-            <ConfirmButton variant="outline" onConfirm={() => leave.mutate(undefined)} loading={leave.isPending}>
+            <ConfirmButton variant="outline" triggerIconLabel={t('common:actions.leave')} onConfirm={() => leave.mutate(undefined)} loading={leave.isPending}>
               <LogOut size={18} color={palette[scheme].foreground} />
-              <Text>{t('common:actions.leave')}</Text>
             </ConfirmButton>
           ) : null}
           feedback={actionError ? (
@@ -97,38 +96,38 @@ export default function TribeScreen() {
           {isLeader ? (
             <Button
               variant="outline"
+              size="icon"
+              aria-label={t('common:actions.edit')}
               aria-expanded={editing}
               onPress={() => {
                 setEditing((open) => !open);
                 scrollRef.current?.scrollTo({ y: 0, animated: false });
               }}
             >
-              <Text>{t('common:actions.edit')}</Text>
+              <Pencil size={18} color={palette[scheme].foreground} />
             </Button>
           ) : null}
           {canChat ? (
             <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'tribe', id: tribe.id } }} asChild>
-              <Button variant="outline">
+              <Button variant="outline" size="icon" aria-label={t('activities:chat')}>
                 <MessageCircle size={18} color={palette[scheme].foreground} />
-                <Text>{t('activities:chat')}</Text>
               </Button>
             </Link>
           ) : null}
           {canPost ? (
             <Link href={{ pathname: '/(app)/activities/new', params: { tribeId: tribe.id } }} asChild>
-              <Button>
+              <Button size="icon" aria-label={t('common:actions.addActivity')}>
                 <Plus size={18} color={palette[scheme].primaryForeground} />
-                <Text>{t('common:actions.addActivity')}</Text>
               </Button>
             </Link>
           ) : null}
           {canDelete ? (
             <ConfirmButton
+              triggerIconLabel={t('common:actions.delete')}
               loading={archive.isPending}
               onConfirm={() => archive.mutate(undefined, { onSuccess: () => router.replace('/tribes') })}
             >
               <Trash2 size={18} color={palette[scheme].destructive} />
-              <Text>{t('common:actions.delete')}</Text>
             </ConfirmButton>
           ) : null}
         </BottomActionBar>

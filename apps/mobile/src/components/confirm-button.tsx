@@ -15,6 +15,7 @@ export function ConfirmButton({
   disabled,
   variant = 'destructive',
   triggerVariant,
+  triggerIconLabel,
   size,
   message,
 }: {
@@ -24,6 +25,7 @@ export function ConfirmButton({
   disabled?: boolean;
   variant?: ButtonProps['variant'];
   triggerVariant?: ButtonProps['variant'];
+  triggerIconLabel?: string;
   size?: ButtonProps['size'];
   message?: string;
 }) {
@@ -32,7 +34,7 @@ export function ConfirmButton({
 
   if (!asking) {
     return (
-      <Button variant={triggerVariant ?? (variant === 'destructive' ? 'outline' : variant)} size={size} onPress={() => setAsking(true)} loading={loading} disabled={disabled}>
+      <Button variant={triggerVariant ?? (variant === 'destructive' ? 'outline' : variant)} aria-label={triggerIconLabel} size={triggerIconLabel ? 'icon' : size} onPress={() => setAsking(true)} loading={loading} disabled={disabled}>
         {children}
       </Button>
     );
