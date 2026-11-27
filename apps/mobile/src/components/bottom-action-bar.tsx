@@ -11,17 +11,15 @@ export function BottomActionBar({ children, feedback, leading }: { children: Rea
       <View className="w-full max-w-2xl self-center gap-2 px-5 sm:px-8">
         {feedback}
         <View className="flex-row flex-wrap items-start gap-4">
-          {leading ? (
-            <View className="min-h-11 flex-row items-center gap-4">
-              {leading}
-              {actions.length > 0 ? (
-                <View className="h-8 w-px bg-border" />
-              ) : null}
-            </View>
-          ) : null}
+          {leading}
           {actions.length > 0 ? (
             <View className="min-w-0 grow basis-40 flex-row flex-wrap items-center justify-end gap-4">
-              {actions}
+              {Children.map(actions, (action, index) => (
+                <View className="flex-row items-center gap-4">
+                  {action}
+                  {index < actions.length - 1 ? <View className="h-8 w-px bg-border" /> : null}
+                </View>
+              ))}
             </View>
           ) : null}
         </View>
