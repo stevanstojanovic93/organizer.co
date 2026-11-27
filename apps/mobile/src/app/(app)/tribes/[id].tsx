@@ -80,15 +80,41 @@ export default function TribeScreen() {
 
   return (
     <Screen
-      header={<SubHeader fallback="/tribes" showProfile={false} />}
+      header={
+        <SubHeader
+          fallback="/tribes"
+          showProfile={false}
+          actions={canPost ? (
+            <Link href={{ pathname: '/(app)/activities/new', params: { tribeId: tribe.id } }} asChild>
+              <Button size="icon" className="rounded-full" aria-label={t('common:actions.addActivity')}>
+                <Plus size={22} color={palette[scheme].primaryForeground} />
+              </Button>
+            </Link>
+          ) : undefined}
+        />
+      }
       scrollRef={scrollRef}
-      footer={isLeader || canChat || canPost || canDelete || canLeave ? (
+      footer={isLeader || canChat || canDelete || canLeave ? (
         <BottomActionBar
-          leading={canLeave ? (
-            <ConfirmButton triggerVariant="destructive" triggerIconLabel={t('common:actions.leave')} onConfirm={() => leave.mutate(undefined)} loading={leave.isPending}>
-              <LogOut size={18} color={palette[scheme].destructiveForeground} />
-            </ConfirmButton>
-          ) : null}
+          leading={
+            <>
+              {canDelete ? (
+                <ConfirmButton
+                  triggerVariant="destructive"
+                  triggerIconLabel={t('tribes:delete')}
+                  loading={archive.isPending}
+                  onConfirm={() => archive.mutate(undefined, { onSuccess: () => router.replace('/tribes') })}
+                >
+                  <Trash2 size={18} color={palette[scheme].destructiveForeground} />
+                </ConfirmButton>
+              ) : null}
+              {canLeave ? (
+                <ConfirmButton triggerVariant="destructive" triggerIconLabel={t('common:actions.leave')} onConfirm={() => leave.mutate(undefined)} loading={leave.isPending}>
+                  <LogOut size={18} color={palette[scheme].destructiveForeground} />
+                </ConfirmButton>
+              ) : null}
+            </>
+          }
           feedback={actionError ? (
             <Text role="alert" className="text-destructive">{t(errorMessageKey(actionError))}</Text>
           ) : null}
@@ -106,22 +132,6 @@ export default function TribeScreen() {
             >
               <Pencil size={18} color={palette[scheme].foreground} />
             </Button>
-          ) : null}
-          {canPost ? (
-            <Link href={{ pathname: '/(app)/activities/new', params: { tribeId: tribe.id } }} asChild>
-              <Button size="icon" aria-label={t('common:actions.addActivity')}>
-                <Plus size={18} color={palette[scheme].primaryForeground} />
-              </Button>
-            </Link>
-          ) : null}
-          {canDelete ? (
-            <ConfirmButton
-              triggerIconLabel={t('common:actions.delete')}
-              loading={archive.isPending}
-              onConfirm={() => archive.mutate(undefined, { onSuccess: () => router.replace('/tribes') })}
-            >
-              <Trash2 size={18} color={palette[scheme].destructive} />
-            </ConfirmButton>
           ) : null}
           {canChat ? (
             <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'tribe', id: tribe.id } }} asChild>
