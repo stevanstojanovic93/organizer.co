@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Card, Input, Text } from '@organizer/ui';
 import { CoverPicker } from '@/components/cover-image';
 import type { CoverInput } from '@/lib/cover-images';
-import { ChoiceChips } from '@/components/choice-chips';
+import { ChoiceDropdown } from '@/components/choice-dropdown';
 import { errorMessageKey } from '@/lib/errors';
 import type { TribeInput } from '@/lib/tribes';
 
@@ -16,12 +16,14 @@ export function TribeForm({
   onSubmit,
   loading,
   error,
+  renderLayout,
 }: {
   initial?: TribeInput;
   submitLabel: string;
   onSubmit: (input: TribeInput) => void;
   loading?: boolean;
   error?: unknown;
+  renderLayout?: (content: ReactNode, action: ReactNode, feedback: ReactNode) => ReactNode;
 }) {
   const { t } = useTranslation(['tribes', 'common', 'errors']);
   const [cover, setCover] = useState<CoverInput>(initial?.cover ?? null);
@@ -31,7 +33,18 @@ export function TribeForm({
   const [isListed, setIsListed] = useState(initial?.isListed ?? true);
   const valid = name.trim().length >= 2;
 
-  return (
+  const feedback = error ? (
+    <Text role="alert" className="text-destructive">
+      {t(errorMessageKey(error))}
+    </Text>
+  ) : null;
+  const action = (
+    <Button disabled={!valid} loading={loading} onPress={() => onSubmit({ name, description, joinPolicy, isListed, cover })}>
+      <Text>{submitLabel}</Text>
+    </Button>
+  );
+
+  const content = (
     <Card>
       <CoverPicker value={cover} onChange={setCover} disabled={loading} />
       <View className="gap-2">
@@ -52,7 +65,7 @@ export function TribeForm({
         />
       </View>
       <Text variant="label">{t('tribes:joinPolicyLabel')}</Text>
-      <ChoiceChips
+      <ChoiceDropdown
         label={t('tribes:joinPolicyLabel')}
         options={(['open', 'approval', 'invite'] as const).map((k) => ({ value: k, label: t(`tribes:joinPolicy.${k}`) }))}
         value={joinPolicy}
@@ -60,7 +73,7 @@ export function TribeForm({
         required
       />
       <Text variant="label" className="mt-2">{t('tribes:visibilityLabel')}</Text>
-      <ChoiceChips
+      <ChoiceDropdown
         label={t('tribes:visibilityLabel')}
         options={[
           { value: true, label: t('tribes:listed') },
@@ -71,14 +84,8 @@ export function TribeForm({
         required
       />
       <Text variant="muted">{t('tribes:listedHint')}</Text>
-      {error ? (
-        <Text role="alert" className="text-destructive">
-          {t(errorMessageKey(error))}
-        </Text>
-      ) : null}
-      <Button disabled={!valid} loading={loading} onPress={() => onSubmit({ name, description, joinPolicy, isListed, cover })}>
-        <Text>{submitLabel}</Text>
-      </Button>
+      {renderLayout ? null : <>{feedback}{action}</>}
     </Card>
   );
+  return renderLayout ? renderLayout(content, action, feedback) : content;
 }

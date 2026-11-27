@@ -11,6 +11,7 @@ import { ChatMessageRow } from '@/components/chat-message-row';
 import { LoadingScreen } from '@/components/loading-screen';
 import { PushChatOffer } from '@/components/push-settings';
 import { SubHeader } from '@/components/main-screen';
+import { SubjectThumbnail } from '@/components/subject-thumbnail';
 import { ReportForm } from '@/components/report-form';
 import { pickChatDocument, pickChatPhoto, type ChatAttachment } from '@/lib/chat-attachments';
 import { useActivity } from '@/lib/activities';
@@ -170,13 +171,10 @@ export default function ChatScreen() {
 
   const groupName = tribe.data?.tribe.name;
   const title = kind === 'tribe' ? groupName : activity.data?.activity.title;
-  const subtitle = kind === 'tribe'
-    ? t('chat:list.group')
-    : groupName
-      ? t('chat:activityInGroup', { group: groupName })
-      : groupId === null
-        ? t('chat:activityWithoutGroup')
-        : t('chat:list.activity');
+  const coverPath = kind === 'tribe' ? tribe.data?.tribe.cover_path : activity.data?.activity.cover_path;
+  const subtitle = kind === 'activity' && groupName
+    ? t('chat:activityInGroup', { group: groupName })
+    : undefined;
   const seenThrough = receipts.data?.read ? Date.parse(receipts.data.read) : -Infinity;
   const deliveredThrough = receipts.data?.delivered ? Date.parse(receipts.data.delivered) : -Infinity;
 
@@ -247,7 +245,13 @@ export default function ChatScreen() {
   return (
     <SafeAreaView className="min-h-0 flex-1 bg-background web:overflow-hidden">
       <View className="w-full max-w-2xl shrink-0 self-center px-5 pt-4 sm:px-8">
-        <SubHeader title={title ?? t('chat:title')} subtitle={subtitle} fallback="/chats" showProfile={false} />
+        <SubHeader
+          title={title ?? t('chat:title')}
+          subtitle={subtitle}
+          titleAccessory={<SubjectThumbnail kind={kind} coverPath={coverPath} />}
+          fallback="/chats"
+          showProfile={false}
+        />
       </View>
       <KeyboardAvoidingView className="min-h-0 flex-1 justify-end overflow-hidden" behavior={isWeb ? undefined : 'padding'}>
         {isLoading ? <LoadingScreen /> : !showComposer ? (

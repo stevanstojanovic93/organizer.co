@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { ActivityTypeDefinition, Json, JsonSchemaProperty, UiField } from '@organizer/schemas';
 import { Input, Text } from '@organizer/ui';
-import { ChoiceChips } from '@/components/choice-chips';
+import { ChoiceDropdown } from '@/components/choice-dropdown';
 import { DateTimeField } from '@/components/date-time-field';
 
 /** "activityTypes.food_order.fields.x.label" → "activityTypes:food_order.fields.x.label" (i18next namespace syntax). */
@@ -86,7 +86,7 @@ function FieldInput({
         label: field.optionsKeyPrefix ? t(`${nsKey(field.optionsKeyPrefix)}.${v}`, { defaultValue: String(v) }) : String(v),
       }));
       return (
-        <ChoiceChips
+        <ChoiceDropdown
           label={label}
           options={options}
           value={value as string | number | undefined}
@@ -97,7 +97,7 @@ function FieldInput({
     }
     case 'switch':
       return (
-        <ChoiceChips
+        <ChoiceDropdown
           label={label}
           options={[
             { value: true, label: t('common:yes') },

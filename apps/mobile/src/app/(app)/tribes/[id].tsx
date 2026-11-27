@@ -1,11 +1,12 @@
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { ScrollView, View } from 'react-native';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { MessageCircle, Pencil, Plus } from 'lucide-react-native';
+import { LogOut, MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react-native';
 
 import { Badge, Button, Card, Input, palette, Text } from '@organizer/ui';
 import { ActivityCard } from '@/components/activity-card';
+import { BottomActionBar } from '@/components/bottom-action-bar';
 import { ConfirmButton } from '@/components/confirm-button';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SubHeader } from '@/components/main-screen';
@@ -36,7 +37,7 @@ import { useTheme } from '@/providers/theme-provider';
 
 export default function TribeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t } = useTranslation(['tribes', 'common', 'errors']);
+  const { t } = useTranslation(['tribes', 'activities', 'common', 'errors']);
   const { scheme } = useTheme();
   const org = useMyOrg();
   const query = useTribe(id);
@@ -47,6 +48,7 @@ export default function TribeScreen() {
   const update = useUpdateTribe(id);
   const report = useReport();
   const userReport = useReport();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const [editing, setEditing] = useState(false);
   const [message, setMessage] = useState('');
   const [reportingUserId, setReportingUserId] = useState<string | null>(null);
@@ -55,7 +57,7 @@ export default function TribeScreen() {
   const data = query.data;
   if (!data || data.tribe.status !== 'active') {
     return (
-      <Screen header={<SubHeader fallback="/tribes" />}>
+      <Screen header={<SubHeader title={t('tribes:detailTitle')} fallback="/tribes" showProfile={false} />}>
         <Text>{query.error ? t(errorMessageKey(query.error)) : t('tribes:notFound')}</Text>
       </Screen>
     );
@@ -70,35 +72,78 @@ export default function TribeScreen() {
   const requests = data.members.filter((m) => m.status === 'requested');
   const activities = (feed.data ?? []).filter((a) => a.tribeId === tribe.id);
   const canPost = isMember && !!orgId && org.data?.role !== 'guest';
-  const error = join.error ?? leave.error ?? archive.error;
+  const canChat = isMember && !!data.conversationId;
+  const canLeave = isMember && !isLeader;
+  const canDelete = tribe.created_by === me.userId;
+  const error = join.error ?? (!canLeave ? leave.error : null);
+  const actionError = archive.error ?? (canLeave ? leave.error : null);
 
   return (
-    <Screen header={
-      <SubHeader fallback="/tribes" showProfile={false} actions={
-        <>
-          {isLeader ? (
-            <Button variant="outline" size="icon" className="rounded-full" aria-label={t('tribes:edit')} aria-expanded={editing}
-              onPress={() => setEditing((open) => !open)}>
-              <Pencil size={20} color={palette[scheme].foreground} />
-            </Button>
-          ) : null}
-          {isMember && data.conversationId ? (
-            <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'tribe', id: tribe.id } }} asChild>
-              <Button variant="outline" size="icon" className="rounded-full" aria-label={t('tribes:chat')}>
-                <MessageCircle size={20} color={palette[scheme].foreground} />
-              </Button>
-            </Link>
-          ) : null}
-          {canPost ? (
+    <Screen
+      header={
+        <SubHeader
+          title={t('tribes:detailTitle')}
+          fallback="/tribes"
+          showProfile={false}
+          actions={canPost ? (
             <Link href={{ pathname: '/(app)/activities/new', params: { tribeId: tribe.id } }} asChild>
-              <Button size="icon" className="rounded-full" aria-label={t('tribes:postActivity')}>
+              <Button size="icon" className="rounded-full" aria-label={t('common:actions.addActivity')}>
                 <Plus size={22} color={palette[scheme].primaryForeground} />
               </Button>
             </Link>
+          ) : undefined}
+        />
+      }
+      scrollRef={scrollRef}
+      footer={isLeader || canChat || canDelete || canLeave ? (
+        <BottomActionBar
+          leading={
+            <>
+              {canDelete ? (
+                <ConfirmButton
+                  triggerVariant="destructive"
+                  triggerIconLabel={t('tribes:delete')}
+                  loading={archive.isPending}
+                  onConfirm={() => archive.mutate(undefined, { onSuccess: () => router.replace('/tribes') })}
+                >
+                  <Trash2 size={18} color={palette[scheme].destructiveForeground} />
+                </ConfirmButton>
+              ) : null}
+              {canLeave ? (
+                <ConfirmButton triggerVariant="destructive" triggerIconLabel={t('common:actions.leave')} onConfirm={() => leave.mutate(undefined)} loading={leave.isPending}>
+                  <LogOut size={18} color={palette[scheme].destructiveForeground} />
+                </ConfirmButton>
+              ) : null}
+            </>
+          }
+          feedback={actionError ? (
+            <Text role="alert" className="text-destructive">{t(errorMessageKey(actionError))}</Text>
           ) : null}
-        </>
-      } />
-    }>
+        >
+          {isLeader ? (
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label={t('common:actions.edit')}
+              aria-expanded={editing}
+              onPress={() => {
+                setEditing((open) => !open);
+                scrollRef.current?.scrollTo({ y: 0, animated: false });
+              }}
+            >
+              <Pencil size={18} color={palette[scheme].foreground} />
+            </Button>
+          ) : null}
+          {canChat ? (
+            <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'tribe', id: tribe.id } }} asChild>
+              <Button size="icon" className="rounded-full" aria-label={t('activities:chat')}>
+                <MessageCircle size={22} color={palette[scheme].primaryForeground} />
+              </Button>
+            </Link>
+          ) : null}
+        </BottomActionBar>
+      ) : undefined}
+    >
       {editing ? (
         <TribeForm
           initial={{ cover: tribe.cover_path, name: tribe.name, description: tribe.description ?? '', joinPolicy: tribe.join_policy, isListed: tribe.is_listed }}
@@ -152,11 +197,6 @@ export default function TribeScreen() {
             </Button>
           </View>
         ) : null}
-        {isMember && !isLeader ? (
-          <ConfirmButton variant="outline" onConfirm={() => leave.mutate(undefined)} loading={leave.isPending}>
-            <Text>{t('tribes:leave')}</Text>
-          </ConfirmButton>
-        ) : null}
         {error ? (
           <Text role="alert" className="text-destructive">
             {t(errorMessageKey(error))}
@@ -198,13 +238,6 @@ export default function TribeScreen() {
       ) : null}
 
       {(isLeader || isMod) && orgId ? <AddMembers data={data} orgId={orgId} /> : null}
-
-      {tribe.created_by === me.userId ? (
-        <ConfirmButton triggerVariant="destructive" loading={archive.isPending}
-          onConfirm={() => archive.mutate(undefined, { onSuccess: () => router.replace('/tribes') })}>
-          <Text>{t('tribes:delete')}</Text>
-        </ConfirmButton>
-      ) : null}
 
       {orgId ? (
         <ReportForm

@@ -1,4 +1,5 @@
 {
+  "noOptions": "Nema dostupnih opcija",
   "presence": {
     "online": "Na mreži",
     "offline": "Van mreže"
@@ -9,6 +10,8 @@
     "cancel": "Otkaži",
     "confirm": "Potvrdi",
     "edit": "Izmeni",
+    "copyActivity": "Kopiraj aktivnost",
+    "addActivity": "Dodaj aktivnost",
     "delete": "Obriši",
     "back": "Nazad",
     "retry": "Pokušaj ponovo",
@@ -43,7 +46,7 @@
     "activities": "Aktivnosti",
     "tribes": "Grupe",
     "inbox": "Obaveštenja",
-    "chats": "Četovi",
+    "chats": "Poruke",
     "profile": "Profil"
   },
   "report": {

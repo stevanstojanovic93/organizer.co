@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Copy, Lock, MessageCircle, Pencil, Trash2 } from 'lucide-react-native';
+import { Copy, Lock, LogOut, MessageCircle, Pencil, Trash2 } from 'lucide-react-native';
 
 import { savedActivityTypeDefinitions, type Json } from '@organizer/schemas';
 import { Badge, Button, Card, Input, palette, Text } from '@organizer/ui';
 import { ActivityScheduleIndicator } from '@/components/activity-schedule-indicator';
+import { BottomActionBar } from '@/components/bottom-action-bar';
 import { ConfirmButton } from '@/components/confirm-button';
 import { CoverImage } from '@/components/cover-image';
 import { nsKey } from '@/components/details-fields';
@@ -49,10 +50,11 @@ export default function ActivityScreen() {
   const [reportingUserId, setReportingUserId] = useState<string | null>(null);
 
   if (query.isLoading) return <LoadingScreen />;
+  const header = <SubHeader title={t('activities:detail.title')} showProfile={false} />;
   const data = query.data;
   if (!data) {
     return (
-      <Screen header={<SubHeader />}>
+      <Screen header={header}>
         <Text>{query.error ? t(errorMessageKey(query.error)) : t('activities:detail.notFound')}</Text>
       </Screen>
     );
@@ -68,7 +70,11 @@ export default function ActivityScreen() {
   const canChat = me.isHost || me.status === 'going';
   const active = me.status === 'going' || me.status === 'waitlisted' || me.status === 'requested';
   const location = a.location as { kind?: string; name?: string } | null;
-  const mutationError = join.error ?? leave.error ?? decide.error ?? remove.error;
+  const canLeave = !closed && !me.isMainHost && active;
+  const canJoin = !closed && !me.isMainHost && !active;
+  const canDelete = a.host_id === me.userId;
+  const mutationError = join.error ?? decide.error;
+  const actionError = remove.error ?? leave.error;
   const reportPerson = org.data
     ? {
         currentUserId: me.userId,
@@ -87,44 +93,54 @@ export default function ActivityScreen() {
 
   return (
     <Screen
-      header={
-        <>
-          <SubHeader
-            actions={canChat || me.isHost ? (
-              <>
-                {canChat ? (
-                  <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'activity', id: a.id } }} asChild>
-                    <Button variant="outline" size="icon" className="rounded-full" aria-label={t('activities:chat')}>
-                      <MessageCircle size={19} color={palette[scheme].foreground} />
-                    </Button>
-                  </Link>
-                ) : null}
-                {me.isHost ? (
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="rounded-full"
-                    aria-label={t('activities:copy.title')}
-                    onPress={() => router.push({ pathname: '/(app)/activities/[id]/copy', params: { id: a.id } })}
-                  >
-                    <Copy size={19} color={palette[scheme].foreground} />
-                  </Button>
-                ) : null}
-                {!closed && me.isHost ? (
-                  <Link href={{ pathname: '/(app)/activities/[id]/edit', params: { id: a.id } }} asChild>
-                    <Button variant="outline" size="icon" className="rounded-full" aria-label={t('activities:edit.title')}>
-                      <Pencil size={19} color={palette[scheme].foreground} />
-                    </Button>
-                  </Link>
-                ) : null}
-              </>
-            ) : undefined}
-          />
-
-        </>
-      }
+      header={header}
+      footer={canChat || canDelete || canLeave ? (
+        <BottomActionBar
+          leading={canDelete ? (
+            <ConfirmButton
+              triggerVariant="destructive"
+              triggerIconLabel={t('common:actions.delete')}
+              onConfirm={() => remove.mutate(undefined, { onSuccess: () => router.replace('/') })}
+              loading={remove.isPending}
+            >
+              <Trash2 size={18} color={palette[scheme].destructiveForeground} />
+            </ConfirmButton>
+          ) : canLeave ? (
+            <Button variant="outline" size="icon" aria-label={t('common:actions.leave')} onPress={() => leave.mutate(undefined)} loading={leave.isPending}>
+              <LogOut size={18} color={palette[scheme].foreground} />
+            </Button>
+          ) : null}
+          feedback={actionError ? (
+            <Text role="alert" className="text-destructive">{t(errorMessageKey(actionError))}</Text>
+          ) : null}
+        >
+          {!closed && me.isHost ? (
+            <Link href={{ pathname: '/(app)/activities/[id]/edit', params: { id: a.id } }} asChild>
+              <Button variant="outline" size="icon" aria-label={t('common:actions.edit')}>
+                <Pencil size={18} color={palette[scheme].foreground} />
+              </Button>
+            </Link>
+          ) : null}
+          {me.isHost ? (
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label={t('common:actions.copyActivity')}
+              onPress={() => router.push({ pathname: '/(app)/activities/[id]/copy', params: { id: a.id } })}
+            >
+              <Copy size={18} color={palette[scheme].foreground} />
+            </Button>
+          ) : null}
+          {canChat ? (
+            <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'activity', id: a.id } }} asChild>
+              <Button size="icon" className="rounded-full" aria-label={t('activities:chat')}>
+                <MessageCircle size={22} color={palette[scheme].primaryForeground} />
+              </Button>
+            </Link>
+          ) : null}
+        </BottomActionBar>
+      ) : undefined}
     >
-
       <View className="gap-2">
         <View className="flex-row flex-wrap items-center gap-2">
           {data.typeKey !== 'freeform' ? (
@@ -162,22 +178,15 @@ export default function ActivityScreen() {
         {a.description ? <Text>{a.description}</Text> : null}
       </View>
 
-      {!closed && (!me.isMainHost || mutationError) ? (
+      {canJoin || (canLeave && me.status !== 'going') || (!closed && mutationError) ? (
         <View className="gap-2">
-          {!me.isMainHost && !active ? (
+          {canJoin ? (
             <Button onPress={() => join.mutate(undefined)} loading={join.isPending}>
               <Text>{t('common:actions.join')}</Text>
             </Button>
           ) : null}
-          {!me.isMainHost && active ? (
-            <View className="gap-2">
-              {me.status === 'waitlisted' ? <Text>{t('activities:waitlisted')}</Text> : null}
-              {me.status === 'requested' ? <Text>{t('activities:requestSent')}</Text> : null}
-              <Button variant="outline" onPress={() => leave.mutate(undefined)} loading={leave.isPending}>
-                <Text>{t('common:actions.leave')}</Text>
-              </Button>
-            </View>
-          ) : null}
+          {canLeave && me.status === 'waitlisted' ? <Text>{t('activities:waitlisted')}</Text> : null}
+          {canLeave && me.status === 'requested' ? <Text>{t('activities:requestSent')}</Text> : null}
           {mutationError ? (
             <Text role="alert" className="text-destructive">
               {t(errorMessageKey(mutationError))}
@@ -217,16 +226,6 @@ export default function ActivityScreen() {
       {definition?.modules.includes('orders') || data.typeModules.includes('orders') ? <Orders data={data} /> : null}
 
       {me.isMainHost && !closed ? <CoHosts data={data} /> : null}
-
-      {a.host_id === me.userId ? (
-        <ConfirmButton
-          triggerVariant="destructive"
-          onConfirm={() => remove.mutate(undefined, { onSuccess: () => router.replace('/') })}
-          loading={remove.isPending}
-        >
-          <Text>{t('activities:edit.delete')}</Text>
-        </ConfirmButton>
-      ) : null}
 
       {!me.isHost && org.data ? (
         <ReportForm

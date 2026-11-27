@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -12,6 +12,7 @@ export function Screen({
   refreshing,
   onRefresh,
   scroll = true,
+  scrollRef,
   className,
 }: {
   children: ReactNode;
@@ -20,6 +21,7 @@ export function Screen({
   refreshing?: boolean;
   onRefresh?: () => void;
   scroll?: boolean;
+  scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
   className?: string;
 }) {
   const content = (
@@ -34,6 +36,7 @@ export function Screen({
       ) : null}
       {scroll ? (
         <ScrollView
+          ref={scrollRef}
           className="min-h-0 flex-1 web:overscroll-contain"
           contentContainerClassName="grow"
           refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} /> : undefined}

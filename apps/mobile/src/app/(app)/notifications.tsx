@@ -9,9 +9,10 @@ import { SwipeActions, SwipePressable } from '@/components/swipe-actions';
 import { ConfirmButton } from '@/components/confirm-button';
 import { LoadingScreen } from '@/components/loading-screen';
 import { MainScreen } from '@/components/main-screen';
+import { SubjectThumbnail } from '@/components/subject-thumbnail';
 import { errorMessageKey } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
-import { membershipNotification, notificationSubject, notificationTarget, useDeleteNotification, useMarkNotificationsRead, useNotifications, type NotificationSelection, type Notification } from '@/lib/notifications';
+import { membershipNotification, notificationCoverSubject, notificationSubject, notificationTarget, useDeleteNotification, useMarkNotificationsRead, useNotificationCovers, useNotifications, type NotificationSelection, type Notification } from '@/lib/notifications';
 
 const selectNotification = (notification: Notification): NotificationSelection =>
   ({ id: notification.id, through: notification.created_at });
@@ -24,8 +25,9 @@ export default function Inbox() {
   const [selecting, setSelecting] = useState(false);
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
 
-  if (notifications.isLoading) return <LoadingScreen />;
   const items = notifications.data ?? [];
+  const covers = useNotificationCovers(items);
+  if (notifications.isLoading) return <LoadingScreen />;
   const allSelected = items.length > 0 && items.every(({ id }) => selectedKeys.includes(id));
   const selected = items.filter(({ id }) => selectedKeys.includes(id));
   const selectedUnread = selected.filter(({ read_at }) => !read_at);
@@ -40,7 +42,10 @@ export default function Inbox() {
     <MainScreen
       title={t('settings:inbox.title')}
       refreshing={notifications.isRefetching}
-      onRefresh={() => void notifications.refetch()}
+      onRefresh={() => {
+        void notifications.refetch();
+        void covers.refetch();
+      }}
       toolbar={items.length ? (
         <View className="flex-row flex-wrap items-start gap-2 pb-2">
           <Button size="sm" variant="outline" disabled={pending} onPress={toggleSelection}>
@@ -76,6 +81,7 @@ export default function Inbox() {
           const unread = !n.read_at;
           const target = notificationTarget(n);
           const subject = notificationSubject(n);
+          const coverSubject = notificationCoverSubject(n);
           const membership = membershipNotification(n);
           const title = membership
             ? t(`notifications:${n.type}.namedTitle`, { subject_name: membership.subjectName })
@@ -107,6 +113,12 @@ export default function Inbox() {
                 <View className="flex-row items-start gap-2">
                   {!selecting && unread
                     ? <View className="mt-2 h-2 w-2 rounded-full bg-primary" /> : null}
+                  {coverSubject ? (
+                    <SubjectThumbnail
+                      kind={coverSubject.kind}
+                      coverPath={covers.data?.get(`${coverSubject.kind}:${coverSubject.id}`)}
+                    />
+                  ) : null}
                   <View className="min-w-0 flex-1 gap-1">
                     <Text role="heading" className="font-semibold" wrapLongWords>{title}</Text>
                     <Text variant="muted" wrapLongWords>

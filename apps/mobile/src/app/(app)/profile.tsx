@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { ChevronRight, Settings, Shield, Wrench } from 'lucide-react-native';
 
 import { Button, Card, Input, palette, Text } from '@organizer/ui';
-import { ChoiceChips } from '@/components/choice-chips';
+import { ChoiceDropdown } from '@/components/choice-dropdown';
 import { EmailSignIn } from '@/components/email-sign-in';
 import { LoadingScreen } from '@/components/loading-screen';
 import { MainScreen } from '@/components/main-screen';
@@ -57,7 +57,7 @@ export default function Profile() {
       {activeOrgs.length > 1 && org.data ? (
         <Card>
           <Text variant="label">{t('settings:profile.organization')}</Text>
-          <ChoiceChips
+          <ChoiceDropdown
             label={t('settings:profile.organization')}
             options={activeOrgs.map((m) => ({ value: m.id, label: m.name }))}
             value={org.data.id}
@@ -198,6 +198,9 @@ function ProfileForm(props: { orgId?: string; displayName: string; department: s
   const [displayName, setDisplayName] = useState(props.displayName);
   const [occupation, setOccupation] = useState(props.department);
   const [officeId, setOfficeId] = useState<string | null>(props.officeId);
+  const officeLabel = t('settings:profile.office');
+  const noOffice = t('settings:profile.noOffice');
+  const officeOptions = offices.data ?? [];
 
   return (
     <Card>
@@ -213,18 +216,20 @@ function ProfileForm(props: { orgId?: string; displayName: string; department: s
         <Text variant="label">{t('settings:profile.occupation')}</Text>
         <Input value={occupation} onChangeText={setOccupation} maxLength={80} aria-label={t('settings:profile.occupation')} />
       </View>
-      {offices.data?.length ? (
-        <View className="gap-2">
-          <Text variant="label">{t('settings:profile.office')}</Text>
-          <ChoiceChips
-            label={t('settings:profile.office')}
-            options={[{ value: '', label: t('settings:profile.noOffice') }, ...offices.data.map((o) => ({ value: o.id, label: o.name }))]}
-            value={officeId ?? ''}
-            onChange={(v) => setOfficeId(v ? v : null)}
-            required
-          />
-        </View>
-      ) : null}
+      <View className="gap-2">
+        <Text variant="label">{officeLabel}</Text>
+        <ChoiceDropdown
+          label={officeLabel}
+          options={officeOptions.length ? [{ value: '', label: noOffice }, ...officeOptions.map(({ id, name }) => ({ value: id, label: name }))] : []}
+          value={officeId ?? ''}
+          onChange={(value) => setOfficeId(value || null)}
+          placeholder={noOffice}
+          emptyLabel={t('settings:profile.noOfficesYet')}
+          loading={offices.isLoading}
+          errorMessage={offices.error ? t(errorMessageKey(offices.error)) : undefined}
+          required
+        />
+      </View>
       {update.error ? (
         <Text role="alert" className="text-destructive">
           {t(errorMessageKey(update.error))}

@@ -82,6 +82,7 @@
     "basics": "Activity details"
   },
   "detail": {
+    "title": "Activity",
     "endsAt": "Ends {date}",
     "hostedBy": "Hosted by {name}",
     "going": "Going",
@@ -143,6 +144,7 @@
     "privateHint": "You can invite people to the new activity after you publish it."
   },
   "recurrence": {
+    "chooseDays": "Choose days",
     "label": "Repeat",
     "none": "Does not repeat",
     "daily": "Daily",
