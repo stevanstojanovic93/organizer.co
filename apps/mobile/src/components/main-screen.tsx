@@ -79,12 +79,14 @@ function BackButton({ fallback = '/' }: { fallback?: Href }) {
 export function SubHeader({
   title,
   subtitle,
+  titleAccessory,
   actions,
   fallback,
   showProfile = true,
 }: {
   title?: string;
   subtitle?: string;
+  titleAccessory?: ReactNode;
   actions?: ReactNode;
   fallback?: Href;
   showProfile?: boolean;
@@ -93,9 +95,12 @@ export function SubHeader({
     <View className={cn('flex-row justify-between gap-2 border-b border-border pb-3', subtitle ? 'items-start' : 'items-center')}>
       <BackButton fallback={fallback} />
       {title ? (
-        <View className="ml-3 min-w-0 flex-1 gap-1 sm:ml-6">
-          <Text variant="h2">{title}</Text>
-          {subtitle ? <Text variant="muted" wrapLongWords>{subtitle}</Text> : null}
+        <View className="ml-3 min-w-0 flex-1 flex-row items-center gap-3 sm:ml-6">
+          {titleAccessory}
+          <View className="min-w-0 flex-1 gap-1">
+            <Text variant="h2">{title}</Text>
+            {subtitle ? <Text variant="muted" wrapLongWords>{subtitle}</Text> : null}
+          </View>
         </View>
       ) : null}
       {actions ? <View className="ml-auto mr-2 flex-row items-center gap-2">{actions}</View> : null}

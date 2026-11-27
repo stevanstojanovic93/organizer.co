@@ -2,9 +2,8 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { CalendarDays, Users } from 'lucide-react-native';
 
-import { Button, Card, cn, palette, Text } from '@organizer/ui';
+import { Button, Card, cn, Text } from '@organizer/ui';
 import { MainScreen } from '@/components/main-screen';
 import { SwipeActions, SwipePressable } from '@/components/swipe-actions';
 import { SelectionCheckbox } from '@/components/selection-checkbox';
@@ -12,11 +11,10 @@ import { LoadingScreen } from '@/components/loading-screen';
 import { useDismissConversation, useMarkConversationRead, useMyConversations } from '@/lib/chat';
 import { errorMessageKey } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
-import { useTheme } from '@/providers/theme-provider';
+import { SubjectThumbnail } from '@/components/subject-thumbnail';
 
 export default function ChatsScreen() {
   const { t } = useTranslation(['chat', 'common', 'errors', 'settings']);
-  const { scheme } = useTheme();
   const conversations = useMyConversations();
   const dismiss = useDismissConversation();
   const markRead = useMarkConversationRead();
@@ -64,7 +62,6 @@ export default function ChatsScreen() {
       <View className="gap-2">
         {items.map((chat) => {
           const group = chat.kind === 'tribe';
-          const Icon = group ? Users : CalendarDays;
           const kind = t(group ? 'chat:list.group' : 'chat:list.activity');
           const preview = chat.lastMessage
             ? chat.lastMessage.deleted_at ? t('chat:deleted') : chat.lastMessage.body
@@ -74,9 +71,7 @@ export default function ChatsScreen() {
           const card = (
             <Card className={cn('flex-row items-center gap-3', chat.unread && 'border-primary', selecting && checked && 'bg-accent')}>
               {selecting && chat.unread && chat.lastMessage ? <SelectionCheckbox checked={checked} /> : null}
-              <View className="h-11 w-11 items-center justify-center rounded-lg bg-muted">
-                <Icon size={19} color={palette[scheme].foreground} />
-              </View>
+              <SubjectThumbnail kind={chat.kind} coverPath={chat.coverPath} />
               <View className="min-w-0 flex-1 gap-1">
                 <View className="flex-row items-start gap-2">
                   <Text wrapLongWords className={cn('min-w-0 flex-1', chat.unread && 'font-bold')}>{chat.title}</Text>
