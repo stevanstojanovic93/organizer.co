@@ -3,6 +3,7 @@
     "draft": "Draft",
     "published": "Open",
     "confirmed": "It's on",
+    "lunchConfirmed": "Confirmed",
     "full": "Full",
     "cancelled": "Cancelled",
     "completed": "Done"

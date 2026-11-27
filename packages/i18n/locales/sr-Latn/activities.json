@@ -3,6 +3,7 @@
     "draft": "Nacrt",
     "published": "Otvoreno",
     "confirmed": "Igra se",
+    "lunchConfirmed": "Potvrđeno",
     "full": "Popunjeno",
     "cancelled": "Otkazano",
     "completed": "Završeno"

@@ -28,7 +28,7 @@ export function ActivityCard({ item, now }: { item: FeedItem; now: number }) {
               </Badge>
             ) : null}
             <Badge variant={item.status === 'confirmed' ? 'default' : 'secondary'}>
-              <Text>{t(`activities:status.${item.status}`)}</Text>
+              <Text>{t(item.status === 'confirmed' && item.typeKey === 'lunch_out' ? 'activities:status.lunchConfirmed' : `activities:status.${item.status}`)}</Text>
             </Badge>
             {item.visibility === 'invite' ? (
               <View className="flex-row items-center gap-1">

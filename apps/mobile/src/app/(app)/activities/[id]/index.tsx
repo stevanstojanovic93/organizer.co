@@ -149,7 +149,7 @@ export default function ActivityScreen() {
             </Badge>
           ) : null}
           <Badge variant={a.status === 'confirmed' ? 'default' : 'secondary'}>
-            <Text>{t(`activities:status.${a.status}`)}</Text>
+            <Text>{t(a.status === 'confirmed' && data.typeKey === 'lunch_out' ? 'activities:status.lunchConfirmed' : `activities:status.${a.status}`)}</Text>
           </Badge>
           {a.visibility === 'invite' ? (
             <View className="flex-row items-center gap-1">
