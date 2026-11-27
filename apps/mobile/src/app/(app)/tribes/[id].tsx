@@ -2,7 +2,7 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { MessageCircle, Plus, X } from 'lucide-react-native';
+import { LogOut, MessageCircle, Plus, Trash2 } from 'lucide-react-native';
 
 import { Badge, Button, Card, Input, palette, Text } from '@organizer/ui';
 import { ActivityCard } from '@/components/activity-card';
@@ -86,6 +86,7 @@ export default function TribeScreen() {
         <BottomActionBar
           leading={canLeave ? (
             <ConfirmButton variant="outline" onConfirm={() => leave.mutate(undefined)} loading={leave.isPending}>
+              <LogOut size={18} color={palette[scheme].foreground} />
               <Text>{t('common:actions.leave')}</Text>
             </ConfirmButton>
           ) : null}
@@ -126,7 +127,7 @@ export default function TribeScreen() {
               loading={archive.isPending}
               onConfirm={() => archive.mutate(undefined, { onSuccess: () => router.replace('/tribes') })}
             >
-              <X size={18} color={palette[scheme].destructive} />
+              <Trash2 size={18} color={palette[scheme].destructive} />
               <Text>{t('common:actions.delete')}</Text>
             </ConfirmButton>
           ) : null}

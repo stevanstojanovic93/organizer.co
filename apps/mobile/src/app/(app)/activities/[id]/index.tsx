@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Copy, Lock, MessageCircle, Trash2, X } from 'lucide-react-native';
+import { Copy, Lock, LogOut, MessageCircle, Pencil, Trash2 } from 'lucide-react-native';
 
 import { savedActivityTypeDefinitions, type Json } from '@organizer/schemas';
 import { Badge, Button, Card, Input, palette, Text } from '@organizer/ui';
@@ -95,8 +95,18 @@ export default function ActivityScreen() {
       header={<SubHeader />}
       footer={canChat || canDelete || canLeave ? (
         <BottomActionBar
-          leading={canLeave ? (
+          leading={canDelete ? (
+            <ConfirmButton
+              triggerVariant="destructive"
+              onConfirm={() => remove.mutate(undefined, { onSuccess: () => router.replace('/') })}
+              loading={remove.isPending}
+            >
+              <Trash2 size={18} color={palette[scheme].destructiveForeground} />
+              <Text>{t('common:actions.delete')}</Text>
+            </ConfirmButton>
+          ) : canLeave ? (
             <Button variant="outline" onPress={() => leave.mutate(undefined)} loading={leave.isPending}>
+              <LogOut size={18} color={palette[scheme].foreground} />
               <Text>{t('common:actions.leave')}</Text>
             </Button>
           ) : null}
@@ -106,7 +116,10 @@ export default function ActivityScreen() {
         >
           {!closed && me.isHost ? (
             <Link href={{ pathname: '/(app)/activities/[id]/edit', params: { id: a.id } }} asChild>
-              <Button variant="outline"><Text>{t('common:actions.edit')}</Text></Button>
+              <Button variant="outline">
+                <Pencil size={18} color={palette[scheme].foreground} />
+                <Text>{t('common:actions.edit')}</Text>
+              </Button>
             </Link>
           ) : null}
           {me.isHost ? (
@@ -125,15 +138,6 @@ export default function ActivityScreen() {
                 <Text>{t('activities:chat')}</Text>
               </Button>
             </Link>
-          ) : null}
-          {canDelete ? (
-            <ConfirmButton
-              onConfirm={() => remove.mutate(undefined, { onSuccess: () => router.replace('/') })}
-              loading={remove.isPending}
-            >
-              <X size={18} color={palette[scheme].destructive} />
-              <Text>{t('common:actions.delete')}</Text>
-            </ConfirmButton>
           ) : null}
         </BottomActionBar>
       ) : undefined}
