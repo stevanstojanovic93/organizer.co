@@ -114,6 +114,7 @@
     "city": "Grad",
     "addOffice": "Dodaj kancelariju",
     "domain": "Domen (npr. kompanija.com)",
+    "domainList": "Lista domena",
     "addDomain": "Dodaj domen",
     "verify": "Proveri",
     "verified": "Potvrđen",
