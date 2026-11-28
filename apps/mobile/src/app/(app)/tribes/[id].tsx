@@ -2,12 +2,13 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { LogOut, MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react-native';
+import { Ellipsis, LogOut, MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react-native';
 
 import { Badge, Button, Card, Input, palette, Text } from '@organizer/ui';
+import { AnchoredMenu } from '@/components/anchored-menu';
 import { ActivityCard } from '@/components/activity-card';
 import { BottomActionBar } from '@/components/bottom-action-bar';
-import { ConfirmButton } from '@/components/confirm-button';
+import { ConfirmButton, ConfirmDialog } from '@/components/confirm-button';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SubHeader } from '@/components/main-screen';
 import { MemberSelectionMenu } from '@/components/member-selection-menu';
@@ -217,6 +218,8 @@ export default function TribeScreen() {
         </Card>
       ) : null}
 
+      {(isLeader || isMod) && orgId ? <AddMembers data={data} orgId={orgId} /> : null}
+
       {orgId || isMember ? (
         <Members
           data={data}
@@ -228,7 +231,8 @@ export default function TribeScreen() {
               userReport.reset();
               setReportingUserId(userId);
             },
-            onSubmit: (reason) => userReport.mutate({ orgId, subjectType: 'user', subjectId: reportingUserId!, reason }),
+            onCancel: () => setReportingUserId(null),
+            onSubmit: (userId, reason) => userReport.mutate({ orgId, subjectType: 'user', subjectId: userId, reason }),
             loading: userReport.isPending,
             error: userReport.error,
             done: userReport.isSuccess,
@@ -293,7 +297,11 @@ function Members({
   const setRole = useSetTribeRole(data.tribe.id);
   const remove = useRemoveTribeMember(data.tribe.id);
   const transfer = useTransferLeadership(data.tribe.id);
-  const [selected, setSelected] = useState<string | null>(null);
+  const { scheme } = useTheme();
+  const [confirmation, setConfirmation] = useState<{
+    variant?: 'outline';
+    onConfirm: () => void;
+  } | null>(null);
   const isLeader = data.me.role === 'leader';
   const isMod = data.me.role === 'moderator';
   const error = setRole.error ?? remove.error ?? transfer.error;
@@ -301,9 +309,6 @@ function Members({
   return (
     <Card>
       <Text variant="h3">{t('tribes:membersTitle')}</Text>
-      {(isLeader || isMod) && data.tribe.organization_id ? (
-        <AddMembers data={data} orgId={data.tribe.organization_id} />
-      ) : null}
       {members.map((m) => {
         const canManage = m.userId !== data.me.userId && m.role !== 'leader' && (isLeader || (isMod && m.role === 'member'));
         return (
@@ -316,34 +321,68 @@ function Members({
                 </Badge>
               ) : null}
               {canManage ? (
-                <Button size="sm" variant="ghost" onPress={() => setSelected(selected === m.userId ? null : m.userId)}>
-                  <Text>…</Text>
-                </Button>
+                <AnchoredMenu
+                  menuWidth={240}
+                  renderTrigger={({ open, onPress }) => (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={t('tribes:memberActions', { name: m.displayName })}
+                      aria-expanded={open}
+                      onPress={onPress}
+                    >
+                      <Ellipsis size={20} color={palette[scheme].foreground} />
+                    </Button>
+                  )}
+                  renderFooter={(closeMenu) => (
+                    <>
+                      <Button variant="destructiveOutline" onPress={() => {
+                        closeMenu();
+                        setConfirmation({ onConfirm: () => remove.mutate({ userId: m.userId, ban: false }) });
+                      }}>
+                        <Text className="text-center">{t('tribes:remove')}</Text>
+                      </Button>
+                      <Button variant="destructiveOutline" onPress={() => {
+                        closeMenu();
+                        setConfirmation({ onConfirm: () => remove.mutate({ userId: m.userId, ban: true }) });
+                      }}>
+                        <Text className="text-center">{t('tribes:ban')}</Text>
+                      </Button>
+                    </>
+                  )}
+                >
+                  {(closeMenu) => isLeader ? (
+                    <View className="gap-1">
+                      <Button variant="ghost" className="justify-start" onPress={() => {
+                        closeMenu();
+                        setRole.mutate({ userId: m.userId, role: m.role === 'moderator' ? 'member' : 'moderator' });
+                      }}>
+                        <Text>{m.role === 'moderator' ? t('tribes:makeMember') : t('tribes:makeModerator')}</Text>
+                      </Button>
+                      <Button variant="ghost" className="justify-start" onPress={() => {
+                        closeMenu();
+                        setConfirmation({ variant: 'outline', onConfirm: () => transfer.mutate(m.userId) });
+                      }}>
+                        <Text>{t('tribes:makeLeader')}</Text>
+                      </Button>
+                    </View>
+                  ) : null}
+                </AnchoredMenu>
               ) : null}
             </View>
-            {selected === m.userId ? (
-              <View className="flex-row flex-wrap gap-2">
-                {isLeader ? (
-                  <Button size="sm" variant="outline" onPress={() => setRole.mutate({ userId: m.userId, role: m.role === 'moderator' ? 'member' : 'moderator' })}>
-                    <Text>{m.role === 'moderator' ? t('tribes:makeMember') : t('tribes:makeModerator')}</Text>
-                  </Button>
-                ) : null}
-                {isLeader ? (
-                  <ConfirmButton size="sm" variant="outline" onConfirm={() => transfer.mutate(m.userId)}>
-                    <Text>{t('tribes:makeLeader')}</Text>
-                  </ConfirmButton>
-                ) : null}
-                <ConfirmButton size="sm" onConfirm={() => remove.mutate({ userId: m.userId, ban: false })}>
-                  <Text>{t('tribes:remove')}</Text>
-                </ConfirmButton>
-                <ConfirmButton size="sm" onConfirm={() => remove.mutate({ userId: m.userId, ban: true })}>
-                  <Text>{t('tribes:ban')}</Text>
-                </ConfirmButton>
-              </View>
-            ) : null}
           </View>
         );
       })}
+      {confirmation ? (
+        <ConfirmDialog
+          variant={confirmation.variant}
+          onCancel={() => setConfirmation(null)}
+          onConfirm={() => {
+            setConfirmation(null);
+            confirmation.onConfirm();
+          }}
+        />
+      ) : null}
       {error ? (
         <Text role="alert" className="text-destructive">
           {t(errorMessageKey(error))}

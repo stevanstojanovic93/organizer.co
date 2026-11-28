@@ -65,9 +65,12 @@ export default function ActivityScreen() {
 
   const { activity: a, me } = data;
   const definition = savedActivityTypeDefinitions.find((d) => d.key === data.typeKey);
-  const going = data.participants.filter((p) => p.status === 'going');
-  const waitlisted = data.participants.filter((p) => p.status === 'waitlisted');
-  const requested = data.participants.filter((p) => p.status === 'requested');
+  const participants = [...data.participants].sort(
+    (first, second) => Number(second.userId === me.userId) - Number(first.userId === me.userId),
+  );
+  const going = participants.filter((p) => p.status === 'going');
+  const waitlisted = participants.filter((p) => p.status === 'waitlisted');
+  const requested = participants.filter((p) => p.status === 'requested');
   const mainHost = data.hosts.find((h) => h.role === 'host');
   const closed = a.status === 'cancelled' || a.status === 'completed';
   const canInvite = !closed && (me.isHost || (a.visibility === 'invite' && me.isInvited));
@@ -328,13 +331,13 @@ function Invitations({ data, canInvite }: { data: ActivityDetail; canInvite: boo
               {canInvite && (data.me.isHost || person.invitedBy === data.me.userId) ? (
                 <ConfirmButton
                   triggerIconLabel={t('activities:detail.revokeInvite', { name: person.displayName })}
-                  triggerClassName={removePersonButtonClass}
+                  triggerClassName="h-8 w-8 !min-h-8 rounded-full"
                   message={t('activities:detail.confirmRevokeInvite', { name: person.displayName })}
                   disabled={revoke.isPending}
                   loading={revoke.isPending && revoke.variables === person.userId}
                   onConfirm={() => revoke.mutate(person.userId)}
                 >
-                  <Trash2 size={15} color={palette[scheme].destructive} />
+                  <Trash2 size={14} color={palette[scheme].destructive} />
                 </ConfirmButton>
               ) : null}
             </View>
@@ -383,9 +386,9 @@ function Orders({ data }: { data: ActivityDetail }) {
       {total > 0 ? <Text variant="small">Σ {(total / 100).toFixed(0)} {data.orders[0]?.currency ?? 'RSD'}</Text> : null}
 
       {canOrder ? (
-        <View className="gap-2">
+        <View className="gap-6">
           <Input value={item} onChangeText={setItem} placeholder={t('activities:detail.orderItem')} aria-label={t('activities:detail.orderItem')} maxLength={200} />
-          <View className="flex-row flex-wrap gap-2">
+          <View className="flex-row flex-wrap gap-6">
             <Input className="min-w-0 grow basis-44" value={note} onChangeText={setNote} placeholder={t('activities:detail.orderNote')} aria-label={t('activities:detail.orderNote')} maxLength={300} />
             <Input className="min-w-0 grow basis-40" value={price} onChangeText={setPrice} keyboardType="number-pad" placeholder={t('activities:detail.orderPrice')} aria-label={t('activities:detail.orderPrice')} />
           </View>

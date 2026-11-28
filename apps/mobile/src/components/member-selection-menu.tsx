@@ -41,7 +41,7 @@ export function MemberSelectionMenu({ orgId, label, submitLabel, exclude, pendin
           </Button>
         )}
         renderFooter={(closeMenu) => (
-          <View className="gap-2 border-t border-border p-3">
+          <>
             {error ? <Text role="alert" className="text-destructive" wrapLongWords>{t(errorMessageKey(error))}</Text> : null}
             <Button disabled={!recipients.length} loading={pending} onPress={() => onSubmit(recipients, () => {
               setSelected([]);
@@ -49,7 +49,7 @@ export function MemberSelectionMenu({ orgId, label, submitLabel, exclude, pendin
             })}>
               <Text>{submitLabel ?? t('common:actions.invite')}</Text>
             </Button>
-          </View>
+          </>
         )}
       >
         {() => (

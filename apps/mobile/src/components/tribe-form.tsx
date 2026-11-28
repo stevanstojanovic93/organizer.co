@@ -45,7 +45,7 @@ export function TribeForm({
   );
 
   const content = (
-    <Card>
+    <Card className="gap-6">
       <CoverPicker value={cover} onChange={setCover} disabled={loading} />
       <View className="gap-2">
         <Text variant="label">{t('tribes:name')} *</Text>
@@ -64,26 +64,30 @@ export function TribeForm({
           aria-label={t('tribes:description')}
         />
       </View>
-      <Text variant="label">{t('tribes:joinPolicyLabel')}</Text>
-      <ChoiceDropdown
-        label={t('tribes:joinPolicyLabel')}
-        options={(['open', 'approval', 'invite'] as const).map((k) => ({ value: k, label: t(`tribes:joinPolicy.${k}`) }))}
-        value={joinPolicy}
-        onChange={(v) => setJoinPolicy(v ?? 'open')}
-        required
-      />
-      <Text variant="label" className="mt-2">{t('tribes:visibilityLabel')}</Text>
-      <ChoiceDropdown
-        label={t('tribes:visibilityLabel')}
-        options={[
-          { value: true, label: t('tribes:listed') },
-          { value: false, label: t('tribes:unlisted') },
-        ]}
-        value={isListed}
-        onChange={(v) => setIsListed(v ?? true)}
-        required
-      />
-      <Text variant="muted">{t('tribes:listedHint')}</Text>
+      <View className="gap-2">
+        <Text variant="label">{t('tribes:joinPolicyLabel')}</Text>
+        <ChoiceDropdown
+          label={t('tribes:joinPolicyLabel')}
+          options={(['open', 'approval', 'invite'] as const).map((k) => ({ value: k, label: t(`tribes:joinPolicy.${k}`) }))}
+          value={joinPolicy}
+          onChange={(v) => setJoinPolicy(v ?? 'open')}
+          required
+        />
+      </View>
+      <View className="gap-2">
+        <Text variant="label">{t('tribes:visibilityLabel')}</Text>
+        <ChoiceDropdown
+          label={t('tribes:visibilityLabel')}
+          options={[
+            { value: true, label: t('tribes:listed') },
+            { value: false, label: t('tribes:unlisted') },
+          ]}
+          value={isListed}
+          onChange={(v) => setIsListed(v ?? true)}
+          required
+        />
+        <Text variant="muted">{t('tribes:listedHint')}</Text>
+      </View>
       {renderLayout ? null : <>{feedback}{action}</>}
     </Card>
   );

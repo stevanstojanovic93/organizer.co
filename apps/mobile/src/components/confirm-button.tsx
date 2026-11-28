@@ -26,10 +26,7 @@ export function ConfirmButton({
   size?: ButtonProps['size'];
   message?: string;
 }) {
-  const { t } = useTranslation(['common']);
   const [asking, setAsking] = useState(false);
-
-  const prompt = message ?? t('common:confirmDelete');
   const close = () => setAsking(false);
 
   return (
@@ -46,35 +43,60 @@ export function ConfirmButton({
         {children}
       </Button>
       {asking ? (
-        <Modal visible transparent animationType="fade" onRequestClose={close}>
-          <View className="flex-1 items-center justify-center bg-black/50 p-5">
-            <View
-              role="alertdialog"
-              aria-label={prompt}
-              accessibilityViewIsModal
-              className="w-full max-w-sm gap-5 rounded-xl border border-border bg-card p-5 shadow-lg"
-            >
-              <Text wrapLongWords>{prompt}</Text>
-              <View className="flex-row flex-wrap justify-end gap-2">
-                <Button variant="outline" onPress={close}>
-                  <Text>{t('common:actions.cancel')}</Text>
-                </Button>
-                <Button
-                  variant={variant}
-                  loading={loading}
-                  disabled={disabled}
-                  onPress={() => {
-                    close();
-                    onConfirm();
-                  }}
-                >
-                  <Text>{t('common:actions.confirm')}</Text>
-                </Button>
-              </View>
-            </View>
-          </View>
-        </Modal>
+        <ConfirmDialog
+          message={message}
+          variant={variant}
+          loading={loading}
+          disabled={disabled}
+          onCancel={close}
+          onConfirm={() => {
+            close();
+            onConfirm();
+          }}
+        />
       ) : null}
     </>
+  );
+}
+
+export function ConfirmDialog({
+  message,
+  variant = 'destructiveOutline',
+  loading,
+  disabled,
+  onCancel,
+  onConfirm,
+}: {
+  message?: string;
+  variant?: ButtonProps['variant'];
+  loading?: boolean;
+  disabled?: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const { t } = useTranslation('common');
+  const prompt = message ?? t('confirmDelete');
+
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
+      <View className="flex-1 items-center justify-center bg-black/50 p-5">
+        <View
+          role="alertdialog"
+          aria-label={prompt}
+          accessibilityViewIsModal
+          className="w-full max-w-sm gap-5 rounded-xl border border-border bg-card p-5 shadow-lg"
+        >
+          <Text wrapLongWords>{prompt}</Text>
+          <View className="flex-row flex-wrap justify-end gap-2">
+            <Button variant="outline" onPress={onCancel}>
+              <Text>{t('actions.cancel')}</Text>
+            </Button>
+            <Button variant={variant} loading={loading} disabled={disabled} onPress={onConfirm}>
+              <Text>{t('actions.confirm')}</Text>
+            </Button>
+          </View>
+        </View>
+      </View>
+    </Modal>
   );
 }

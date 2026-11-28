@@ -1,11 +1,14 @@
 import { useState, type ComponentRef, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Text } from '@organizer/ui';
 
-export function AnchoredMenu({ renderTrigger, children, menuWidth, maxHeight = 256, renderFooter }: {
+export function AnchoredMenu({ renderTrigger, children, sectionTitle, menuWidth, fitContent, maxHeight = 256, renderFooter }: {
   renderTrigger: (triggerProps: { open: boolean; onPress: () => void }) => ReactNode;
   children: (closeMenu: () => void) => ReactNode;
+  sectionTitle?: string;
   menuWidth?: number;
+  fitContent?: boolean;
   maxHeight?: number;
   renderFooter?: (closeMenu: () => void) => ReactNode;
 }) {
@@ -30,6 +33,9 @@ export function AnchoredMenu({ renderTrigger, children, menuWidth, maxHeight = 2
     ? Math.min(menuWidth, windowWidth - insets.left - insets.right - menuGap * 2)
     : anchor?.width;
 
+  const items = anchor ? children(closeMenu) : null;
+  const footer = anchor ? renderFooter?.(closeMenu) : null;
+
   return (
     <>
       <View ref={setTrigger} collapsable={false}>
@@ -51,17 +57,29 @@ export function AnchoredMenu({ renderTrigger, children, menuWidth, maxHeight = 2
                 left: menuWidth
                   ? Math.max(insets.left + menuGap, anchor.x + anchor.width - (panelWidth ?? anchor.width))
                   : anchor.x,
-                width: panelWidth,
+                width: fitContent ? undefined : panelWidth,
+                maxWidth: fitContent ? windowWidth - anchor.x - insets.right - menuGap : undefined,
                 maxHeight: Math.min(maxHeight, Math.max(0, openAbove ? spaceAbove : spaceBelow)),
                 ...(openAbove
                   ? { bottom: windowHeight - anchor.y + menuGap }
                   : { top: anchorBottom + menuGap }),
               }}
             >
-              <ScrollView className="min-h-0 shrink" contentContainerClassName="p-1" keyboardShouldPersistTaps="handled">
-                {children(closeMenu)}
-              </ScrollView>
-              {renderFooter?.(closeMenu)}
+              {items != null ? (
+                <ScrollView className="min-h-0 shrink" contentContainerClassName="p-1" keyboardShouldPersistTaps="handled">
+                  {sectionTitle ? (
+                    <Text variant="label" role="heading" className="px-3 pb-1 pt-4 text-muted-foreground">
+                      {sectionTitle}
+                    </Text>
+                  ) : null}
+                  {items}
+                </ScrollView>
+              ) : null}
+              {footer != null ? (
+                <View className={items != null ? 'gap-3 border-t border-border p-3' : 'gap-3 p-3'}>
+                  {footer}
+                </View>
+              ) : null}
             </View>
           </View>
         </Modal>
