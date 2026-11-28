@@ -319,41 +319,47 @@ function Offices({ orgId }: { orgId: string }) {
   const [city, setCity] = useState('');
 
   return (
-    <Card>
-      <ErrorText error={add.error ?? remove.error} />
-      {(offices.data ?? []).map((o) => (
-        <View key={o.id} className="flex-row items-center gap-2 border-b border-border pb-2">
-          <Text className="flex-1" wrapLongWords>
-            {o.name}
-            {o.city ? ` · ${o.city}` : ''}
-          </Text>
-          <ConfirmButton triggerIconLabel={t('common:actions.delete')} onConfirm={() => remove.mutate(o.id)}>
-            <Trash2 size={18} color={palette[scheme].destructive} />
-          </ConfirmButton>
+    <>
+      <Card className="gap-6">
+        <Text variant="h3">{t('settings:admin.addOffice')}</Text>
+        <ErrorText error={add.error} />
+        <View className="flex-row flex-wrap gap-6">
+          <Input className="min-w-0 max-w-full grow basis-44" value={name} onChangeText={setName} placeholder={t('settings:admin.officeName')} aria-label={t('settings:admin.officeName')} />
+          <Input className="min-w-0 max-w-full grow basis-40" value={city} onChangeText={setCity} placeholder={t('settings:admin.city')} aria-label={t('settings:admin.city')} />
         </View>
-      ))}
-      <View className="flex-row flex-wrap gap-2">
-        <Input className="min-w-0 max-w-full grow basis-44" value={name} onChangeText={setName} placeholder={t('settings:admin.officeName')} aria-label={t('settings:admin.officeName')} />
-        <Input className="min-w-0 max-w-full grow basis-40" value={city} onChangeText={setCity} placeholder={t('settings:admin.city')} aria-label={t('settings:admin.city')} />
-      </View>
-      <Button
-        disabled={!name.trim()}
-        loading={add.isPending}
-        onPress={() =>
-          add.mutate(
-            { name, city },
-            {
-              onSuccess: () => {
-                setName('');
-                setCity('');
+        <Button
+          disabled={!name.trim()}
+          loading={add.isPending}
+          onPress={() =>
+            add.mutate(
+              { name, city },
+              {
+                onSuccess: () => {
+                  setName('');
+                  setCity('');
+                },
               },
-            },
-          )
-        }
-      >
-        <Text>{t('settings:admin.addOffice')}</Text>
-      </Button>
-    </Card>
+            )
+          }
+        >
+          <Text>{t('settings:admin.addOffice')}</Text>
+        </Button>
+      </Card>
+      <Card>
+        <ErrorText error={remove.error} />
+        {(offices.data ?? []).map((o) => (
+          <View key={o.id} className="flex-row items-center gap-2 border-b border-border pb-2">
+            <Text className="flex-1" wrapLongWords>
+              {o.name}
+              {o.city ? ` · ${o.city}` : ''}
+            </Text>
+            <ConfirmButton triggerIconLabel={t('common:actions.delete')} onConfirm={() => remove.mutate(o.id)}>
+              <Trash2 size={18} color={palette[scheme].destructive} />
+            </ConfirmButton>
+          </View>
+        ))}
+      </Card>
+    </>
   );
 }
 
