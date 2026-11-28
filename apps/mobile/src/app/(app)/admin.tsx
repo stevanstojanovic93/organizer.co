@@ -4,7 +4,7 @@ import { ScrollView, View } from 'react-native';
 import * as Linking from 'expo-linking';
 import { useTranslation } from 'react-i18next';
 
-import { ArrowLeft, ChevronRight, Ellipsis } from 'lucide-react-native';
+import { Ellipsis } from 'lucide-react-native';
 
 import { Badge, Button, Card, Input, palette, Text } from '@organizer/ui';
 import { AnchoredMenu } from '@/components/anchored-menu';
@@ -109,14 +109,13 @@ function roleOptions(isOwner: boolean, t: (k: string) => string, forInvitation =
 }
 
 function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
-  const { t } = useTranslation(['settings', 'common', 'tribes']);
+  const { t } = useTranslation(['settings', 'tribes']);
   const { session } = useAuth();
   const members = useAdminMembers(orgId);
   const setRole = useSetMemberRole(orgId);
   const remove = useRemoveMember(orgId);
   const setStatus = useSetMemberStatus(orgId);
   const { scheme } = useTheme();
-  const [showRoles, setShowRoles] = useState(false);
   const [confirmation, setConfirmation] = useState<{ message?: string; onConfirm: () => void } | null>(null);
 
   const canManage = (m: AdminMember) => m.userId !== session?.user.id && (isOwner || (m.role !== 'owner' && m.role !== 'admin'));
@@ -142,21 +141,19 @@ function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
             {canManage(m) ? (
               <AnchoredMenu
                 menuWidth={260}
+                maxHeight={400}
                 renderTrigger={({ open, onPress }) => (
                   <Button
                     size="icon"
                     variant="ghost"
                     aria-label={t('tribes:memberActions', { name: m.displayName })}
                     aria-expanded={open}
-                    onPress={() => {
-                      setShowRoles(false);
-                      onPress();
-                    }}
+                    onPress={onPress}
                   >
                     <Ellipsis size={20} color={palette[scheme].foreground} />
                   </Button>
                 )}
-                renderFooter={(closeMenu) => showRoles ? null : (
+                renderFooter={(closeMenu) => (
                   <>
                     {m.status === 'active' ? (
                       <Button variant="destructiveOutline" onPress={() => {
@@ -186,12 +183,11 @@ function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
                   </>
                 )}
               >
-                {(closeMenu) => showRoles ? (
+                {(closeMenu) => (
                   <View className="gap-1">
-                    <Button variant="ghost" className="justify-start" aria-label={t('common:actions.back')} onPress={() => setShowRoles(false)}>
-                      <ArrowLeft size={18} color={palette[scheme].foreground} />
-                      <Text>{t('settings:admin.changeRole')}</Text>
-                    </Button>
+                    <Text variant="label" role="heading" className="px-3 pt-2 text-muted-foreground">
+                      {t('settings:admin.changeRole')}
+                    </Text>
                     <View role="radiogroup" aria-label={t('settings:admin.changeRole')}>
                       {roleOptions(isOwner, t).map(({ value, label }) => (
                         <Button
@@ -209,13 +205,6 @@ function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
                         </Button>
                       ))}
                     </View>
-                  </View>
-                ) : (
-                  <View className="gap-1">
-                    <Button variant="ghost" className="justify-between" onPress={() => setShowRoles(true)}>
-                      <Text>{t('settings:admin.changeRole')}</Text>
-                      <ChevronRight size={18} color={palette[scheme].foreground} />
-                    </Button>
                   </View>
                 )}
               </AnchoredMenu>
