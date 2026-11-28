@@ -295,7 +295,7 @@ function Invites({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
           </View>
         ) : null}
       </Card>
-      <Card>
+      <Card className="gap-5">
         <AdminCardTitle>{t('settings:admin.pendingInvites')}</AdminCardTitle>
         <ErrorText error={revoke.error} />
         <AdminList>
@@ -354,7 +354,7 @@ function Offices({ orgId }: { orgId: string }) {
           <Text>{t('settings:admin.addOffice')}</Text>
         </Button>
       </Card>
-      <Card>
+      <Card className="gap-5">
         <AdminCardTitle>{t('settings:admin.officeList')}</AdminCardTitle>
         <ErrorText error={remove.error} />
         <AdminList>
@@ -398,7 +398,7 @@ function Domains({ orgId }: { orgId: string }) {
           <Text>{t('settings:admin.addDomain')}</Text>
         </Button>
       </Card>
-      <Card>
+      <Card className="gap-5">
         <AdminCardTitle>{t('settings:admin.domainList')}</AdminCardTitle>
         <ErrorText error={remove.error ?? verify.error} />
         <AdminList>
