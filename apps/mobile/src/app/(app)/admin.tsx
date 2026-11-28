@@ -355,6 +355,7 @@ function Offices({ orgId }: { orgId: string }) {
         </Button>
       </Card>
       <Card>
+        <AdminCardTitle>{t('settings:admin.officeList')}</AdminCardTitle>
         <ErrorText error={remove.error} />
         <AdminList>
           {(offices.data ?? []).map((o) => (

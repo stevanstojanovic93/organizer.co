@@ -112,6 +112,7 @@
     "revoke": "Opozovi",
     "officeName": "Naziv kancelarije",
     "city": "Grad",
+    "officeList": "Lista kancelarija",
     "addOffice": "Dodaj kancelariju",
     "domain": "Domen (npr. kompanija.com)",
     "domainList": "Lista domena",
