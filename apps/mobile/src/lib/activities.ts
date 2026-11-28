@@ -360,6 +360,12 @@ export function useInvite(activityId: string) {
   );
 }
 
+export function useRevokeActivityInvite(activityId: string) {
+  return useActivityMutation(activityId, (userId: string) =>
+    check(supabase.from('activity_invites').delete().eq('activity_id', activityId).eq('user_id', userId)),
+  );
+}
+
 export function useAddOrder(activityId: string) {
   const { session } = useAuth();
   return useActivityMutation(activityId, ({ item, note, priceCents }: { item: string; note?: string; priceCents?: number }) =>

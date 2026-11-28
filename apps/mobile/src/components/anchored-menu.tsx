@@ -1,0 +1,71 @@
+import { useState, type ComponentRef, type ReactNode } from 'react';
+import { Modal, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+export function AnchoredMenu({ renderTrigger, children, menuWidth, maxHeight = 256, renderFooter }: {
+  renderTrigger: (triggerProps: { open: boolean; onPress: () => void }) => ReactNode;
+  children: (closeMenu: () => void) => ReactNode;
+  menuWidth?: number;
+  maxHeight?: number;
+  renderFooter?: (closeMenu: () => void) => ReactNode;
+}) {
+  const [trigger, setTrigger] = useState<ComponentRef<typeof View> | null>(null);
+  const [anchor, setAnchor] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const closeMenu = () => setAnchor(null);
+  const openMenu = () => {
+    trigger?.measureInWindow((x, y, width, height) => {
+      if (width > 0 && height > 0) setAnchor({ x, y, width, height });
+    });
+  };
+
+  const menuGap = 6;
+  const anchorBottom = anchor ? anchor.y + anchor.height : 0;
+  const spaceAbove = (anchor?.y ?? 0) - insets.top - menuGap;
+  const spaceBelow = windowHeight - anchorBottom - insets.bottom - menuGap;
+  const openAbove = spaceBelow < maxHeight && spaceAbove > spaceBelow;
+
+  const panelWidth = menuWidth
+    ? Math.min(menuWidth, windowWidth - insets.left - insets.right - menuGap * 2)
+    : anchor?.width;
+
+  return (
+    <>
+      <View ref={setTrigger} collapsable={false}>
+        {renderTrigger({ open: !!anchor, onPress: openMenu })}
+      </View>
+      {anchor ? (
+        <Modal visible transparent statusBarTranslucent onRequestClose={closeMenu}>
+          <View className="flex-1" accessibilityViewIsModal>
+            <Pressable
+              accessible={false}
+              importantForAccessibility="no"
+              tabIndex={-1}
+              className="absolute inset-0"
+              onPress={closeMenu}
+            />
+            <View
+              className="absolute rounded-lg border border-foreground/25 bg-card shadow-xl"
+              style={{
+                left: menuWidth
+                  ? Math.max(insets.left + menuGap, anchor.x + anchor.width - (panelWidth ?? anchor.width))
+                  : anchor.x,
+                width: panelWidth,
+                maxHeight: Math.min(maxHeight, Math.max(0, openAbove ? spaceAbove : spaceBelow)),
+                ...(openAbove
+                  ? { bottom: windowHeight - anchor.y + menuGap }
+                  : { top: anchorBottom + menuGap }),
+              }}
+            >
+              <ScrollView className="min-h-0 shrink" contentContainerClassName="p-1" keyboardShouldPersistTaps="handled">
+                {children(closeMenu)}
+              </ScrollView>
+              {renderFooter?.(closeMenu)}
+            </View>
+          </View>
+        </Modal>
+      ) : null}
+    </>
+  );
+}

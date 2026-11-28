@@ -10,7 +10,7 @@ import { BottomActionBar } from '@/components/bottom-action-bar';
 import { ConfirmButton } from '@/components/confirm-button';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SubHeader } from '@/components/main-screen';
-import { MemberPicker } from '@/components/member-picker';
+import { MemberSelectionMenu } from '@/components/member-selection-menu';
 import { ReportForm, ReportablePerson } from '@/components/report-form';
 import { Screen } from '@/components/screen';
 import { CoverImage } from '@/components/cover-image';
@@ -18,7 +18,7 @@ import { TribeForm } from '@/components/tribe-form';
 import { useFeed } from '@/lib/activities';
 import { useReport } from '@/lib/admin';
 import { errorMessageKey } from '@/lib/errors';
-import { useMyOrg, useOrgMembers } from '@/lib/org';
+import { useMyOrg } from '@/lib/org';
 import {
   useAddTribeMembers,
   useArchiveTribe,
@@ -101,17 +101,16 @@ export default function TribeScreen() {
             <>
               {canDelete ? (
                 <ConfirmButton
-                  triggerVariant="destructive"
                   triggerIconLabel={t('tribes:delete')}
                   loading={archive.isPending}
                   onConfirm={() => archive.mutate(undefined, { onSuccess: () => router.replace('/tribes') })}
                 >
-                  <Trash2 size={18} color={palette[scheme].destructiveForeground} />
+                  <Trash2 size={18} color={palette[scheme].destructive} />
                 </ConfirmButton>
               ) : null}
               {canLeave ? (
-                <ConfirmButton triggerVariant="destructive" triggerIconLabel={t('common:actions.leave')} onConfirm={() => leave.mutate(undefined)} loading={leave.isPending}>
-                  <LogOut size={18} color={palette[scheme].destructiveForeground} />
+                <ConfirmButton triggerIconLabel={t('common:actions.leave')} onConfirm={() => leave.mutate(undefined)} loading={leave.isPending}>
+                  <LogOut size={18} color={palette[scheme].destructive} />
                 </ConfirmButton>
               ) : null}
             </>
@@ -237,8 +236,6 @@ export default function TribeScreen() {
         />
       ) : null}
 
-      {(isLeader || isMod) && orgId ? <AddMembers data={data} orgId={orgId} /> : null}
-
       {orgId ? (
         <ReportForm
           label={t('tribes:report')}
@@ -304,6 +301,9 @@ function Members({
   return (
     <Card>
       <Text variant="h3">{t('tribes:membersTitle')}</Text>
+      {(isLeader || isMod) && data.tribe.organization_id ? (
+        <AddMembers data={data} orgId={data.tribe.organization_id} />
+      ) : null}
       {members.map((m) => {
         const canManage = m.userId !== data.me.userId && m.role !== 'leader' && (isLeader || (isMod && m.role === 'member'));
         return (
@@ -354,44 +354,17 @@ function Members({
 }
 
 function AddMembers({ data, orgId }: { data: TribeDetail; orgId: string }) {
-  const { t } = useTranslation(['tribes', 'errors']);
-  const members = useOrgMembers(orgId);
+  const { t } = useTranslation('tribes');
   const add = useAddTribeMembers(data.tribe.id);
-  const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState<string[]>([]);
-  const exclude = data.members.filter((m) => m.status === 'active').map((m) => m.userId);
 
   return (
-    <Card>
-      {!open ? (
-        <Button variant="outline" onPress={() => setOpen(true)}>
-          <Text>{t('tribes:addMembers')}</Text>
-        </Button>
-      ) : (
-        <>
-          <Text variant="h3">{t('tribes:addMembers')}</Text>
-          <MemberPicker members={members.data ?? []} selected={selected} onChange={setSelected} exclude={exclude} />
-          {add.error ? (
-            <Text role="alert" className="text-destructive">
-              {t(errorMessageKey(add.error))}
-            </Text>
-          ) : null}
-          <Button
-            disabled={!selected.length}
-            loading={add.isPending}
-            onPress={() =>
-              add.mutate(selected, {
-                onSuccess: () => {
-                  setSelected([]);
-                  setOpen(false);
-                },
-              })
-            }
-          >
-            <Text>{t('tribes:addSelected', { count: selected.length })}</Text>
-          </Button>
-        </>
-      )}
-    </Card>
+    <MemberSelectionMenu
+      orgId={orgId}
+      label={t('addMembers')}
+      exclude={data.members.filter((member) => member.status === 'active').map((member) => member.userId)}
+      pending={add.isPending}
+      error={add.error}
+      onSubmit={(selected, onSuccess) => add.mutate(selected, { onSuccess })}
+    />
   );
 }

@@ -10,9 +10,9 @@ export function ConfirmButton({
   onConfirm,
   loading,
   disabled,
-  variant = 'destructive',
-  triggerVariant,
+  variant = 'destructiveOutline',
   triggerIconLabel,
+  triggerClassName,
   size,
   message,
 }: {
@@ -21,8 +21,8 @@ export function ConfirmButton({
   loading?: boolean;
   disabled?: boolean;
   variant?: ButtonProps['variant'];
-  triggerVariant?: ButtonProps['variant'];
   triggerIconLabel?: string;
+  triggerClassName?: string;
   size?: ButtonProps['size'];
   message?: string;
 }) {
@@ -35,8 +35,9 @@ export function ConfirmButton({
   return (
     <>
       <Button
-        variant={triggerVariant ?? (variant === 'destructive' ? 'outline' : variant)}
+        variant={variant}
         aria-label={triggerIconLabel}
+        className={triggerClassName}
         size={triggerIconLabel ? 'icon' : size}
         onPress={() => setAsking(true)}
         loading={loading}

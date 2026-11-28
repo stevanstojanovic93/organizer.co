@@ -13,7 +13,7 @@ import { CoverImage } from '@/components/cover-image';
 import { nsKey } from '@/components/details-fields';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SubHeader } from '@/components/main-screen';
-import { MemberPicker } from '@/components/member-picker';
+import { MemberSelectionMenu } from '@/components/member-selection-menu';
 import { ReportForm, ReportablePerson } from '@/components/report-form';
 import { Screen } from '@/components/screen';
 import {
@@ -27,13 +27,16 @@ import {
   useLeaveActivity,
   useRemoveActivity,
   useRemoveCoHost,
+  useRevokeActivityInvite,
   type ActivityDetail,
 } from '@/lib/activities';
 import { useReport } from '@/lib/admin';
 import { errorMessageKey } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
-import { useMyOrg, useOrgMembers } from '@/lib/org';
+import { useMyOrg } from '@/lib/org';
 import { useTheme } from '@/providers/theme-provider';
+
+const removePersonButtonClass = 'h-9 min-h-9 w-9 rounded-full';
 
 export default function ActivityScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -67,6 +70,7 @@ export default function ActivityScreen() {
   const requested = data.participants.filter((p) => p.status === 'requested');
   const mainHost = data.hosts.find((h) => h.role === 'host');
   const closed = a.status === 'cancelled' || a.status === 'completed';
+  const canInvite = !closed && (me.isHost || (a.visibility === 'invite' && me.isInvited));
   const canChat = me.isHost || me.status === 'going';
   const active = me.status === 'going' || me.status === 'waitlisted' || me.status === 'requested';
   const location = a.location as { kind?: string; name?: string } | null;
@@ -98,16 +102,15 @@ export default function ActivityScreen() {
         <BottomActionBar
           leading={canDelete ? (
             <ConfirmButton
-              triggerVariant="destructive"
               triggerIconLabel={t('common:actions.delete')}
               onConfirm={() => remove.mutate(undefined, { onSuccess: () => router.replace('/') })}
               loading={remove.isPending}
             >
-              <Trash2 size={18} color={palette[scheme].destructiveForeground} />
+              <Trash2 size={18} color={palette[scheme].destructive} />
             </ConfirmButton>
           ) : canLeave ? (
-            <Button variant="destructive" size="icon" aria-label={t('common:actions.leave')} onPress={() => leave.mutate(undefined)} loading={leave.isPending}>
-              <LogOut size={18} color={palette[scheme].destructiveForeground} />
+            <Button variant="destructiveOutline" size="icon" aria-label={t('common:actions.leave')} onPress={() => leave.mutate(undefined)} loading={leave.isPending}>
+              <LogOut size={18} color={palette[scheme].destructive} />
             </Button>
           ) : null}
           feedback={actionError ? (
@@ -198,6 +201,7 @@ export default function ActivityScreen() {
       <DetailsCard data={data} />
 
       <Card>
+        <Text variant="h3" className="mb-2">{t('activities:detail.participantsTitle')}</Text>
         <PeopleList title={`${t('activities:detail.going')} (${going.length}${a.max_participants ? `/${a.max_participants}` : ''})`} people={going} reportPerson={reportPerson} />
         {waitlisted.length ? <PeopleList title={`${t('activities:detail.waitlist')} (${waitlisted.length})`} people={waitlisted} reportPerson={reportPerson} /> : null}
         {me.isHost && requested.length ? (
@@ -218,10 +222,11 @@ export default function ActivityScreen() {
             ))}
           </View>
         ) : null}
-        {a.visibility === 'invite' ? <PeopleList title={`${t('activities:detail.invited')} (${data.invited.length})`} people={data.invited} reportPerson={reportPerson} /> : null}
       </Card>
 
-      {!closed && (me.isHost || me.isInvited) ? <InviteMore data={data} /> : null}
+      {canInvite || a.visibility === 'invite' || (me.isHost && data.invited.length > 0) ? (
+        <Invitations data={data} canInvite={canInvite} />
+      ) : null}
 
       {definition?.modules.includes('orders') || data.typeModules.includes('orders') ? <Orders data={data} /> : null}
 
@@ -281,7 +286,7 @@ function DetailsCard({ data }: { data: ActivityDetail }) {
   if (!rows.length) return null;
   return (
     <Card>
-      <Text variant="h3">{t('activities:detail.details')}</Text>
+      <Text variant="h3" className="mb-2">{t('activities:detail.details')}</Text>
       {rows.map(({ field, value }) => (
         <View key={field.name} className="gap-0.5">
           <Text variant="muted">
@@ -295,48 +300,48 @@ function DetailsCard({ data }: { data: ActivityDetail }) {
   );
 }
 
-function InviteMore({ data }: { data: ActivityDetail }) {
+function Invitations({ data, canInvite }: { data: ActivityDetail; canInvite: boolean }) {
   const { t } = useTranslation(['activities', 'errors']);
-  const org = useMyOrg();
-  const members = useOrgMembers(org.data?.id);
+  const { scheme } = useTheme();
   const invite = useInvite(data.activity.id);
-  const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState<string[]>([]);
-  if (data.activity.visibility !== 'invite' && !data.me.isHost) return null;
-
-  const exclude = [data.me.userId, ...data.invited.map((i) => i.userId), ...data.hosts.map((h) => h.userId)];
+  const revoke = useRevokeActivityInvite(data.activity.id);
 
   return (
     <Card>
-      {!open ? (
-        <Button variant="outline" onPress={() => setOpen(true)}>
-          <Text>{t('activities:detail.inviteMore')}</Text>
-        </Button>
-      ) : (
-        <>
-          <Text variant="h3">{t('activities:create.inviteTitle')}</Text>
-          <MemberPicker members={members.data ?? []} selected={selected} onChange={setSelected} exclude={exclude} />
-          {invite.error ? (
-            <Text role="alert" className="text-destructive">
-              {t(errorMessageKey(invite.error))}
-            </Text>
-          ) : null}
-          <Button
-            disabled={selected.length === 0}
-            loading={invite.isPending}
-            onPress={() =>
-              invite.mutate(selected, {
-                onSuccess: () => {
-                  setSelected([]);
-                  setOpen(false);
-                },
-              })
-            }
-          >
-            <Text>{t('activities:detail.sendInvites', { count: selected.length })}</Text>
-          </Button>
-        </>
-      )}
+      <Text variant="h3" className="mb-2">{t('activities:detail.invitations')}</Text>
+      {canInvite ? (
+        <MemberSelectionMenu
+          orgId={data.activity.organization_id}
+          label={t('activities:detail.inviteMore')}
+          exclude={[data.me.userId, ...data.invited.map((i) => i.userId), ...data.hosts.map((h) => h.userId)]}
+          pending={invite.isPending}
+          error={invite.error}
+          onSubmit={(selected, onSuccess) => invite.mutate(selected, { onSuccess })}
+        />
+      ) : null}
+      {data.invited.length ? (
+        <View className="gap-1">
+          <Text variant="label">{t('activities:detail.invited')} ({data.invited.length})</Text>
+          {data.invited.map((person) => (
+            <View key={person.userId} className="flex-row items-center gap-2">
+              <Text wrapLongWords className="min-w-0 flex-1">{person.displayName}</Text>
+              {canInvite && (data.me.isHost || person.invitedBy === data.me.userId) ? (
+                <ConfirmButton
+                  triggerIconLabel={t('activities:detail.revokeInvite', { name: person.displayName })}
+                  triggerClassName={removePersonButtonClass}
+                  message={t('activities:detail.confirmRevokeInvite', { name: person.displayName })}
+                  disabled={revoke.isPending}
+                  loading={revoke.isPending && revoke.variables === person.userId}
+                  onConfirm={() => revoke.mutate(person.userId)}
+                >
+                  <Trash2 size={15} color={palette[scheme].destructive} />
+                </ConfirmButton>
+              ) : null}
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {revoke.error ? <Text role="alert" className="text-destructive">{t(errorMessageKey(revoke.error))}</Text> : null}
     </Card>
   );
 }
@@ -355,7 +360,7 @@ function Orders({ data }: { data: ActivityDetail }) {
 
   return (
     <Card>
-      <Text variant="h3">
+      <Text variant="h3" className="mb-2">
         {t('activities:detail.orders')} ({data.orders.length})
       </Text>
       {data.orders.length === 0 ? <Text variant="muted">{t('activities:detail.noOrders')}</Text> : null}
@@ -369,8 +374,8 @@ function Orders({ data }: { data: ActivityDetail }) {
           </View>
           {o.price_cents !== null ? <Text variant="small">{(o.price_cents / 100).toFixed(0)} {o.currency}</Text> : null}
           {o.user_id === data.me.userId || data.me.isHost ? (
-            <Button variant="ghost" size="icon" aria-label={t('common:actions.delete')} onPress={() => remove.mutate(o.id)}>
-              <Trash2 size={18} color={palette[scheme].mutedForeground} />
+            <Button variant="destructiveOutline" size="icon" aria-label={t('common:actions.delete')} onPress={() => remove.mutate(o.id)}>
+              <Trash2 size={18} color={palette[scheme].destructive} />
             </Button>
           ) : null}
         </View>
@@ -418,48 +423,58 @@ function Orders({ data }: { data: ActivityDetail }) {
 
 function CoHosts({ data }: { data: ActivityDetail }) {
   const { t } = useTranslation(['activities', 'errors']);
-  const org = useMyOrg();
-  const members = useOrgMembers(org.data?.id);
+  const { scheme } = useTheme();
   const add = useAddCoHost(data.activity.id);
   const removeCoHost = useRemoveCoHost(data.activity.id);
-  const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState<string[]>([]);
-  const coHosts = data.hosts.filter((h) => h.role === 'co_host');
+  const [adding, setAdding] = useState(false);
+
+  const addOrganizers = async (selected: string[], onSuccess: () => void) => {
+    setAdding(true);
+    try {
+      for (const userId of selected) await add.mutateAsync(userId);
+      onSuccess();
+    } catch {
+      // The failed mutation exposes its error in the menu.
+    } finally {
+      setAdding(false);
+    }
+  };
 
   return (
     <Card>
-      <Text variant="h3">{t('activities:edit.coHosts')}</Text>
-      {coHosts.map((h) => (
-        <View key={h.userId} className="flex-row flex-wrap items-center gap-2">
-          <Text wrapLongWords className="min-w-0 grow basis-32">{h.displayName}</Text>
-          <Button size="sm" variant="ghost" onPress={() => removeCoHost.mutate(h.userId)}>
-            <Text>{t('activities:edit.removeCoHost')}</Text>
-          </Button>
+      <Text variant="h3" className="mb-2">{t('activities:edit.coHosts')}</Text>
+      <MemberSelectionMenu
+        orgId={data.activity.organization_id}
+        label={t('activities:edit.addCoHost')}
+        submitLabel={t('activities:edit.addCoHost')}
+        exclude={data.hosts.map((host) => host.userId)}
+        pending={adding}
+        error={add.error}
+        onSubmit={(selected, onSuccess) => void addOrganizers(selected, onSuccess)}
+      />
+      {data.hosts.map((host) => (
+        <View key={host.userId} className="flex-row flex-wrap items-center gap-2">
+          <View className="min-w-0 grow basis-32">
+            <Text wrapLongWords>{host.displayName}</Text>
+            {host.role === 'host' ? <Text variant="muted">{t('activities:edit.mainOrganizer')}</Text> : null}
+          </View>
+          {host.role === 'co_host' ? (
+            <Button
+              size="icon"
+              variant="destructiveOutline"
+              className={removePersonButtonClass}
+              aria-label={t('activities:edit.removeCoHost', { name: host.displayName })}
+              disabled={adding || removeCoHost.isPending}
+              onPress={() => removeCoHost.mutate(host.userId)}
+            >
+              <Trash2 size={15} color={palette[scheme].destructive} />
+            </Button>
+          ) : null}
         </View>
       ))}
-      {open ? (
-        <>
-          <MemberPicker members={members.data ?? []} selected={selected} onChange={setSelected} exclude={data.hosts.map((h) => h.userId)} />
-          <Button
-            disabled={!selected.length}
-            loading={add.isPending}
-            onPress={async () => {
-              for (const userId of selected) await add.mutateAsync(userId);
-              setSelected([]);
-              setOpen(false);
-            }}
-          >
-            <Text>{t('activities:edit.addCoHost')}</Text>
-          </Button>
-        </>
-      ) : (
-        <Button variant="outline" onPress={() => setOpen(true)}>
-          <Text>{t('activities:edit.addCoHost')}</Text>
-        </Button>
-      )}
-      {add.error ?? removeCoHost.error ? (
+      {removeCoHost.error ? (
         <Text role="alert" className="text-destructive">
-          {t(errorMessageKey(add.error ?? removeCoHost.error))}
+          {t(errorMessageKey(removeCoHost.error))}
         </Text>
       ) : null}
     </Card>

@@ -1,4 +1,5 @@
 {
+  "selectedMembers": "Izabrane osobe",
   "noOptions": "Nema dostupnih opcija",
   "presence": {
     "online": "Na mreži",
@@ -17,6 +18,7 @@
     "retry": "Pokušaj ponovo",
     "done": "Gotovo",
     "join": "Ulazim",
+    "invite": "Pozovi",
     "leave": "Napusti",
     "create": "Napravi",
     "report": "Prijavi"
