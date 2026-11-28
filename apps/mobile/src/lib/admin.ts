@@ -227,7 +227,7 @@ export function useInvitations(orgId: string | undefined) {
   });
 }
 
-/** Returns the one-time invite token; the link is shown once and shared by the admin. */
+/** Returns the one-time invite token; the token is used to send the invitation email. */
 export const useCreateInvitation = (orgId: string | undefined) =>
   useOrgMutation([['invitations', orgId!]], ({ email, role }: { email: string; role: OrgRole }) =>
     ok(

@@ -244,8 +244,38 @@ function Invites({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
   const sendEmail = useSendInviteEmail();
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<OrgRole>('member');
-  const [link, setLink] = useState<{ email: string; url: string; token: string } | null>(null);
+  const [pendingInvite, setPendingInvite] = useState<{ email: string; role: OrgRole; token: string } | null>(null);
+  const [sentEmail, setSentEmail] = useState<string | null>(null);
+  const sending = create.isPending || sendEmail.isPending;
   const options = roleOptions(isOwner, t, true).filter((o) => o.value !== 'owner');
+
+  const sendInvitation = () => {
+    const recipient = email.trim();
+    setSentEmail(null);
+    sendEmail.reset();
+
+    const deliver = (token: string) => {
+      sendEmail.mutate({ token, redirectBase: Linking.createURL('') }, {
+        onSuccess: () => {
+          setPendingInvite(null);
+          setSentEmail(recipient);
+          setEmail('');
+        },
+      });
+    };
+
+    if (pendingInvite?.email === recipient && pendingInvite.role === role) {
+      deliver(pendingInvite.token);
+      return;
+    }
+
+    create.mutate({ email: recipient, role }, {
+      onSuccess: (token) => {
+        setPendingInvite({ email: recipient, role, token });
+        deliver(token);
+      },
+    });
+  };
 
   return (
     <>
@@ -253,47 +283,24 @@ function Invites({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
         <AdminCardTitle>{t('settings:admin.newInvite')}</AdminCardTitle>
         <View className="gap-2">
           <Text variant="label">{t('settings:admin.inviteEmail')}</Text>
-          <Input value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" aria-label={t('settings:admin.inviteEmail')} />
+          <Input editable={!sending} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" aria-label={t('settings:admin.inviteEmail')} />
         </View>
         <View className="gap-2">
           <Text variant="label">{t('settings:admin.inviteRole')}</Text>
-          <ChoiceDropdown label={t('settings:admin.inviteRole')} options={options} value={role} onChange={(v) => setRole(v ?? 'member')} required />
-          <ErrorText error={create.error} />
+          <ChoiceDropdown label={t('settings:admin.inviteRole')} options={options} value={role} onChange={(v) => {
+            if (!sending) setRole(v ?? 'member');
+          }} required />
         </View>
         <Button
           disabled={!/^\S+@\S+\.\S+$/.test(email.trim())}
-          loading={create.isPending}
-          onPress={() =>
-            create.mutate(
-              { email, role },
-              {
-                onSuccess: (token) => {
-                  setLink({ email: email.trim(), url: Linking.createURL(`invite/${token as string}`), token: token as string });
-                  sendEmail.reset();
-                  setEmail('');
-                },
-              },
-            )
-          }
+          loading={sending}
+          onPress={sendInvitation}
         >
           <Text>{t('settings:admin.createInvite')}</Text>
         </Button>
-        {link ? (
-          <View className="gap-1 rounded-lg bg-muted p-3">
-            <Text variant="small" wrapLongWords>{t('settings:admin.inviteLink', { email: link.email })}</Text>
-            <Text variant="small">{t('settings:admin.inviteLinkExpiry')}</Text>
-            <Text selectable wrapLongWords className="text-sm web:[overflow-wrap:anywhere]">
-              {link.url}
-            </Text>
-            {sendEmail.isSuccess ? (
-              <Text variant="small">{t('settings:admin.emailSent', { email: link.email })}</Text>
-            ) : (
-              <Button size="sm" variant="outline" loading={sendEmail.isPending} onPress={() => sendEmail.mutate({ token: link.token, redirectBase: Linking.createURL('') })}>
-                <Text>{t('settings:admin.sendEmail')}</Text>
-              </Button>
-            )}
-            <ErrorText error={sendEmail.error} />
-          </View>
+        <ErrorText error={sendEmail.error ?? create.error} />
+        {sentEmail ? (
+          <Text variant="small" accessibilityLiveRegion="polite">{t('settings:admin.emailSent', { email: sentEmail })}</Text>
         ) : null}
       </Card>
       <Card className="gap-5">
