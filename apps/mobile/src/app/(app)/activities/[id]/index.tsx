@@ -328,13 +328,13 @@ function Invitations({ data, canInvite }: { data: ActivityDetail; canInvite: boo
               {canInvite && (data.me.isHost || person.invitedBy === data.me.userId) ? (
                 <ConfirmButton
                   triggerIconLabel={t('activities:detail.revokeInvite', { name: person.displayName })}
-                  triggerClassName={removePersonButtonClass}
+                  triggerClassName="h-8 w-8 !min-h-8 rounded-full"
                   message={t('activities:detail.confirmRevokeInvite', { name: person.displayName })}
                   disabled={revoke.isPending}
                   loading={revoke.isPending && revoke.variables === person.userId}
                   onConfirm={() => revoke.mutate(person.userId)}
                 >
-                  <Trash2 size={15} color={palette[scheme].destructive} />
+                  <Trash2 size={14} color={palette[scheme].destructive} />
                 </ConfirmButton>
               ) : null}
             </View>
