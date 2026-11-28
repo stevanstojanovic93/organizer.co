@@ -38,6 +38,7 @@
   "postActivity": "Objavi za ovu grupu",
   "membersTitle": "Članovi",
   "requestsTitle": "Zahtevi za pridruživanje",
+  "memberActions": "Akcije za {name}",
   "addMembers": "Dodaj članove",
   "addSelected": "Dodaj {count, plural, one {# osobu} few {# osobe} other {# osoba}}",
   "makeModerator": "Postavi za moderatora",

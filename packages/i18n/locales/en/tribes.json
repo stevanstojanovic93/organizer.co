@@ -38,6 +38,7 @@
   "postActivity": "Post for this group",
   "membersTitle": "Members",
   "requestsTitle": "Requests to join",
+  "memberActions": "Actions for {name}",
   "addMembers": "Add members",
   "addSelected": "Add {count, plural, one {# person} other {# people}}",
   "makeModerator": "Make moderator",
