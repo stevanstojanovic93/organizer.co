@@ -3,6 +3,7 @@
     "draft": "Nacrt",
     "published": "Otvoreno",
     "confirmed": "Igra se",
+    "lunchConfirmed": "Potvrđeno",
     "full": "Popunjeno",
     "cancelled": "Otkazano",
     "completed": "Završeno"
@@ -91,6 +92,10 @@
     "invited": "Pozvani",
     "accept": "Prihvati",
     "decline": "Odbij",
+    "participantsTitle": "Učesnici",
+    "revokeInvite": "Povuci poziv za {name}",
+    "confirmRevokeInvite": "Želiš li da povučeš poziv za {name}?",
+    "invitations": "Pozivnice",
     "inviteMore": "Pozovi još",
     "sendInvites": "Pozovi {count, plural, one {# osobu} few {# osobe} other {# osoba}}",
     "orders": "Porudžbine",
@@ -118,9 +123,10 @@
     "title": "Izmeni aktivnost",
     "saved": "Izmene sačuvane",
     "delete": "Obriši aktivnost",
-    "coHosts": "Suorganizatori",
-    "addCoHost": "Dodaj suorganizatora",
-    "removeCoHost": "Ukloni"
+    "coHosts": "Tim organizatora",
+    "mainOrganizer": "Glavni organizator",
+    "addCoHost": "Dodaj organizatore",
+    "removeCoHost": "Ukloni osobu {name} iz tima organizatora"
   },
   "chat": "Chat",
   "tribe": "Grupa",

@@ -80,6 +80,7 @@ export interface Member {
   userId: string;
   displayName: string;
   department: string | null;
+  officeId: string | null;
 }
 
 /** Active members of an organization with their display names, sorted by name. */
@@ -90,13 +91,13 @@ export function useOrgMembers(orgId: string | undefined) {
     queryFn: async (): Promise<Member[]> => {
       const { data: members, error } = await supabase
         .from('organization_members')
-        .select('user_id, department')
+        .select('user_id, department, office_id')
         .eq('organization_id', orgId!)
         .eq('status', 'active');
       if (error) throw error;
       const names = await profileNames(members.map((m) => m.user_id));
       return members
-        .map((m) => ({ userId: m.user_id, department: m.department, displayName: names.get(m.user_id) ?? '?' }))
+        .map((m) => ({ userId: m.user_id, department: m.department, officeId: m.office_id, displayName: names.get(m.user_id) ?? '?' }))
         .sort((a, b) => a.displayName.localeCompare(b.displayName));
     },
   });

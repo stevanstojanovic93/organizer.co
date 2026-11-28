@@ -4,13 +4,12 @@ import { useTranslation } from 'react-i18next';
 
 import { Button, Card, CardContent, Text, cn } from '@organizer/ui';
 import { env } from '@/lib/env';
-import { disableWebPush, enableWebPush, isWebPushEnabled, prepareWebPush, supportsWebPush } from '@/lib/web-push';
+import { setWebPushEnabled, supportsWebPush, syncWebPush } from '@/lib/web-push';
 import { useNativePush } from '@/lib/native-push';
 import { preferences } from '@/lib/preferences';
 
 function useWebPush(userId: string) {
   const available = !!env.webPushPublicKey && supportsWebPush();
-  const [registration, setRegistration] = useState<ServiceWorkerRegistration>();
   const [enabled, setEnabled] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
@@ -23,11 +22,9 @@ function useWebPush(userId: string) {
     let active = true;
     async function refresh(clearIssue: boolean) {
       try {
-        const worker = await prepareWebPush();
-        const subscribed = await isWebPushEnabled(accountId, worker);
+        const subscribed = await syncWebPush(accountId);
         if (!active) return;
         setPermission(Notification.permission);
-        setRegistration(worker);
         setEnabled(subscribed);
         if (clearIssue) setError(false);
       } catch {
@@ -50,14 +47,9 @@ function useWebPush(userId: string) {
     setPending(true);
     setError(false);
     try {
-      if (enabled) {
-        await disableWebPush(registration);
-        setEnabled(false);
-      } else {
-        const subscribed = await enableWebPush(userId, registration);
-        setEnabled(subscribed);
-        setPermission(Notification.permission);
-      }
+      const subscribed = await setWebPushEnabled(userId, !enabled);
+      setEnabled(subscribed);
+      setPermission(Notification.permission);
       return true;
     } catch {
       setError(true);

@@ -1,4 +1,5 @@
 {
+  "selectedMembers": "Selected people",
   "noOptions": "No options available",
   "presence": {
     "online": "Online",
@@ -17,6 +18,7 @@
     "retry": "Try again",
     "done": "Done",
     "join": "I'm in",
+    "invite": "Invite",
     "leave": "Leave",
     "create": "Create",
     "report": "Report"

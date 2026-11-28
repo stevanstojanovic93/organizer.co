@@ -4,13 +4,15 @@ import { View } from 'react-native';
 import { Link, useFocusEffect } from 'expo-router';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { useTranslation } from 'react-i18next';
-import { ChevronRight, Settings, Shield, Wrench } from 'lucide-react-native';
+import { Camera, Check, ChevronRight, Plus, Settings, Shield, Trash2, Wrench } from 'lucide-react-native';
 
 import { Button, Card, Input, palette, Text } from '@organizer/ui';
+import { AnchoredMenu } from '@/components/anchored-menu';
 import { ChoiceDropdown } from '@/components/choice-dropdown';
 import { EmailSignIn } from '@/components/email-sign-in';
 import { LoadingScreen } from '@/components/loading-screen';
 import { MainScreen } from '@/components/main-screen';
+import { ReadOnlyField } from '@/components/read-only-field';
 import { savedAccounts, switchAccount } from '@/lib/accounts';
 import { useAuth } from '@/providers/auth-provider';
 import { useOffices } from '@/lib/admin';
@@ -38,8 +40,18 @@ export default function Profile() {
   const isAdmin = role === 'owner' || role === 'admin';
 
   return (
-    <MainScreen title={t('settings:profile.title')} back>
-      <Accounts onAdd={() => setAdding(true)} />
+    <MainScreen
+      title={t('settings:profile.title')}
+      back
+      compactAction={
+        <Accounts
+          email={profile.data.email}
+          name={profile.data.profile.display_name}
+          avatarPath={profile.data.profile.avatar_path}
+          onAdd={() => setAdding(true)}
+        />
+      }
+    >
       <ProfilePhoto name={profile.data.profile.display_name} path={profile.data.profile.avatar_path} />
       <ProfileForm
         key={profile.dataUpdatedAt}
@@ -48,12 +60,11 @@ export default function Profile() {
         department={profile.data.membership?.department ?? ''}
         officeId={profile.data.membership?.office_id ?? null}
         email={profile.data.email}
+        organization={org.data ? {
+          name: org.data.name,
+          role: t(`settings:profile.roles.${org.data.role}`),
+        } : undefined}
       />
-      {org.data ? (
-        <Text variant="muted">
-          {t('settings:profile.role', { org: org.data.name })}: {t(`settings:profile.roles.${org.data.role}`)}
-        </Text>
-      ) : null}
       {activeOrgs.length > 1 && org.data ? (
         <Card>
           <Text variant="label">{t('settings:profile.organization')}</Text>
@@ -76,7 +87,12 @@ export default function Profile() {
   );
 }
 
-function Accounts({ onAdd }: { onAdd: () => void }) {
+function Accounts({ email, name, avatarPath, onAdd }: {
+  email: string;
+  name: string;
+  avatarPath: string | null;
+  onAdd: () => void;
+}) {
   const { t } = useTranslation('auth');
   const { scheme } = useTheme();
   const { session } = useAuth();
@@ -94,12 +110,13 @@ function Accounts({ onAdd }: { onAdd: () => void }) {
     return () => { active = false; };
   }, []));
 
-  const select = async (id: string) => {
+  const select = async (id: string, closeMenu: () => void) => {
     if (switching) return;
     setSwitching(id);
     setError(false);
     try {
       await switchAccount(id);
+      closeMenu();
     } catch {
       setError(true);
     } finally {
@@ -108,29 +125,59 @@ function Accounts({ onAdd }: { onAdd: () => void }) {
   };
 
   return (
-    <Card>
-      <Text variant="label">{t('accounts')}</Text>
-      {accounts.filter(({ id }) => id !== session?.user.id).map(({ id, email }) => (
-        <Button key={id} variant="outline" disabled={!!switching} loading={switching === id} onPress={() => void select(id)}>
-          <Text className="min-w-0 flex-1" numberOfLines={1}>{email}</Text>
-          <ChevronRight size={18} color={palette[scheme].mutedForeground} />
+    <AnchoredMenu
+      menuWidth={320}
+      renderTrigger={({ open, onPress }) => (
+        <Button
+          size="icon"
+          variant="outline"
+          className="rounded-full"
+          aria-label={t('accounts')}
+          aria-expanded={open}
+          onPress={onPress}
+        >
+          <UserAvatar userId={session?.user.id ?? ''} path={avatarPath} name={name || email} size={40} presenceSize={10} />
         </Button>
-      ))}
-      {error ? <Text role="alert" className="text-destructive">{t('accountError')}</Text> : null}
-      <Button variant="outline" disabled={!!switching} onPress={onAdd}>
-        <Text>{t('addAccount')}</Text>
-      </Button>
-    </Card>
+      )}
+    >
+      {(closeMenu) => (
+        <View className="gap-1">
+          <View className="min-h-11 flex-row items-center gap-2 rounded-md bg-accent px-3 py-2">
+            <View className="min-w-0 flex-1">
+              <Text wrapLongWords className="font-semibold">{email}</Text>
+              <Text variant="muted">{t('currentAccount')}</Text>
+            </View>
+            <Check size={18} color={palette[scheme].foreground} />
+          </View>
+          {accounts.filter(({ id }) => id !== session?.user.id).map(({ id, email: accountEmail }) => (
+            <Button key={id} variant="ghost" className="h-auto justify-start px-3 py-2" disabled={!!switching}
+              loading={switching === id} onPress={() => void select(id, closeMenu)}>
+              <Text wrapLongWords className="min-w-0 flex-1">{accountEmail}</Text>
+            </Button>
+          ))}
+          {error ? <Text role="alert" className="px-3 text-destructive">{t('accountError')}</Text> : null}
+          <View className="border-t border-border pt-1">
+            <Button variant="ghost" className="justify-start px-3" disabled={!!switching} onPress={() => {
+              closeMenu();
+              onAdd();
+            }}>
+              <Plus size={18} color={palette[scheme].foreground} />
+              <Text>{t('addAccount')}</Text>
+            </Button>
+          </View>
+        </View>
+      )}
+    </AnchoredMenu>
   );
 }
 
 function ProfilePhoto({ name, path }: { name: string; path: string | null }) {
   const { t } = useTranslation(['settings', 'errors']);
   const { session } = useAuth();
+  const { scheme } = useTheme();
   const update = useUpdateAvatar();
   const [pickerError, setPickerError] = useState(false);
   const [selecting, setSelecting] = useState(false);
-  const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0]).join('').toUpperCase();
   const error = update.error instanceof Error ? update.error.message : '';
 
   const choosePhoto = async () => {
@@ -148,33 +195,50 @@ function ProfilePhoto({ name, path }: { name: string; path: string | null }) {
   };
 
   return (
-    <Card>
-      <View className="flex-row items-center gap-4">
-        <UserAvatar userId={session?.user.id ?? ''} path={path} size={72} presenceSize={18} label={t('settings:profile.photo')}
-          fallback={<Text className="text-xl font-semibold">{initials}</Text>} />
-        <Text variant="label" className="flex-1">{t('settings:profile.photo')}</Text>
-      </View>
-      <View className="flex-row gap-2">
-        <Button className="flex-1" size="sm" variant="outline" loading={selecting || update.isPending} onPress={() => void choosePhoto()}>
-          <Text>{t(path ? 'settings:profile.changePhoto' : 'settings:profile.addPhoto')}</Text>
+    <View className="mx-7 items-center gap-5 rounded-3xl py-6 sm:py-7">
+      <View className="relative">
+        <UserAvatar
+          userId={session?.user.id ?? ''}
+          path={path}
+          name={name || session?.user.email}
+          size={160}
+          cornerRadius={24}
+          presenceSize={0}
+          label={t('settings:profile.photo')}
+        />
+        <Button
+          size="icon"
+          className="absolute -bottom-3 -right-3 rounded-full border-2 border-background/60 bg-primary/70"
+          aria-label={t(path ? 'settings:profile.changePhoto' : 'settings:profile.addPhoto')}
+          loading={selecting || update.isPending}
+          onPress={() => void choosePhoto()}
+        >
+          <Camera size={18} color={palette[scheme].primaryForeground} />
         </Button>
         {path ? (
-          <Button className="flex-1" size="sm" variant="ghost" disabled={selecting || update.isPending} onPress={() => {
-            setPickerError(false);
-            update.mutate(null);
-          }}>
-            <Text>{t('settings:profile.removePhoto')}</Text>
+          <Button
+            size="icon"
+            variant="destructiveOutline"
+            className="absolute -right-3 -top-3 rounded-full bg-background/70"
+            aria-label={t('settings:profile.removePhoto')}
+            disabled={selecting || update.isPending}
+            onPress={() => {
+              setPickerError(false);
+              update.mutate(null);
+            }}
+          >
+            <Trash2 size={18} color={palette[scheme].destructive} />
           </Button>
         ) : null}
       </View>
       {pickerError || update.error ? (
-        <Text role="alert" className="text-sm text-destructive">
+        <Text role="alert" className="text-center text-sm text-destructive">
           {error === 'avatar_size' ? t('settings:profile.photoSizeError')
             : error === 'avatar_format' ? t('settings:profile.photoFormatError')
               : t('settings:profile.photoError')}
         </Text>
       ) : null}
-    </Card>
+    </View>
   );
 }
 
@@ -191,7 +255,14 @@ function NavRow({ href, icon: Icon, label }: { href: '/(app)/settings' | '/(app)
   );
 }
 
-function ProfileForm(props: { orgId?: string; displayName: string; department: string; officeId: string | null; email: string }) {
+function ProfileForm(props: {
+  orgId?: string;
+  displayName: string;
+  department: string;
+  officeId: string | null;
+  email: string;
+  organization?: { name: string; role: string };
+}) {
   const { t } = useTranslation(['settings', 'common', 'errors']);
   const offices = useOffices(props.orgId);
   const update = useUpdateProfile(props.orgId);
@@ -204,17 +275,16 @@ function ProfileForm(props: { orgId?: string; displayName: string; department: s
 
   return (
     <Card>
-      <View className="gap-2">
-        <Text variant="label">{t('settings:profile.email')}</Text>
-        <Text variant="muted">{props.email}</Text>
-      </View>
-      <View className="gap-2">
-        <Text variant="label">{t('settings:profile.displayName')}</Text>
-        <Input value={displayName} onChangeText={setDisplayName} maxLength={80} aria-label={t('settings:profile.displayName')} />
-      </View>
-      <View className="gap-2">
-        <Text variant="label">{t('settings:profile.occupation')}</Text>
-        <Input value={occupation} onChangeText={setOccupation} maxLength={80} aria-label={t('settings:profile.occupation')} />
+      <ReadOnlyField label={t('settings:profile.email')} value={props.email} />
+      <View className="gap-3 sm:flex-row">
+        <View className="min-w-0 gap-2 sm:flex-1">
+          <Text variant="label">{t('settings:profile.displayName')}</Text>
+          <Input value={displayName} onChangeText={setDisplayName} maxLength={80} aria-label={t('settings:profile.displayName')} />
+        </View>
+        <View className="min-w-0 gap-2 sm:flex-1">
+          <Text variant="label">{t('settings:profile.occupation')}</Text>
+          <Input value={occupation} onChangeText={setOccupation} maxLength={80} aria-label={t('settings:profile.occupation')} />
+        </View>
       </View>
       <View className="gap-2">
         <Text variant="label">{officeLabel}</Text>
@@ -230,15 +300,23 @@ function ProfileForm(props: { orgId?: string; displayName: string; department: s
           required
         />
       </View>
-      {update.error ? (
-        <Text role="alert" className="text-destructive">
-          {t(errorMessageKey(update.error))}
-        </Text>
+      {props.organization ? (
+        <>
+          <ReadOnlyField label={t('settings:profile.role')} value={props.organization.role} />
+          <ReadOnlyField label={t('settings:profile.organization')} value={props.organization.name} />
+        </>
       ) : null}
-      {update.isSuccess ? <Text variant="muted">{t('common:saved')}</Text> : null}
-      <Button disabled={displayName.trim().length < 1} loading={update.isPending} onPress={() => update.mutate({ displayName, department: occupation, officeId })}>
-        <Text>{t('common:save')}</Text>
-      </Button>
+      <View className="mt-2 gap-2 border-t border-border pt-4">
+        {update.error ? (
+          <Text role="alert" className="text-destructive">
+            {t(errorMessageKey(update.error))}
+          </Text>
+        ) : null}
+        {update.isSuccess ? <Text variant="muted">{t('common:saved')}</Text> : null}
+        <Button className="sm:self-end" disabled={displayName.trim().length < 1} loading={update.isPending} onPress={() => update.mutate({ displayName, department: occupation, officeId })}>
+          <Text>{t('common:save')}</Text>
+        </Button>
+      </View>
     </Card>
   );
 }
