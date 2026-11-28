@@ -14,7 +14,7 @@ export default function NewActivity() {
       tribeId={tribeId}
       renderLayout={(content, action, feedback) => (
         <Screen
-          header={<SubHeader title={t('activities:create.title')} />}
+          header={<SubHeader title={t('activities:create.title')} showProfile={false} />}
           footer={action ? <BottomActionBar feedback={feedback}>{action}</BottomActionBar> : undefined}
         >
           {content}
