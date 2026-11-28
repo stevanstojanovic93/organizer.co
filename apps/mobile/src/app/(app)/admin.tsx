@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { ChevronRight, Ellipsis, Trash2 } from 'lucide-react-native';
 
 import { Badge, Button, Card, Input, palette, Text } from '@organizer/ui';
+import { AdminList } from '@/components/admin-list';
 import { AnchoredMenu } from '@/components/anchored-menu';
 import { ChoiceDropdown } from '@/components/choice-dropdown';
 import { ConfirmButton, ConfirmDialog } from '@/components/confirm-button';
@@ -130,91 +131,93 @@ function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
   return (
     <Card>
       <ErrorText error={setRole.error ?? remove.error ?? setStatus.error} />
-      {(members.data ?? []).map((m) => (
-        <View key={m.userId} className="gap-2 border-b border-border pb-2">
-          <View className="flex-row flex-wrap items-center gap-2">
-            <View className="flex-1">
-              <Text wrapLongWords>{m.displayName}</Text>
-              {m.department ? <Text variant="muted">{m.department}</Text> : null}
-            </View>
-            <Badge variant="secondary">
-              <Text>{t(`settings:profile.roles.${m.role}`)}</Text>
-            </Badge>
-            {m.status !== 'active' ? (
-              <Badge variant="outline">
-                <Text>{t(`settings:admin.${m.status}`)}</Text>
+      <AdminList>
+        {(members.data ?? []).map((m) => (
+          <View key={m.userId} className="gap-2">
+            <View className="flex-row flex-wrap items-center gap-2">
+              <View className="flex-1">
+                <Text wrapLongWords>{m.displayName}</Text>
+                {m.department ? <Text variant="muted">{m.department}</Text> : null}
+              </View>
+              <Badge className="self-center" variant="secondary">
+                <Text>{t(`settings:profile.roles.${m.role}`)}</Text>
               </Badge>
-            ) : null}
-            {canManage(m) ? (
-              <AnchoredMenu
-                sectionTitle={t('settings:admin.changeRole')}
-                menuWidth={260}
-                maxHeight={400}
-                renderTrigger={({ open, onPress }) => (
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    aria-label={t('tribes:memberActions', { name: m.displayName })}
-                    aria-expanded={open}
-                    onPress={onPress}
-                  >
-                    <Ellipsis size={20} color={palette[scheme].foreground} />
-                  </Button>
-                )}
-                renderFooter={(closeMenu) => (
-                  <>
-                    {m.status === 'active' ? (
+              {m.status !== 'active' ? (
+                <Badge className="self-center" variant="outline">
+                  <Text>{t(`settings:admin.${m.status}`)}</Text>
+                </Badge>
+              ) : null}
+              {canManage(m) ? (
+                <AnchoredMenu
+                  sectionTitle={t('settings:admin.changeRole')}
+                  menuWidth={260}
+                  maxHeight={400}
+                  renderTrigger={({ open, onPress }) => (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={t('tribes:memberActions', { name: m.displayName })}
+                      aria-expanded={open}
+                      onPress={onPress}
+                    >
+                      <Ellipsis size={20} color={palette[scheme].foreground} />
+                    </Button>
+                  )}
+                  renderFooter={(closeMenu) => (
+                    <>
+                      {m.status === 'active' ? (
+                        <Button variant="destructiveOutline" onPress={() => {
+                          closeMenu();
+                          setConfirmation({
+                            message: t('settings:admin.suspendHint'),
+                            onConfirm: () => setStatus.mutate({ userId: m.userId, status: 'suspended' }),
+                          });
+                        }}>
+                          <Text>{t('settings:admin.suspend')}</Text>
+                        </Button>
+                      ) : null}
+                      {m.status === 'suspended' ? (
+                        <Button variant="outline" onPress={() => {
+                          closeMenu();
+                          setStatus.mutate({ userId: m.userId, status: 'active' });
+                        }}>
+                          <Text>{t('settings:admin.restore')}</Text>
+                        </Button>
+                      ) : null}
                       <Button variant="destructiveOutline" onPress={() => {
                         closeMenu();
-                        setConfirmation({
-                          message: t('settings:admin.suspendHint'),
-                          onConfirm: () => setStatus.mutate({ userId: m.userId, status: 'suspended' }),
-                        });
+                        setConfirmation({ onConfirm: () => remove.mutate(m.userId) });
                       }}>
-                        <Text>{t('settings:admin.suspend')}</Text>
+                        <Text wrapLongWords className="text-center">{t('settings:admin.removeMember')}</Text>
                       </Button>
-                    ) : null}
-                    {m.status === 'suspended' ? (
-                      <Button variant="outline" onPress={() => {
-                        closeMenu();
-                        setStatus.mutate({ userId: m.userId, status: 'active' });
-                      }}>
-                        <Text>{t('settings:admin.restore')}</Text>
-                      </Button>
-                    ) : null}
-                    <Button variant="destructiveOutline" onPress={() => {
-                      closeMenu();
-                      setConfirmation({ onConfirm: () => remove.mutate(m.userId) });
-                    }}>
-                      <Text wrapLongWords className="text-center">{t('settings:admin.removeMember')}</Text>
-                    </Button>
-                  </>
-                )}
-              >
-                {(closeMenu) => (
-                  <View role="radiogroup" aria-label={t('settings:admin.changeRole')}>
-                    {roleOptions(isOwner, t).map(({ value, label }) => (
-                      <Button
-                        key={value}
-                        role="radio"
-                        aria-checked={value === m.role}
-                        variant={value === m.role ? 'secondary' : 'ghost'}
-                        className="justify-start"
-                        onPress={() => {
-                          closeMenu();
-                          if (value !== m.role) setRole.mutate({ userId: m.userId, role: value });
-                        }}
-                      >
-                        <Text>{label}</Text>
-                      </Button>
-                    ))}
-                  </View>
-                )}
-              </AnchoredMenu>
-            ) : null}
+                    </>
+                  )}
+                >
+                  {(closeMenu) => (
+                    <View role="radiogroup" aria-label={t('settings:admin.changeRole')}>
+                      {roleOptions(isOwner, t).map(({ value, label }) => (
+                        <Button
+                          key={value}
+                          role="radio"
+                          aria-checked={value === m.role}
+                          variant={value === m.role ? 'secondary' : 'ghost'}
+                          className="justify-start"
+                          onPress={() => {
+                            closeMenu();
+                            if (value !== m.role) setRole.mutate({ userId: m.userId, role: value });
+                          }}
+                        >
+                          <Text>{label}</Text>
+                        </Button>
+                      ))}
+                    </View>
+                  )}
+                </AnchoredMenu>
+              ) : null}
+            </View>
           </View>
-        </View>
-      ))}
+        ))}
+      </AdminList>
       {confirmation ? (
         <ConfirmDialog
           message={confirmation.message}
@@ -291,19 +294,21 @@ function Invites({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
       <Card>
         <Text variant="h3">{t('settings:admin.pendingInvites')}</Text>
         <ErrorText error={revoke.error} />
-        {(invitations.data ?? []).map((i) => (
-          <View key={i.id} className="flex-row items-center gap-2">
-            <View className="flex-1">
-              <Text>{i.email}</Text>
-              <Text variant="muted">
-                {t(`settings:profile.roles.${i.role}`)} · {t('settings:admin.expires', { date: formatDateTime(i.expires_at) })}
-              </Text>
+        <AdminList>
+          {(invitations.data ?? []).map((i) => (
+            <View key={i.id} className="flex-row items-center gap-2">
+              <View className="flex-1">
+                <Text>{i.email}</Text>
+                <Text variant="muted">
+                  {t(`settings:profile.roles.${i.role}`)} · {t('settings:admin.expires', { date: formatDateTime(i.expires_at) })}
+                </Text>
+              </View>
+              <Button size="sm" variant="ghost" onPress={() => revoke.mutate(i.id)}>
+                <Text>{t('settings:admin.revoke')}</Text>
+              </Button>
             </View>
-            <Button size="sm" variant="ghost" onPress={() => revoke.mutate(i.id)}>
-              <Text>{t('settings:admin.revoke')}</Text>
-            </Button>
-          </View>
-        ))}
+          ))}
+        </AdminList>
       </Card>
     </>
   );
@@ -347,17 +352,19 @@ function Offices({ orgId }: { orgId: string }) {
       </Card>
       <Card>
         <ErrorText error={remove.error} />
-        {(offices.data ?? []).map((o) => (
-          <View key={o.id} className="flex-row items-center gap-2 border-b border-border pb-2">
-            <Text className="flex-1" wrapLongWords>
-              {o.name}
-              {o.city ? ` · ${o.city}` : ''}
-            </Text>
-            <ConfirmButton triggerIconLabel={t('common:actions.delete')} onConfirm={() => remove.mutate(o.id)}>
-              <Trash2 size={18} color={palette[scheme].destructive} />
-            </ConfirmButton>
-          </View>
-        ))}
+        <AdminList>
+          {(offices.data ?? []).map((o) => (
+            <View key={o.id} className="flex-row items-center gap-2">
+              <Text className="flex-1" wrapLongWords>
+                {o.name}
+                {o.city ? ` · ${o.city}` : ''}
+              </Text>
+              <ConfirmButton triggerIconLabel={t('common:actions.delete')} onConfirm={() => remove.mutate(o.id)}>
+                <Trash2 size={18} color={palette[scheme].destructive} />
+              </ConfirmButton>
+            </View>
+          ))}
+        </AdminList>
       </Card>
     </>
   );
@@ -387,30 +394,33 @@ function Domains({ orgId }: { orgId: string }) {
         </Button>
       </Card>
       <Card>
+        <Text variant="h3">{t('settings:admin.sections.domains')}</Text>
         <ErrorText error={remove.error ?? verify.error} />
-        {(domains.data ?? []).map((d) => (
-          <View key={d.id} className="gap-2 border-b border-border pb-2">
-            <View className="flex-row flex-wrap items-center gap-2">
-              <Text className="min-w-0 flex-1" wrapLongWords>{d.domain}</Text>
-              <Badge variant={d.verified_at ? 'default' : 'outline'}>
-                <Text>{d.verified_at ? t('settings:admin.verified') : t('settings:admin.unverified')}</Text>
-              </Badge>
-              <ConfirmButton triggerIconLabel={t('common:actions.delete')} onConfirm={() => remove.mutate(d.id)}>
-                <Trash2 size={18} color={palette[scheme].destructive} />
-              </ConfirmButton>
+        <AdminList>
+          {(domains.data ?? []).map((d) => (
+            <View key={d.id} className="gap-2">
+              <View className="flex-row flex-wrap items-center gap-2">
+                <Text className="min-w-0 flex-1" wrapLongWords>{d.domain}</Text>
+                <Badge className="self-center" variant={d.verified_at ? 'default' : 'outline'}>
+                  <Text>{d.verified_at ? t('settings:admin.verified') : t('settings:admin.unverified')}</Text>
+                </Badge>
+                <ConfirmButton triggerIconLabel={t('common:actions.delete')} onConfirm={() => remove.mutate(d.id)}>
+                  <Trash2 size={18} color={palette[scheme].destructive} />
+                </ConfirmButton>
+              </View>
+              {!d.verified_at ? (
+                <>
+                  <Text variant="muted" selectable>
+                    {t('settings:admin.dnsHint', { record: `organizer-verification=${d.verification_token}` })}
+                  </Text>
+                  <Button size="sm" variant="outline" loading={verify.isPending} onPress={() => verify.mutate(d.id)}>
+                    <Text>{t('settings:admin.verify')}</Text>
+                  </Button>
+                </>
+              ) : null}
             </View>
-            {!d.verified_at ? (
-              <>
-                <Text variant="muted" selectable>
-                  {t('settings:admin.dnsHint', { record: `organizer-verification=${d.verification_token}` })}
-                </Text>
-                <Button size="sm" variant="outline" loading={verify.isPending} onPress={() => verify.mutate(d.id)}>
-                  <Text>{t('settings:admin.verify')}</Text>
-                </Button>
-              </>
-            ) : null}
-          </View>
-        ))}
+          ))}
+        </AdminList>
       </Card>
     </>
   );
@@ -424,20 +434,22 @@ function Types({ orgId }: { orgId: string }) {
     <Card>
       <ErrorText error={decide.error} />
       {types.data?.length === 0 ? <Text variant="muted">{t('settings:admin.noPendingTypes')}</Text> : null}
-      {(types.data ?? []).map((x) => (
-        <View key={x.id} className="flex-row items-center gap-2">
-          <View className="flex-1">
-            <Text wrapLongWords>{x.name}</Text>
-            <Text variant="muted" wrapLongWords>{t('settings:admin.proposedBy', { name: x.proposer })}</Text>
+      <AdminList>
+        {(types.data ?? []).map((x) => (
+          <View key={x.id} className="flex-row items-center gap-2">
+            <View className="flex-1">
+              <Text wrapLongWords>{x.name}</Text>
+              <Text variant="muted" wrapLongWords>{t('settings:admin.proposedBy', { name: x.proposer })}</Text>
+            </View>
+            <Button size="sm" onPress={() => decide.mutate({ id: x.id, approve: true })}>
+              <Text>{t('tribes:accept')}</Text>
+            </Button>
+            <Button size="sm" variant="outline" onPress={() => decide.mutate({ id: x.id, approve: false })}>
+              <Text>{t('tribes:decline')}</Text>
+            </Button>
           </View>
-          <Button size="sm" onPress={() => decide.mutate({ id: x.id, approve: true })}>
-            <Text>{t('tribes:accept')}</Text>
-          </Button>
-          <Button size="sm" variant="outline" onPress={() => decide.mutate({ id: x.id, approve: false })}>
-            <Text>{t('tribes:decline')}</Text>
-          </Button>
-        </View>
-      ))}
+        ))}
+      </AdminList>
     </Card>
   );
 }
@@ -449,25 +461,27 @@ function Plan({ orgId }: { orgId: string }) {
   return (
     <Card>
       <Text>{t('settings:admin.planCurrent', { plan: t(`plans:${current}.name`, { defaultValue: current }) })}</Text>
-      {(plan.data?.plans ?? []).map((p) => (
-        <View key={p.key} className="gap-1 border-b border-border pb-2">
-          <View className="flex-row items-center gap-2">
-            <Text variant="small" className="flex-1">
-              {t(`plans:${p.key}.name`, { defaultValue: p.key })}
-            </Text>
-            {p.key === current ? (
-              <Badge>
-                <Text>{t('settings:admin.planActive')}</Text>
-              </Badge>
-            ) : !p.is_active ? (
-              <Badge variant="outline">
-                <Text>{t('settings:admin.planSoon')}</Text>
-              </Badge>
-            ) : null}
+      <AdminList>
+        {(plan.data?.plans ?? []).map((p) => (
+          <View key={p.key} className="gap-1">
+            <View className="flex-row items-center gap-2">
+              <Text variant="small" className="flex-1">
+                {t(`plans:${p.key}.name`, { defaultValue: p.key })}
+              </Text>
+              {p.key === current ? (
+                <Badge className="self-center">
+                  <Text>{t('settings:admin.planActive')}</Text>
+                </Badge>
+              ) : !p.is_active ? (
+                <Badge className="self-center" variant="outline">
+                  <Text>{t('settings:admin.planSoon')}</Text>
+                </Badge>
+              ) : null}
+            </View>
+            <Text variant="muted">{p.features.map((f) => t(`settings:admin.features.${f}`, { defaultValue: f })).join(' · ')}</Text>
           </View>
-          <Text variant="muted">{p.features.map((f) => t(`settings:admin.features.${f}`, { defaultValue: f })).join(' · ')}</Text>
-        </View>
-      ))}
+        ))}
+      </AdminList>
       <Text variant="muted">{t('settings:admin.planHint')}</Text>
     </Card>
   );
@@ -477,14 +491,16 @@ function Audit({ orgId }: { orgId: string }) {
   const audit = useAuditLog(orgId);
   return (
     <Card>
-      {(audit.data ?? []).map((a) => (
-        <View key={a.id} className="border-b border-border pb-2">
-          <Text variant="small">{a.action}</Text>
-          <Text variant="muted" className="text-xs">
-            {a.actorName} · {formatDateTime(a.created_at)}
-          </Text>
-        </View>
-      ))}
+      <AdminList>
+        {(audit.data ?? []).map((a) => (
+          <View key={a.id}>
+            <Text variant="small">{a.action}</Text>
+            <Text variant="muted" className="text-xs">
+              {a.actorName} · {formatDateTime(a.created_at)}
+            </Text>
+          </View>
+        ))}
+      </AdminList>
     </Card>
   );
 }
