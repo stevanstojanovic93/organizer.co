@@ -365,6 +365,7 @@ function Offices({ orgId }: { orgId: string }) {
 
 function Domains({ orgId }: { orgId: string }) {
   const { t } = useTranslation(['settings', 'common']);
+  const { scheme } = useTheme();
   const domains = useDomains(orgId);
   const add = useAddDomain(orgId);
   const remove = useDeleteDomain(orgId);
@@ -372,40 +373,46 @@ function Domains({ orgId }: { orgId: string }) {
   const [domain, setDomain] = useState('');
 
   return (
-    <Card>
-      <ErrorText error={add.error ?? remove.error ?? verify.error} />
-      {(domains.data ?? []).map((d) => (
-        <View key={d.id} className="gap-2 border-b border-border pb-2">
-          <View className="flex-row flex-wrap items-center gap-2">
-            <Text className="flex-1">{d.domain}</Text>
-            <Badge variant={d.verified_at ? 'default' : 'outline'}>
-              <Text>{d.verified_at ? t('settings:admin.verified') : t('settings:admin.unverified')}</Text>
-            </Badge>
+    <>
+      <Card className="gap-6">
+        <Text variant="h3">{t('settings:admin.addDomain')}</Text>
+        <ErrorText error={add.error} />
+        <Input value={domain} onChangeText={setDomain} autoCapitalize="none" placeholder={t('settings:admin.domain')} aria-label={t('settings:admin.domain')} />
+        <Button
+          disabled={!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain.trim())}
+          loading={add.isPending}
+          onPress={() => add.mutate(domain, { onSuccess: () => setDomain('') })}
+        >
+          <Text>{t('settings:admin.addDomain')}</Text>
+        </Button>
+      </Card>
+      <Card>
+        <ErrorText error={remove.error ?? verify.error} />
+        {(domains.data ?? []).map((d) => (
+          <View key={d.id} className="gap-2 border-b border-border pb-2">
+            <View className="flex-row flex-wrap items-center gap-2">
+              <Text className="min-w-0 flex-1" wrapLongWords>{d.domain}</Text>
+              <Badge variant={d.verified_at ? 'default' : 'outline'}>
+                <Text>{d.verified_at ? t('settings:admin.verified') : t('settings:admin.unverified')}</Text>
+              </Badge>
+              <ConfirmButton triggerIconLabel={t('common:actions.delete')} onConfirm={() => remove.mutate(d.id)}>
+                <Trash2 size={18} color={palette[scheme].destructive} />
+              </ConfirmButton>
+            </View>
+            {!d.verified_at ? (
+              <>
+                <Text variant="muted" selectable>
+                  {t('settings:admin.dnsHint', { record: `organizer-verification=${d.verification_token}` })}
+                </Text>
+                <Button size="sm" variant="outline" loading={verify.isPending} onPress={() => verify.mutate(d.id)}>
+                  <Text>{t('settings:admin.verify')}</Text>
+                </Button>
+              </>
+            ) : null}
           </View>
-          {!d.verified_at ? (
-            <>
-              <Text variant="muted" selectable>
-                {t('settings:admin.dnsHint', { record: `organizer-verification=${d.verification_token}` })}
-              </Text>
-              <Button size="sm" variant="outline" loading={verify.isPending} onPress={() => verify.mutate(d.id)}>
-                <Text>{t('settings:admin.verify')}</Text>
-              </Button>
-            </>
-          ) : null}
-          <ConfirmButton size="sm" onConfirm={() => remove.mutate(d.id)}>
-            <Text>{t('common:actions.delete')}</Text>
-          </ConfirmButton>
-        </View>
-      ))}
-      <Input value={domain} onChangeText={setDomain} autoCapitalize="none" placeholder={t('settings:admin.domain')} aria-label={t('settings:admin.domain')} />
-      <Button
-        disabled={!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain.trim())}
-        loading={add.isPending}
-        onPress={() => add.mutate(domain, { onSuccess: () => setDomain('') })}
-      >
-        <Text>{t('settings:admin.addDomain')}</Text>
-      </Button>
-    </Card>
+        ))}
+      </Card>
+    </>
   );
 }
 
