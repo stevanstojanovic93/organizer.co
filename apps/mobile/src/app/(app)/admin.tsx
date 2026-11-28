@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import * as Linking from 'expo-linking';
 import { useTranslation } from 'react-i18next';
 
-import { ChevronRight, Ellipsis } from 'lucide-react-native';
+import { ChevronRight, Ellipsis, Trash2 } from 'lucide-react-native';
 
 import { Badge, Button, Card, Input, palette, Text } from '@organizer/ui';
 import { AnchoredMenu } from '@/components/anchored-menu';
@@ -311,6 +311,7 @@ function Invites({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
 
 function Offices({ orgId }: { orgId: string }) {
   const { t } = useTranslation(['settings', 'common']);
+  const { scheme } = useTheme();
   const offices = useOffices(orgId);
   const add = useAddOffice(orgId);
   const remove = useDeleteOffice(orgId);
@@ -326,8 +327,8 @@ function Offices({ orgId }: { orgId: string }) {
             {o.name}
             {o.city ? ` · ${o.city}` : ''}
           </Text>
-          <ConfirmButton size="sm" onConfirm={() => remove.mutate(o.id)}>
-            <Text>{t('common:actions.delete')}</Text>
+          <ConfirmButton triggerIconLabel={t('common:actions.delete')} onConfirm={() => remove.mutate(o.id)}>
+            <Trash2 size={18} color={palette[scheme].destructive} />
           </ConfirmButton>
         </View>
       ))}
