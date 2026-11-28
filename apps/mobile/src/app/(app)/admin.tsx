@@ -140,6 +140,7 @@ function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
             ) : null}
             {canManage(m) ? (
               <AnchoredMenu
+                sectionTitle={t('settings:admin.changeRole')}
                 menuWidth={260}
                 maxHeight={400}
                 renderTrigger={({ open, onPress }) => (
@@ -184,27 +185,22 @@ function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
                 )}
               >
                 {(closeMenu) => (
-                  <View className="gap-1">
-                    <Text variant="label" role="heading" className="px-3 pt-2 text-muted-foreground">
-                      {t('settings:admin.changeRole')}
-                    </Text>
-                    <View role="radiogroup" aria-label={t('settings:admin.changeRole')}>
-                      {roleOptions(isOwner, t).map(({ value, label }) => (
-                        <Button
-                          key={value}
-                          role="radio"
-                          aria-checked={value === m.role}
-                          variant={value === m.role ? 'secondary' : 'ghost'}
-                          className="justify-start"
-                          onPress={() => {
-                            closeMenu();
-                            if (value !== m.role) setRole.mutate({ userId: m.userId, role: value });
-                          }}
-                        >
-                          <Text>{label}</Text>
-                        </Button>
-                      ))}
-                    </View>
+                  <View role="radiogroup" aria-label={t('settings:admin.changeRole')}>
+                    {roleOptions(isOwner, t).map(({ value, label }) => (
+                      <Button
+                        key={value}
+                        role="radio"
+                        aria-checked={value === m.role}
+                        variant={value === m.role ? 'secondary' : 'ghost'}
+                        className="justify-start"
+                        onPress={() => {
+                          closeMenu();
+                          if (value !== m.role) setRole.mutate({ userId: m.userId, role: value });
+                        }}
+                      >
+                        <Text>{label}</Text>
+                      </Button>
+                    ))}
                   </View>
                 )}
               </AnchoredMenu>

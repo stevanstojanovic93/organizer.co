@@ -1,10 +1,12 @@
 import { useState, type ComponentRef, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Text } from '@organizer/ui';
 
-export function AnchoredMenu({ renderTrigger, children, menuWidth, fitContent, maxHeight = 256, renderFooter }: {
+export function AnchoredMenu({ renderTrigger, children, sectionTitle, menuWidth, fitContent, maxHeight = 256, renderFooter }: {
   renderTrigger: (triggerProps: { open: boolean; onPress: () => void }) => ReactNode;
   children: (closeMenu: () => void) => ReactNode;
+  sectionTitle?: string;
   menuWidth?: number;
   fitContent?: boolean;
   maxHeight?: number;
@@ -65,6 +67,11 @@ export function AnchoredMenu({ renderTrigger, children, menuWidth, fitContent, m
             >
               {items != null ? (
                 <ScrollView className="min-h-0 shrink" contentContainerClassName="p-1" keyboardShouldPersistTaps="handled">
+                  {sectionTitle ? (
+                    <Text variant="label" role="heading" className="px-3 pb-1 pt-4 text-muted-foreground">
+                      {sectionTitle}
+                    </Text>
+                  ) : null}
                   {items}
                 </ScrollView>
               ) : null}
