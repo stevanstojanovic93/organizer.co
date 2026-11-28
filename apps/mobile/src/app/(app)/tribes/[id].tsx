@@ -231,7 +231,8 @@ export default function TribeScreen() {
               userReport.reset();
               setReportingUserId(userId);
             },
-            onSubmit: (reason) => userReport.mutate({ orgId, subjectType: 'user', subjectId: reportingUserId!, reason }),
+            onCancel: () => setReportingUserId(null),
+            onSubmit: (userId, reason) => userReport.mutate({ orgId, subjectType: 'user', subjectId: userId, reason }),
             loading: userReport.isPending,
             error: userReport.error,
             done: userReport.isSuccess,
