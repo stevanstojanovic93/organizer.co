@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Redirect, useLocalSearchParams } from 'expo-router';
-import { ScrollView, View } from 'react-native';
+import { Link, Redirect, useLocalSearchParams } from 'expo-router';
+import { View } from 'react-native';
 import * as Linking from 'expo-linking';
 import { useTranslation } from 'react-i18next';
 
-import { Ellipsis } from 'lucide-react-native';
+import { ChevronRight, Ellipsis } from 'lucide-react-native';
 
 import { Badge, Button, Card, Input, palette, Text } from '@organizer/ui';
 import { AnchoredMenu } from '@/components/anchored-menu';
@@ -58,10 +58,11 @@ function ErrorText({ error }: { error: unknown }) {
 
 export default function Admin() {
   const { t } = useTranslation(['settings']);
-  const { organizationId } = useLocalSearchParams<{ organizationId?: string }>();
+  const { organizationId, section: sectionParam } = useLocalSearchParams<{ organizationId?: string; section?: string }>();
+  const { scheme } = useTheme();
+  const section = sections.find((item) => item === sectionParam);
   const org = useMyOrg();
   const superowner = useSuperowner();
-  const [section, setSection] = useState<Section>('members');
 
   if (org.isLoading || (organizationId && superowner.isLoading)) return <LoadingScreen />;
   const platformAccess = !!organizationId && superowner.data === true;
@@ -72,22 +73,28 @@ export default function Admin() {
 
   return (
     <Screen
+      key={section ?? 'overview'}
       header={
-        <>
-          <SubHeader title={t('settings:admin.title')} fallback={platformAccess ? '/platform' : '/profile'} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <ChoiceDropdown
-              fitContent
-              label={t('settings:admin.title')}
-              options={sections.map((s) => ({ value: s, label: t(`settings:admin.sections.${s}`) }))}
-              value={section}
-              onChange={(v) => setSection(v ?? 'members')}
-              required
-            />
-          </ScrollView>
-        </>
+        <SubHeader
+          title={section ? t(`settings:admin.sections.${section}`) : t('settings:admin.title')}
+          fallback={section
+            ? { pathname: '/(app)/admin', params: { organizationId } }
+            : platformAccess ? '/platform' : '/profile'}
+        />
       }
     >
+      {!section ? (
+        <View className="gap-3">
+          {sections.map((item) => (
+            <Link key={item} push href={{ pathname: '/(app)/admin', params: { organizationId, section: item } }} asChild>
+              <Button variant="outline" className="h-auto min-h-14 justify-between rounded-lg px-4 py-3">
+                <Text wrapLongWords className="flex-1">{t(`settings:admin.sections.${item}`)}</Text>
+                <ChevronRight size={20} color={palette[scheme].foreground} />
+              </Button>
+            </Link>
+          ))}
+        </View>
+      ) : null}
       {section === 'members' ? <Members orgId={orgId} isOwner={isOwner} /> : null}
       {section === 'invites' ? <Invites orgId={orgId} isOwner={isOwner} /> : null}
       {section === 'offices' ? <Offices orgId={orgId} /> : null}
@@ -235,12 +242,16 @@ function Invites({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
 
   return (
     <>
-      <Card>
-        <Text variant="label">{t('settings:admin.inviteEmail')}</Text>
-        <Input value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" aria-label={t('settings:admin.inviteEmail')} />
-        <Text variant="label">{t('settings:admin.inviteRole')}</Text>
-        <ChoiceDropdown label={t('settings:admin.inviteRole')} options={options} value={role} onChange={(v) => setRole(v ?? 'member')} required />
-        <ErrorText error={create.error} />
+      <Card className="gap-6">
+        <View className="gap-2">
+          <Text variant="label">{t('settings:admin.inviteEmail')}</Text>
+          <Input value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" aria-label={t('settings:admin.inviteEmail')} />
+        </View>
+        <View className="gap-2">
+          <Text variant="label">{t('settings:admin.inviteRole')}</Text>
+          <ChoiceDropdown label={t('settings:admin.inviteRole')} options={options} value={role} onChange={(v) => setRole(v ?? 'member')} required />
+          <ErrorText error={create.error} />
+        </View>
         <Button
           disabled={!/^\S+@\S+\.\S+$/.test(email.trim())}
           loading={create.isPending}
@@ -261,7 +272,8 @@ function Invites({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
         </Button>
         {link ? (
           <View className="gap-1 rounded-lg bg-muted p-3">
-            <Text variant="small">{t('settings:admin.inviteLink', { email: link.email })}</Text>
+            <Text variant="small" wrapLongWords>{t('settings:admin.inviteLink', { email: link.email })}</Text>
+            <Text variant="small">{t('settings:admin.inviteLinkExpiry')}</Text>
             <Text selectable wrapLongWords className="text-sm web:[overflow-wrap:anywhere]">
               {link.url}
             </Text>
