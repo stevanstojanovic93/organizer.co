@@ -65,9 +65,12 @@ export default function ActivityScreen() {
 
   const { activity: a, me } = data;
   const definition = savedActivityTypeDefinitions.find((d) => d.key === data.typeKey);
-  const going = data.participants.filter((p) => p.status === 'going');
-  const waitlisted = data.participants.filter((p) => p.status === 'waitlisted');
-  const requested = data.participants.filter((p) => p.status === 'requested');
+  const participants = [...data.participants].sort(
+    (first, second) => Number(second.userId === me.userId) - Number(first.userId === me.userId),
+  );
+  const going = participants.filter((p) => p.status === 'going');
+  const waitlisted = participants.filter((p) => p.status === 'waitlisted');
+  const requested = participants.filter((p) => p.status === 'requested');
   const mainHost = data.hosts.find((h) => h.role === 'host');
   const closed = a.status === 'cancelled' || a.status === 'completed';
   const canInvite = !closed && (me.isHost || (a.visibility === 'invite' && me.isInvited));
