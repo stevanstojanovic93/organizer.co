@@ -14,20 +14,21 @@ type Selection<T> =
 
 export function ChoiceDropdown<T extends ChoiceValue>(props: Selection<T> & {
   label: string;
+  fitContent?: boolean;
   options: { value: T; label: string }[];
   emptyLabel?: string;
   placeholder?: string;
   loading?: boolean;
   errorMessage?: string;
 }) {
-  const { label, options, emptyLabel, placeholder, loading, errorMessage } = props;
+  const { label, options, emptyLabel, placeholder, loading, errorMessage, fitContent } = props;
   const { t } = useTranslation('common');
   const isSelected = (value: T) => props.multiple ? props.value.includes(value) : props.value === value;
   const summary = options.filter(({ value }) => isSelected(value)).map((option) => option.label).join(', ') || placeholder || label;
   const { scheme } = useTheme();
 
   return (
-    <AnchoredMenu renderTrigger={({ open, onPress }) => (
+    <AnchoredMenu fitContent={fitContent} renderTrigger={({ open, onPress }) => (
       <Button
         variant="outline"
         className="h-auto min-h-11 justify-between py-2"
@@ -64,8 +65,8 @@ export function ChoiceDropdown<T extends ChoiceValue>(props: Selection<T> & {
                   }
                 }}
               >
-                <Text wrapLongWords className="flex-1">{option.label}</Text>
-                {selected ? <Check size={18} color={palette[scheme].foreground} /> : null}
+                <Text wrapLongWords className={fitContent ? "shrink" : "flex-1"}>{option.label}</Text>
+                {selected ? <Check size={18} color={palette[scheme].foreground} /> : fitContent ? <View className="w-[18px]" /> : null}
               </Pressable>
             );
           })}

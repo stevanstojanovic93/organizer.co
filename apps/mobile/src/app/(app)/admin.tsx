@@ -4,9 +4,12 @@ import { ScrollView, View } from 'react-native';
 import * as Linking from 'expo-linking';
 import { useTranslation } from 'react-i18next';
 
-import { Badge, Button, Card, Input, Text } from '@organizer/ui';
+import { ArrowLeft, ChevronRight, Ellipsis } from 'lucide-react-native';
+
+import { Badge, Button, Card, Input, palette, Text } from '@organizer/ui';
+import { AnchoredMenu } from '@/components/anchored-menu';
 import { ChoiceDropdown } from '@/components/choice-dropdown';
-import { ConfirmButton } from '@/components/confirm-button';
+import { ConfirmButton, ConfirmDialog } from '@/components/confirm-button';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SubHeader } from '@/components/main-screen';
 import { Screen } from '@/components/screen';
@@ -38,6 +41,7 @@ import { formatDateTime } from '@/lib/format';
 import { useMyOrg } from '@/lib/org';
 import { useSuperowner } from '@/lib/platform';
 import { useAuth } from '@/providers/auth-provider';
+import { useTheme } from '@/providers/theme-provider';
 
 type Section = 'members' | 'invites' | 'offices' | 'domains' | 'types' | 'plan' | 'audit';
 const sections: Section[] = ['members', 'invites', 'offices', 'domains', 'types', 'plan', 'audit'];
@@ -73,6 +77,7 @@ export default function Admin() {
           <SubHeader title={t('settings:admin.title')} fallback={platformAccess ? '/platform' : '/profile'} />
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <ChoiceDropdown
+              fitContent
               label={t('settings:admin.title')}
               options={sections.map((s) => ({ value: s, label: t(`settings:admin.sections.${s}`) }))}
               value={section}
@@ -104,13 +109,15 @@ function roleOptions(isOwner: boolean, t: (k: string) => string, forInvitation =
 }
 
 function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
-  const { t } = useTranslation(['settings']);
+  const { t } = useTranslation(['settings', 'common', 'tribes']);
   const { session } = useAuth();
   const members = useAdminMembers(orgId);
   const setRole = useSetMemberRole(orgId);
   const remove = useRemoveMember(orgId);
   const setStatus = useSetMemberStatus(orgId);
-  const [open, setOpen] = useState<string | null>(null);
+  const { scheme } = useTheme();
+  const [showRoles, setShowRoles] = useState(false);
+  const [confirmation, setConfirmation] = useState<{ message?: string; onConfirm: () => void } | null>(null);
 
   const canManage = (m: AdminMember) => m.userId !== session?.user.id && (isOwner || (m.role !== 'owner' && m.role !== 'admin'));
 
@@ -133,38 +140,95 @@ function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
               </Badge>
             ) : null}
             {canManage(m) ? (
-              <Button size="sm" variant="ghost" onPress={() => setOpen(open === m.userId ? null : m.userId)}>
-                <Text>…</Text>
-              </Button>
+              <AnchoredMenu
+                menuWidth={260}
+                renderTrigger={({ open, onPress }) => (
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label={t('tribes:memberActions', { name: m.displayName })}
+                    aria-expanded={open}
+                    onPress={() => {
+                      setShowRoles(false);
+                      onPress();
+                    }}
+                  >
+                    <Ellipsis size={20} color={palette[scheme].foreground} />
+                  </Button>
+                )}
+              >
+                {(closeMenu) => showRoles ? (
+                  <View className="gap-1">
+                    <Button variant="ghost" className="justify-start" aria-label={t('common:actions.back')} onPress={() => setShowRoles(false)}>
+                      <ArrowLeft size={18} color={palette[scheme].foreground} />
+                      <Text>{t('settings:admin.changeRole')}</Text>
+                    </Button>
+                    <View role="radiogroup" aria-label={t('settings:admin.changeRole')}>
+                      {roleOptions(isOwner, t).map(({ value, label }) => (
+                        <Button
+                          key={value}
+                          role="radio"
+                          aria-checked={value === m.role}
+                          variant={value === m.role ? 'secondary' : 'ghost'}
+                          className="justify-start"
+                          onPress={() => {
+                            closeMenu();
+                            if (value !== m.role) setRole.mutate({ userId: m.userId, role: value });
+                          }}
+                        >
+                          <Text>{label}</Text>
+                        </Button>
+                      ))}
+                    </View>
+                  </View>
+                ) : (
+                  <View className="gap-1">
+                    <Button variant="ghost" className="justify-between" onPress={() => setShowRoles(true)}>
+                      <Text>{t('settings:admin.changeRole')}</Text>
+                      <ChevronRight size={18} color={palette[scheme].foreground} />
+                    </Button>
+                    {m.status === 'active' ? (
+                      <Button variant="destructiveOutline" onPress={() => {
+                        closeMenu();
+                        setConfirmation({
+                          message: t('settings:admin.suspendHint'),
+                          onConfirm: () => setStatus.mutate({ userId: m.userId, status: 'suspended' }),
+                        });
+                      }}>
+                        <Text>{t('settings:admin.suspend')}</Text>
+                      </Button>
+                    ) : null}
+                    {m.status === 'suspended' ? (
+                      <Button variant="outline" onPress={() => {
+                        closeMenu();
+                        setStatus.mutate({ userId: m.userId, status: 'active' });
+                      }}>
+                        <Text>{t('settings:admin.restore')}</Text>
+                      </Button>
+                    ) : null}
+                    <Button variant="destructiveOutline" onPress={() => {
+                      closeMenu();
+                      setConfirmation({ onConfirm: () => remove.mutate(m.userId) });
+                    }}>
+                      <Text wrapLongWords>{t('settings:admin.removeMember')}</Text>
+                    </Button>
+                  </View>
+                )}
+              </AnchoredMenu>
             ) : null}
           </View>
-          {open === m.userId ? (
-            <View className="gap-2">
-              <Text variant="label">{t('settings:admin.changeRole')}</Text>
-              <ChoiceDropdown
-                label={t('settings:admin.changeRole')}
-                options={roleOptions(isOwner, t)}
-                value={m.role}
-                onChange={(role) => role && role !== m.role && setRole.mutate({ userId: m.userId, role })}
-                required
-              />
-              {m.status === 'active' ? (
-                <ConfirmButton size="sm" message={t('settings:admin.suspendHint')} onConfirm={() => setStatus.mutate({ userId: m.userId, status: 'suspended' })}>
-                  <Text>{t('settings:admin.suspend')}</Text>
-                </ConfirmButton>
-              ) : null}
-              {m.status === 'suspended' ? (
-                <Button size="sm" variant="outline" onPress={() => setStatus.mutate({ userId: m.userId, status: 'active' })}>
-                  <Text>{t('settings:admin.restore')}</Text>
-                </Button>
-              ) : null}
-              <ConfirmButton size="sm" onConfirm={() => remove.mutate(m.userId)}>
-                <Text>{t('settings:admin.removeMember')}</Text>
-              </ConfirmButton>
-            </View>
-          ) : null}
         </View>
       ))}
+      {confirmation ? (
+        <ConfirmDialog
+          message={confirmation.message}
+          onCancel={() => setConfirmation(null)}
+          onConfirm={() => {
+            setConfirmation(null);
+            confirmation.onConfirm();
+          }}
+        />
+      ) : null}
     </Card>
   );
 }
