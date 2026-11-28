@@ -336,17 +336,17 @@ function Members({
                   )}
                   renderFooter={(closeMenu) => (
                     <>
-                      <Button variant="destructiveOutline" className="justify-start" onPress={() => {
+                      <Button variant="destructiveOutline" onPress={() => {
                         closeMenu();
                         setConfirmation({ onConfirm: () => remove.mutate({ userId: m.userId, ban: false }) });
                       }}>
-                        <Text>{t('tribes:remove')}</Text>
+                        <Text className="text-center">{t('tribes:remove')}</Text>
                       </Button>
-                      <Button variant="destructiveOutline" className="justify-start" onPress={() => {
+                      <Button variant="destructiveOutline" onPress={() => {
                         closeMenu();
                         setConfirmation({ onConfirm: () => remove.mutate({ userId: m.userId, ban: true }) });
                       }}>
-                        <Text>{t('tribes:ban')}</Text>
+                        <Text className="text-center">{t('tribes:ban')}</Text>
                       </Button>
                     </>
                   )}
