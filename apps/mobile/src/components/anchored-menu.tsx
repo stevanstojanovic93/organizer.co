@@ -31,6 +31,9 @@ export function AnchoredMenu({ renderTrigger, children, menuWidth, fitContent, m
     ? Math.min(menuWidth, windowWidth - insets.left - insets.right - menuGap * 2)
     : anchor?.width;
 
+  const items = anchor ? children(closeMenu) : null;
+  const footer = anchor ? renderFooter?.(closeMenu) : null;
+
   return (
     <>
       <View ref={setTrigger} collapsable={false}>
@@ -60,10 +63,16 @@ export function AnchoredMenu({ renderTrigger, children, menuWidth, fitContent, m
                   : { top: anchorBottom + menuGap }),
               }}
             >
-              <ScrollView className="min-h-0 shrink" contentContainerClassName="p-1" keyboardShouldPersistTaps="handled">
-                {children(closeMenu)}
-              </ScrollView>
-              {renderFooter?.(closeMenu)}
+              {items != null ? (
+                <ScrollView className="min-h-0 shrink" contentContainerClassName="p-1" keyboardShouldPersistTaps="handled">
+                  {items}
+                </ScrollView>
+              ) : null}
+              {footer != null ? (
+                <View className={items != null ? 'gap-3 border-t border-border p-3' : 'gap-3 p-3'}>
+                  {footer}
+                </View>
+              ) : null}
             </View>
           </View>
         </Modal>

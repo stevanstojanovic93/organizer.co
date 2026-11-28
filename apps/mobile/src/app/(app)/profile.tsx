@@ -139,6 +139,15 @@ function Accounts({ email, name, avatarPath, onAdd }: {
           <UserAvatar userId={session?.user.id ?? ''} path={avatarPath} name={name || email} size={40} presenceSize={10} />
         </Button>
       )}
+      renderFooter={(closeMenu) => (
+        <Button variant="ghost" className="justify-start px-3" disabled={!!switching} onPress={() => {
+          closeMenu();
+          onAdd();
+        }}>
+          <Plus size={18} color={palette[scheme].foreground} />
+          <Text>{t('addAccount')}</Text>
+        </Button>
+      )}
     >
       {(closeMenu) => (
         <View className="gap-1">
@@ -156,15 +165,6 @@ function Accounts({ email, name, avatarPath, onAdd }: {
             </Button>
           ))}
           {error ? <Text role="alert" className="px-3 text-destructive">{t('accountError')}</Text> : null}
-          <View className="border-t border-border pt-1">
-            <Button variant="ghost" className="justify-start px-3" disabled={!!switching} onPress={() => {
-              closeMenu();
-              onAdd();
-            }}>
-              <Plus size={18} color={palette[scheme].foreground} />
-              <Text>{t('addAccount')}</Text>
-            </Button>
-          </View>
         </View>
       )}
     </AnchoredMenu>
