@@ -250,6 +250,7 @@ function Invites({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
   return (
     <>
       <Card className="gap-6">
+        <AdminCardTitle>{t('settings:admin.newInvite')}</AdminCardTitle>
         <View className="gap-2">
           <Text variant="label">{t('settings:admin.inviteEmail')}</Text>
           <Input value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" aria-label={t('settings:admin.inviteEmail')} />
