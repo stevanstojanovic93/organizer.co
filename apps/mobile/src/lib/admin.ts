@@ -14,7 +14,7 @@ async function ok<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<NonNu
   return (data ?? []) as NonNullable<T>;
 }
 
-function useOrgMutation<TVars>(keys: string[][], fn: (vars: TVars) => Promise<unknown>) {
+function useOrgMutation<TVars, TData>(keys: string[][], fn: (vars: TVars) => Promise<TData>) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
