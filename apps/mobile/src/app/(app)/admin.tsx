@@ -387,7 +387,7 @@ function Domains({ orgId }: { orgId: string }) {
   return (
     <>
       <Card className="gap-6">
-        <AdminCardTitle>{t('settings:admin.addDomain')}</AdminCardTitle>
+        <AdminCardTitle>{t('settings:admin.newDomain')}</AdminCardTitle>
         <ErrorText error={add.error} />
         <Input value={domain} onChangeText={setDomain} autoCapitalize="none" placeholder={t('settings:admin.domain')} aria-label={t('settings:admin.domain')} />
         <Button
