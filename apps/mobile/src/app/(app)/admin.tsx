@@ -47,6 +47,10 @@ import { useTheme } from '@/providers/theme-provider';
 type Section = 'members' | 'invites' | 'offices' | 'domains' | 'types' | 'plan' | 'audit';
 const sections: Section[] = ['members', 'invites', 'offices', 'domains', 'types', 'plan', 'audit'];
 
+function AdminCardTitle({ children }: { children: string }) {
+  return <Text variant="h3" className="border-b border-border pb-3">{children}</Text>;
+}
+
 function ErrorText({ error }: { error: unknown }) {
   const { t } = useTranslation(['errors']);
   if (!error) return null;
@@ -292,7 +296,7 @@ function Invites({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
         ) : null}
       </Card>
       <Card>
-        <Text variant="h3">{t('settings:admin.pendingInvites')}</Text>
+        <AdminCardTitle>{t('settings:admin.pendingInvites')}</AdminCardTitle>
         <ErrorText error={revoke.error} />
         <AdminList>
           {(invitations.data ?? []).map((i) => (
@@ -326,7 +330,7 @@ function Offices({ orgId }: { orgId: string }) {
   return (
     <>
       <Card className="gap-6">
-        <Text variant="h3">{t('settings:admin.addOffice')}</Text>
+        <AdminCardTitle>{t('settings:admin.addOffice')}</AdminCardTitle>
         <ErrorText error={add.error} />
         <View className="flex-row flex-wrap gap-6">
           <Input className="min-w-0 max-w-full grow basis-44" value={name} onChangeText={setName} placeholder={t('settings:admin.officeName')} aria-label={t('settings:admin.officeName')} />
@@ -382,7 +386,7 @@ function Domains({ orgId }: { orgId: string }) {
   return (
     <>
       <Card className="gap-6">
-        <Text variant="h3">{t('settings:admin.addDomain')}</Text>
+        <AdminCardTitle>{t('settings:admin.addDomain')}</AdminCardTitle>
         <ErrorText error={add.error} />
         <Input value={domain} onChangeText={setDomain} autoCapitalize="none" placeholder={t('settings:admin.domain')} aria-label={t('settings:admin.domain')} />
         <Button
@@ -394,7 +398,7 @@ function Domains({ orgId }: { orgId: string }) {
         </Button>
       </Card>
       <Card>
-        <Text variant="h3">{t('settings:admin.domainList')}</Text>
+        <AdminCardTitle>{t('settings:admin.domainList')}</AdminCardTitle>
         <ErrorText error={remove.error ?? verify.error} />
         <AdminList>
           {(domains.data ?? []).map((d) => (
