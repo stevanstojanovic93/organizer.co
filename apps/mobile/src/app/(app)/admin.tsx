@@ -394,7 +394,7 @@ function Domains({ orgId }: { orgId: string }) {
         </Button>
       </Card>
       <Card>
-        <Text variant="h3">{t('settings:admin.sections.domains')}</Text>
+        <Text variant="h3">{t('settings:admin.domainList')}</Text>
         <ErrorText error={remove.error ?? verify.error} />
         <AdminList>
           {(domains.data ?? []).map((d) => (

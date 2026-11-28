@@ -114,6 +114,7 @@
     "city": "City",
     "addOffice": "Add office",
     "domain": "Domain (e.g. company.com)",
+    "domainList": "Domain list",
     "addDomain": "Add domain",
     "verify": "Verify",
     "verified": "Verified",
