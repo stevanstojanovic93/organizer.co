@@ -214,7 +214,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
       ) : null}
 
       {!existing ? (
-        <Card>
+        <Card className="gap-6">
           <CoverPicker value={cover} onChange={setCover} disabled={mutation.isPending} />
           <Text variant="h3">{t('activities:create.chooseType')}</Text>
           {!definition ? <Text variant="muted">{t('activities:create.chooseTypeHint')}</Text> : null}
@@ -237,7 +237,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
 
       {definition ? (
         <>
-          <Card>
+          <Card className="gap-6">
             <Text variant="h3">{t('activities:create.basics')}</Text>
             {existing ? <CoverPicker value={cover} onChange={setCover} disabled={mutation.isPending} /> : null}
             {type.key === 'freeform' ? <Text variant="muted">{t('activityTypes:freeform.description')}</Text> : null}
@@ -261,7 +261,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
           </Card>
 
           {definition.uiSchema.fields.length ? (
-            <Card>
+            <Card className="gap-6">
               <Text variant="h3">{t('activities:create.typeSpecific', { type: type.name ?? t(`activityTypes:${type.key}.name`) })}</Text>
               <DetailsFields
                 definition={definition}
@@ -272,20 +272,22 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
             </Card>
           ) : null}
 
-          <Card>
+          <Card className="gap-6">
             <Text variant="h3">{t('activities:create.when')}</Text>
-            <Text variant="label">{t('activities:fields.startsAt')}</Text>
-            <DateTimeField
-              label={t('activities:fields.startsAt')}
-              value={startsAt}
-              invalid={!!errors.startsAt}
-              onChange={(d, valid) => {
-                setStartsAt(d);
-                setStartsValid(valid);
-              }}
-            />
-            {!startsAt && recurrence === 'none' ? <Text variant="muted">{t('activities:create.noTime')}</Text> : null}
-            {fieldError('startsAt')}
+            <View className="gap-2">
+              <Text variant="label">{t('activities:fields.startsAt')}</Text>
+              <DateTimeField
+                label={t('activities:fields.startsAt')}
+                value={startsAt}
+                invalid={!!errors.startsAt}
+                onChange={(d, valid) => {
+                  setStartsAt(d);
+                  setStartsValid(valid);
+                }}
+              />
+              {!startsAt && recurrence === 'none' ? <Text variant="muted">{t('activities:create.noTime')}</Text> : null}
+              {fieldError('startsAt')}
+            </View>
 
             <View className="gap-2">
               <Text variant="label">{t('activities:create.optionalEnd')}</Text>
@@ -303,15 +305,17 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
             </View>
 
             {!existing ? (
-              <View className="gap-2">
-                <Text variant="label">{t('activities:recurrence.label')}</Text>
-                <ChoiceDropdown
-                  label={t('activities:recurrence.label')}
-                  options={recurrenceModes.map((mode) => ({ value: mode, label: t(`activities:recurrence.${mode}`) }))}
-                  value={recurrence}
-                  onChange={(mode) => setRecurrence(mode ?? 'none')}
-                  required
-                />
+              <View className="gap-6">
+                <View className="gap-2">
+                  <Text variant="label">{t('activities:recurrence.label')}</Text>
+                  <ChoiceDropdown
+                    label={t('activities:recurrence.label')}
+                    options={recurrenceModes.map((mode) => ({ value: mode, label: t(`activities:recurrence.${mode}`) }))}
+                    value={recurrence}
+                    onChange={(mode) => setRecurrence(mode ?? 'none')}
+                    required
+                  />
+                </View>
                 {recurrence === 'weekdays' ? (
                   <ChoiceDropdown<number>
                     multiple
@@ -323,7 +327,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
                 ) : null}
                 {recurrence === 'weekdays' ? fieldError('weekdays') : null}
                 {recurrence !== 'none' ? (
-                  <>
+                  <View className="gap-2">
                     <Text variant="label">{t('activities:recurrence.count')}</Text>
                     <Input
                       aria-label={t('activities:recurrence.count')}
@@ -334,7 +338,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
                       invalid={!!errors.count}
                     />
                     {fieldError('count')}
-                  </>
+                  </View>
                 ) : null}
               </View>
             ) : null}
@@ -358,9 +362,9 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
             ) : null}
           </Card>
 
-          <Card>
+          <Card className="gap-6">
             <Text variant="h3">{t('activities:create.people')}</Text>
-            <View className="flex-row gap-3">
+            <View className="flex-row gap-6">
               <View className="flex-1 gap-2">
                 <Text variant="label">{t('activities:fields.minParticipants')}</Text>
                 <Input value={min} onChangeText={setMin} keyboardType="number-pad" placeholder={t('activities:create.optional')} invalid={!!errors.min} aria-label={t('activities:fields.minParticipants')} />
@@ -381,7 +385,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
             </View>
           </Card>
 
-          <Card>
+          <Card className="gap-6">
             <View className="flex-row items-center gap-3">
               <View accessible={false} className="h-9 w-9 items-center justify-center rounded-lg bg-muted">
                 <Users size={19} color={palette[scheme].foreground} />
@@ -414,7 +418,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
           </Card>
 
           {!existing && !tribeId ? (
-            <Card>
+            <Card className="gap-6">
               <Text variant="h3">{t('activities:create.privacy')}</Text>
               <ChoiceDropdown
                 label={t('activities:create.privacy')}

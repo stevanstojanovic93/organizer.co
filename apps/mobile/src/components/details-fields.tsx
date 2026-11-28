@@ -32,7 +32,7 @@ export function DetailsFields({
   const { t } = useTranslation(['activities', 'activityTypes']);
 
   return (
-    <View className="gap-4">
+    <View className="gap-6">
       {definition.uiSchema.fields.map((field) => {
         const label = t(nsKey(field.labelKey)) + (field.required ? ' *' : '');
         const error = errors[field.name];

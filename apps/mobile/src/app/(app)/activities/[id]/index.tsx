@@ -386,9 +386,9 @@ function Orders({ data }: { data: ActivityDetail }) {
       {total > 0 ? <Text variant="small">Σ {(total / 100).toFixed(0)} {data.orders[0]?.currency ?? 'RSD'}</Text> : null}
 
       {canOrder ? (
-        <View className="gap-2">
+        <View className="gap-6">
           <Input value={item} onChangeText={setItem} placeholder={t('activities:detail.orderItem')} aria-label={t('activities:detail.orderItem')} maxLength={200} />
-          <View className="flex-row flex-wrap gap-2">
+          <View className="flex-row flex-wrap gap-6">
             <Input className="min-w-0 grow basis-44" value={note} onChangeText={setNote} placeholder={t('activities:detail.orderNote')} aria-label={t('activities:detail.orderNote')} maxLength={300} />
             <Input className="min-w-0 grow basis-40" value={price} onChangeText={setPrice} keyboardType="number-pad" placeholder={t('activities:detail.orderPrice')} aria-label={t('activities:detail.orderPrice')} />
           </View>
