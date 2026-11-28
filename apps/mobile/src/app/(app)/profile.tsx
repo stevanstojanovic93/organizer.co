@@ -140,12 +140,14 @@ function Accounts({ email, name, avatarPath, onAdd }: {
         </Button>
       )}
       renderFooter={(closeMenu) => (
-        <Button variant="ghost" className="justify-start px-3" disabled={!!switching} onPress={() => {
+        <Button variant="ghost" className="relative px-10" disabled={!!switching} onPress={() => {
           closeMenu();
           onAdd();
         }}>
-          <Plus size={18} color={palette[scheme].foreground} />
-          <Text>{t('addAccount')}</Text>
+          <View className="absolute left-3" accessible={false}>
+            <Plus size={18} color={palette[scheme].foreground} />
+          </View>
+          <Text className="text-center">{t('addAccount')}</Text>
         </Button>
       )}
     >

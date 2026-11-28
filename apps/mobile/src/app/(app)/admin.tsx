@@ -181,7 +181,7 @@ function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
                       closeMenu();
                       setConfirmation({ onConfirm: () => remove.mutate(m.userId) });
                     }}>
-                      <Text wrapLongWords>{t('settings:admin.removeMember')}</Text>
+                      <Text wrapLongWords className="text-center">{t('settings:admin.removeMember')}</Text>
                     </Button>
                   </>
                 )}
