@@ -112,6 +112,7 @@
     "revoke": "Revoke",
     "officeName": "Office name",
     "city": "City",
+    "officeList": "Office list",
     "addOffice": "Add office",
     "domain": "Domain (e.g. company.com)",
     "domainList": "Domain list",
