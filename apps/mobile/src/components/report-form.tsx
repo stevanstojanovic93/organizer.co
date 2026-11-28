@@ -110,7 +110,16 @@ export function ReportForm({
           ) : (
             <>
               <Text variant="label">{t('common:report.reason')}</Text>
-              <Input value={reason} onChangeText={setReason} maxLength={500} aria-label={t('common:report.reason')} />
+              <Input
+                value={reason}
+                onChangeText={setReason}
+                multiline
+                numberOfLines={3}
+                textAlignVertical="top"
+                className="h-auto min-h-24 py-2 leading-6"
+                maxLength={500}
+                aria-label={t('common:report.reason')}
+              />
               {error ? (
                 <Text role="alert" className="text-sm text-destructive">
                   {t(errorMessageKey(error))}
