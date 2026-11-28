@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Input, Text } from '@organizer/ui';
@@ -55,7 +55,7 @@ export function ReportablePerson({
   );
 }
 
-/** Collapsed "Report" link that expands into a short reason form. */
+/** Shows a report reason form in a modal. */
 export function ReportForm({
   label,
   onSubmit,
@@ -75,31 +75,61 @@ export function ReportForm({
   const [open, setOpen] = useState(Boolean(onCancel));
   const [reason, setReason] = useState('');
 
-  if (done) return <Text variant="muted">{t('common:report.sent')}</Text>;
+  const close = () => {
+    if (loading) return;
+    setReason('');
+    if (onCancel) onCancel();
+    else setOpen(false);
+  };
+
   if (!open) {
-    return (
+    return done ? (
+      <Text variant="muted">{t('common:report.sent')}</Text>
+    ) : (
       <Button variant="ghost" size="sm" className="self-start" onPress={() => setOpen(true)}>
         <Text className="text-muted-foreground">{label}</Text>
       </Button>
     );
   }
+
   return (
-    <View className="gap-2">
-      <Text variant="label">{t('common:report.reason')}</Text>
-      <Input value={reason} onChangeText={setReason} maxLength={500} aria-label={t('common:report.reason')} />
-      {error ? (
-        <Text role="alert" className="text-sm text-destructive">
-          {t(errorMessageKey(error))}
-        </Text>
-      ) : null}
-      <View className="flex-row gap-2">
-        <Button className="flex-1" disabled={!reason.trim()} loading={loading} onPress={() => onSubmit(reason)}>
-          <Text>{t('common:report.send')}</Text>
-        </Button>
-        <Button className="flex-1" variant="outline" onPress={onCancel ?? (() => setOpen(false))}>
-          <Text>{t('common:actions.cancel')}</Text>
-        </Button>
-      </View>
-    </View>
+    <Modal visible transparent animationType="fade" onRequestClose={close}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        className="flex-1 items-center justify-center bg-black/50 p-5"
+      >
+        <View
+          role="dialog"
+          aria-label={label}
+          accessibilityViewIsModal
+          className="w-full max-w-sm gap-3 rounded-xl border border-border bg-card p-5 shadow-lg"
+        >
+          <Text variant="h3">{label}</Text>
+          {done ? (
+            <Text accessibilityLiveRegion="polite">{t('common:report.sent')}</Text>
+          ) : (
+            <>
+              <Text variant="label">{t('common:report.reason')}</Text>
+              <Input value={reason} onChangeText={setReason} maxLength={500} aria-label={t('common:report.reason')} />
+              {error ? (
+                <Text role="alert" className="text-sm text-destructive">
+                  {t(errorMessageKey(error))}
+                </Text>
+              ) : null}
+            </>
+          )}
+          <View className="flex-row flex-wrap justify-end gap-2">
+            <Button variant="outline" disabled={loading} onPress={close}>
+              <Text>{t(done ? 'common:actions.done' : 'common:actions.cancel')}</Text>
+            </Button>
+            {done ? null : (
+              <Button disabled={!reason.trim()} loading={loading} onPress={() => onSubmit(reason)}>
+                <Text>{t('common:report.send')}</Text>
+              </Button>
+            )}
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
   );
 }
