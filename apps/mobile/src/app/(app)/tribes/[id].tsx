@@ -334,25 +334,8 @@ function Members({
                       <Ellipsis size={20} color={palette[scheme].foreground} />
                     </Button>
                   )}
-                >
-                  {(closeMenu) => (
-                    <View className="gap-1">
-                      {isLeader ? (
-                        <>
-                          <Button variant="ghost" className="justify-start" onPress={() => {
-                            closeMenu();
-                            setRole.mutate({ userId: m.userId, role: m.role === 'moderator' ? 'member' : 'moderator' });
-                          }}>
-                            <Text>{m.role === 'moderator' ? t('tribes:makeMember') : t('tribes:makeModerator')}</Text>
-                          </Button>
-                          <Button variant="ghost" className="justify-start" onPress={() => {
-                            closeMenu();
-                            setConfirmation({ variant: 'outline', onConfirm: () => transfer.mutate(m.userId) });
-                          }}>
-                            <Text>{t('tribes:makeLeader')}</Text>
-                          </Button>
-                        </>
-                      ) : null}
+                  renderFooter={(closeMenu) => (
+                    <>
                       <Button variant="destructiveOutline" className="justify-start" onPress={() => {
                         closeMenu();
                         setConfirmation({ onConfirm: () => remove.mutate({ userId: m.userId, ban: false }) });
@@ -365,8 +348,25 @@ function Members({
                       }}>
                         <Text>{t('tribes:ban')}</Text>
                       </Button>
-                    </View>
+                    </>
                   )}
+                >
+                  {(closeMenu) => isLeader ? (
+                    <View className="gap-1">
+                      <Button variant="ghost" className="justify-start" onPress={() => {
+                        closeMenu();
+                        setRole.mutate({ userId: m.userId, role: m.role === 'moderator' ? 'member' : 'moderator' });
+                      }}>
+                        <Text>{m.role === 'moderator' ? t('tribes:makeMember') : t('tribes:makeModerator')}</Text>
+                      </Button>
+                      <Button variant="ghost" className="justify-start" onPress={() => {
+                        closeMenu();
+                        setConfirmation({ variant: 'outline', onConfirm: () => transfer.mutate(m.userId) });
+                      }}>
+                        <Text>{t('tribes:makeLeader')}</Text>
+                      </Button>
+                    </View>
+                  ) : null}
                 </AnchoredMenu>
               ) : null}
             </View>

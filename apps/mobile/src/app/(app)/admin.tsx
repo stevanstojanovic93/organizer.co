@@ -156,6 +156,35 @@ function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
                     <Ellipsis size={20} color={palette[scheme].foreground} />
                   </Button>
                 )}
+                renderFooter={(closeMenu) => showRoles ? null : (
+                  <>
+                    {m.status === 'active' ? (
+                      <Button variant="destructiveOutline" onPress={() => {
+                        closeMenu();
+                        setConfirmation({
+                          message: t('settings:admin.suspendHint'),
+                          onConfirm: () => setStatus.mutate({ userId: m.userId, status: 'suspended' }),
+                        });
+                      }}>
+                        <Text>{t('settings:admin.suspend')}</Text>
+                      </Button>
+                    ) : null}
+                    {m.status === 'suspended' ? (
+                      <Button variant="outline" onPress={() => {
+                        closeMenu();
+                        setStatus.mutate({ userId: m.userId, status: 'active' });
+                      }}>
+                        <Text>{t('settings:admin.restore')}</Text>
+                      </Button>
+                    ) : null}
+                    <Button variant="destructiveOutline" onPress={() => {
+                      closeMenu();
+                      setConfirmation({ onConfirm: () => remove.mutate(m.userId) });
+                    }}>
+                      <Text wrapLongWords>{t('settings:admin.removeMember')}</Text>
+                    </Button>
+                  </>
+                )}
               >
                 {(closeMenu) => showRoles ? (
                   <View className="gap-1">
@@ -186,31 +215,6 @@ function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
                     <Button variant="ghost" className="justify-between" onPress={() => setShowRoles(true)}>
                       <Text>{t('settings:admin.changeRole')}</Text>
                       <ChevronRight size={18} color={palette[scheme].foreground} />
-                    </Button>
-                    {m.status === 'active' ? (
-                      <Button variant="destructiveOutline" onPress={() => {
-                        closeMenu();
-                        setConfirmation({
-                          message: t('settings:admin.suspendHint'),
-                          onConfirm: () => setStatus.mutate({ userId: m.userId, status: 'suspended' }),
-                        });
-                      }}>
-                        <Text>{t('settings:admin.suspend')}</Text>
-                      </Button>
-                    ) : null}
-                    {m.status === 'suspended' ? (
-                      <Button variant="outline" onPress={() => {
-                        closeMenu();
-                        setStatus.mutate({ userId: m.userId, status: 'active' });
-                      }}>
-                        <Text>{t('settings:admin.restore')}</Text>
-                      </Button>
-                    ) : null}
-                    <Button variant="destructiveOutline" onPress={() => {
-                      closeMenu();
-                      setConfirmation({ onConfirm: () => remove.mutate(m.userId) });
-                    }}>
-                      <Text wrapLongWords>{t('settings:admin.removeMember')}</Text>
                     </Button>
                   </View>
                 )}
