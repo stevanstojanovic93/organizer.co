@@ -330,7 +330,7 @@ function Offices({ orgId }: { orgId: string }) {
   return (
     <>
       <Card className="gap-6">
-        <AdminCardTitle>{t('settings:admin.addOffice')}</AdminCardTitle>
+        <AdminCardTitle>{t('settings:admin.newOffice')}</AdminCardTitle>
         <ErrorText error={add.error} />
         <View className="flex-row flex-wrap gap-6">
           <Input className="min-w-0 max-w-full grow basis-44" value={name} onChangeText={setName} placeholder={t('settings:admin.officeName')} aria-label={t('settings:admin.officeName')} />
