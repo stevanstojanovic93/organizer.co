@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Card, Input, Text } from '@organizer/ui';
-import { ChoiceChips } from '@/components/choice-chips';
+import { ChoiceDropdown } from '@/components/choice-dropdown';
 import { SubHeader } from '@/components/main-screen';
 import { Screen } from '@/components/screen';
 import { useProposeActivityType } from '@/lib/activities';
@@ -44,7 +44,7 @@ export default function ProposeActivityType() {
             <Input value={description} onChangeText={setDescription} maxLength={300} aria-label={t('activities:fields.description')} />
           </View>
           <Text variant="label">{t('activities:propose.orders')}</Text>
-          <ChoiceChips
+          <ChoiceDropdown
             label={t('activities:propose.orders')}
             options={[
               { value: true, label: t('common:yes') },

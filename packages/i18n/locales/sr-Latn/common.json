@@ -1,4 +1,6 @@
 {
+  "selectedMembers": "Izabrane osobe",
+  "noOptions": "Nema dostupnih opcija",
   "presence": {
     "online": "Na mreži",
     "offline": "Van mreže"
@@ -9,11 +11,14 @@
     "cancel": "Otkaži",
     "confirm": "Potvrdi",
     "edit": "Izmeni",
+    "copyActivity": "Kopiraj aktivnost",
+    "addActivity": "Dodaj aktivnost",
     "delete": "Obriši",
     "back": "Nazad",
     "retry": "Pokušaj ponovo",
     "done": "Gotovo",
     "join": "Ulazim",
+    "invite": "Pozovi",
     "leave": "Napusti",
     "create": "Napravi",
     "report": "Prijavi"
@@ -43,7 +48,7 @@
     "activities": "Aktivnosti",
     "tribes": "Grupe",
     "inbox": "Obaveštenja",
-    "chats": "Četovi",
+    "chats": "Poruke",
     "profile": "Profil"
   },
   "report": {

@@ -20,7 +20,7 @@ export function ProfileLink() {
         aria-label={`${t('nav.profile')} · ${t(online ? 'presence.online' : 'presence.offline')}`}
         className="rounded-full active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring"
       >
-        <UserAvatar userId={userId} path={profile.data?.profile?.avatar_path ?? null} size={44} presenceSize={10} />
+        <UserAvatar userId={userId} path={profile.data?.profile?.avatar_path ?? null} name={profile.data?.profile?.display_name || session?.user.email} size={44} presenceSize={10} />
       </Pressable>
     </Link>
   );

@@ -3,6 +3,7 @@
     "draft": "Nacrt",
     "published": "Otvoreno",
     "confirmed": "Igra se",
+    "lunchConfirmed": "Potvrđeno",
     "full": "Popunjeno",
     "cancelled": "Otkazano",
     "completed": "Završeno"
@@ -41,12 +42,19 @@
   "requestSent": "Zahtev je poslat. Domaćin odlučuje.",
   "confirmedBanner": "Igra se: dolazi {going} od {max}",
   "cancelConfirm": "Otkazati ovu aktivnost? Svi koji dolaze biće obavešteni.",
+  "schedule": {
+    "upcoming": "Zakazana aktivnost",
+    "active": "Aktivna"
+  },
   "create": {
+    "optionalEnd": "Završava se (opciono)",
+    "endHint": "Ako ostaviš ovo polje prazno, aktivnost ostaje dok je neko ručno ne obriše.",
+    "endBeforeStart": "Vreme završetka mora biti isto kao vreme početka ili kasnije.",
     "title": "Nova aktivnost",
     "chooseType": "Izaberi vrstu aktivnosti",
     "details": "Detalji",
     "when": "Kada",
-    "noTime": "Ostavi datum i vreme prazne ako termin još nije dogovoren.",
+    "noTime": "Ostavi vreme početka prazno ako još nije dogovoreno.",
     "where": "Gde",
     "locationKind": {
       "office": "Kancelarija",
@@ -75,6 +83,11 @@
     "basics": "Opis aktivnosti"
   },
   "detail": {
+    "name": "Naziv aktivnosti",
+    "statusLabel": "Status aktivnosti",
+    "isTakingPlace": "Aktivnost se održava?",
+    "title": "Aktivnost",
+    "endsAt": "Završava se {date}",
     "hostedBy": "Organizuje {name}",
     "going": "Idu",
     "waitlist": "Lista čekanja",
@@ -82,6 +95,10 @@
     "invited": "Pozvani",
     "accept": "Prihvati",
     "decline": "Odbij",
+    "participantsTitle": "Učesnici",
+    "revokeInvite": "Povuci poziv za {name}",
+    "confirmRevokeInvite": "Želiš li da povučeš poziv za {name}?",
+    "invitations": "Pozivnice",
     "inviteMore": "Pozovi još",
     "sendInvites": "Pozovi {count, plural, one {# osobu} few {# osobe} other {# osoba}}",
     "orders": "Porudžbine",
@@ -100,6 +117,7 @@
     "private": "Privatno"
   },
   "feed": {
+    "imGoing": "Dolazim",
     "later": "Kasnije",
     "noDate": "Bez tačnog vremena",
     "private": "Privatno",
@@ -109,9 +127,10 @@
     "title": "Izmeni aktivnost",
     "saved": "Izmene sačuvane",
     "delete": "Obriši aktivnost",
-    "coHosts": "Suorganizatori",
-    "addCoHost": "Dodaj suorganizatora",
-    "removeCoHost": "Ukloni"
+    "coHosts": "Tim organizatora",
+    "mainOrganizer": "Glavni organizator",
+    "addCoHost": "Dodaj organizatore",
+    "removeCoHost": "Ukloni osobu {name} iz tima organizatora"
   },
   "chat": "Chat",
   "tribe": "Grupa",
@@ -135,6 +154,7 @@
     "privateHint": "Učesnike možeš pozvati u novu aktivnost nakon objavljivanja."
   },
   "recurrence": {
+    "chooseDays": "Izaberi dane",
     "label": "Ponavljanje",
     "none": "Bez ponavljanja",
     "daily": "Dnevno",

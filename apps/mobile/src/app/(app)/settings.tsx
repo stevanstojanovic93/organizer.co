@@ -9,12 +9,12 @@ import { SegmentedControl } from '@/components/segmented-control';
 import { setLocale } from '@/lib/i18n';
 import { openBugReport } from '@/lib/sentry';
 import { WebInstallSettings } from '@/components/web-install';
-import { WebPushSettings } from '@/components/web-push-settings';
-import { signOut } from '@/lib/web-push';
+import { PushSettings } from '@/components/push-settings';
+import { SignOutButton } from '@/components/sign-out-button';
 import { useTheme, type ThemePreference } from '@/providers/theme-provider';
 
 export default function SettingsScreen() {
-  const { t, i18n } = useTranslation(['settings', 'common', 'auth']);
+  const { t, i18n } = useTranslation(['settings', 'common']);
   const { preference, setPreference } = useTheme();
 
   return (
@@ -59,12 +59,10 @@ export default function SettingsScreen() {
       </Card>
 
       <WebInstallSettings />
-      <WebPushSettings />
+      <PushSettings />
       <CreateOrganizationCard />
 
-      <Button variant="destructive" onPress={() => void signOut()}>
-        <Text>{t('auth:signOut')}</Text>
-      </Button>
+      <SignOutButton variant="destructive" />
     </Screen>
   );
 }

@@ -22,6 +22,10 @@
   --muted-foreground: 38 6% 35%;
   --accent: 38 28% 81%;
   --accent-foreground: 210 4% 18%;
+  --feature: 151 24% 85%;
+  --feature-foreground: 158 27% 26%;
+  --glass-opacity: 0.78;
+  --glass-blur: 24px;
   --destructive: 4 76% 40%;
   --destructive-foreground: 38 34% 86%;
   --border: 38 24% 75%;
@@ -45,9 +49,18 @@
   --muted-foreground: 37 13% 66%;
   --accent: 210 5% 25%;
   --accent-foreground: 38 34% 86%;
+  --feature: 158 19% 23%;
+  --feature-foreground: 153 38% 78%;
   --destructive: 4 92% 69%;
   --destructive-foreground: 210 4% 18%;
   --border: 214 5% 30%;
   --input: 214 5% 30%;
   --ring: 38 34% 86%;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-opacity: 1;
+    --glass-blur: 0px;
+  }
 }

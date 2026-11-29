@@ -1,15 +1,17 @@
 # Organizer.co — User Roles and Flows
 
-As of 2026-11-19. Source of truth: `supabase/migrations/20261117000008_rls.sql` (who can read and write what) and `supabase/migrations/20261117000009_rpc.sql` (every state change).
+Reviewed against the app routes and database migrations on 2026-11-24. The app calls interest groups **Groups**. The routes and database use `tribe`.
+
+[Permissions](#permission-matrix) · [Onboarding](#onboarding-and-sign-in) · [Activities](#member-flows) · [Chat and Inbox](#chat-and-inbox) · [Private activities](#private-activities) · [Hosting](#host-flows) · [Groups](#tribe-flows) · [Administration](#moderator-admin-and-owner-flows) · [Screen map](#screen-map) · [Local walkthrough](#try-the-flows-locally)
 
 ## Overview
 
-A person's rights come from three independent layers: their **organization role**, their **tribe role** in each tribe, and their **activity role** in each activity. The database enforces every rule below (Postgres row-level security plus RPC functions). The app today only has sign-in, an empty home screen and settings, so most flows exist only in the backend so far (see [Built vs. not yet built](#built-vs-not-yet-built)).
+Organization, group, and activity memberships grant different permissions. The database enforces access through row-level security and database functions. The [screen map](#screen-map) lists where users perform each flow, and [backend capabilities](#backend-capabilities) lists additional controls.
 
 | Layer | Roles (highest first) | How you get it |
 | --- | --- | --- |
 | Organization | owner, admin, moderator, member, guest | Creating the org (owner), email-domain auto-join (member), an invitation (any role except owner), or an admin/owner changing your role |
-| Organization status | active, pending, suspended | Only `active` grants anything; `pending` waits for moderator approval when the org requires it |
+| Organization status | active, pending, suspended | Organization access requires an active membership. A pending membership waits for moderator approval |
 | Tribe | leader, moderator, member | Creating the tribe (leader), joining it, or the leader promoting you |
 | Tribe status | active, requested, declined, banned | Set by joining, and by leader/moderator decisions |
 | Activity | host, co-host, participant | Creating the activity (host), the host adding you (co-host), or joining it |
@@ -42,7 +44,8 @@ Each organization role includes everything to its left, except where a cell says
 | Approve pending members | no | no | yes | yes | yes |
 | Handle reports (actioned / dismissed) | no | no | yes | yes | yes |
 | Delete a reported message | no | no | yes | yes | yes |
-| Remove a reported activity | no | no | yes | yes | yes |
+| Remove a reported activity or archive a reported group | no | no | yes | yes | yes |
+| Suspend or restore members | no | no | no | guests, members, moderators | other members of any role |
 | Invite people by email | no | no | no | yes (any role but owner) | yes (any role but owner) |
 | Change roles to member / moderator / guest | no | no | no | yes, but not of admins or owners | yes |
 | Grant or change admin / owner | no | no | no | no | yes |
@@ -57,11 +60,10 @@ Roles inside a tribe or an activity apply on top of the org role:
 | Action | Tribe member | Tribe moderator | Tribe leader |
 | --- | --- | --- | --- |
 | Read and write tribe chat | yes | yes | yes |
-| Post an activity for the tribe | yes | yes | yes |
+| Post an activity for the group (full org members) | yes | yes | yes |
 | Accept or decline join requests | no | yes | yes |
 | Remove or ban a member | no | members only | anyone except the leader |
 | Delete own tribe chat message | yes | yes | yes |
-| Remove a reported tribe activity | no | yes | yes |
 | Promote / demote moderators | no | no | yes |
 | Edit tribe details, join policy, listing | no | no | yes |
 | Transfer leadership | no | no | yes |
@@ -81,38 +83,34 @@ Roles inside a tribe or an activity apply on top of the org role:
 
 ## Onboarding and sign-in
 
-Everyone signs in with an emailed magic link. Which organization they land in depends on their email domain or an invitation.
-
-**Sign-in (all roles)**
-
-1. Enter a work email on the sign-in screen and request the link.
-2. Open the email and tap the link. It returns to `/auth-callback`, which swaps the one-time code for a session.
-3. With a session, the app opens the home screen. Without one, every app route redirects to sign-in.
-4. Sign out from Settings.
+1. Enter your email and request the sign-in email.
+2. Enter the one-time code in the app, or open the email link in the same browser or app context that requested it. The code also works in installed web. The link goes through `/auth-callback`, which establishes the session and resumes the requested app route when present.
+3. The default screen is Activities for an active organization member and Groups for a user without one. Groups, Chats, Inbox, Profile, Settings, and invitation acceptance are available without an active organization.
+4. Use the account switcher in Profile to add or switch saved email accounts. Sign out from Settings.
 
 **First sign-in creates the account.** A profile is created automatically: the display name comes from the sign-up data or the part of the email before the @, and the language is English unless Serbian was requested.
 
-**Domain auto-join.** If the email domain (e.g. `transperfect.com`) is verified and set to auto-join for an organization:
+**Domain auto-join.** A verified auto-join domain enrolls accounts with a matching email domain. Verification also enrolls existing accounts with that domain.
 
 - The person becomes a **member** with status `active` straight away, or
 - status `pending` if the org has `require_member_approval` turned on. A pending person gains access to the organization once a moderator approves them. Rejecting deletes the membership.
 
 **Invitation.** An admin or owner invites an email address with a role (member, moderator, admin or guest; never owner):
 
-1. The system creates a single-use link. Only a hash of the token is stored, and it expires after 7 days.
+1. Create a single-use link from **Profile → Administration → Invitations**. Copy the link or choose **Email the invitation**. The server stores the token hash and expires the link after seven days. Pending invitations can be revoked.
 2. The invitee signs in with that same email and accepts.
-3. They become `active` with the invited role. If they were already pending, they become active.
+3. A new membership becomes active with the invited role. An existing membership is activated with its existing role.
 4. Wrong email, expired or already-used link → "invitation is invalid or expired" or "sent to another email address".
 
-**No organization.** Signed-in users without an active organization land on Groups. Users with no memberships can create an organization from Groups or Settings. Creating an organization makes them its owner, and they can then create groups.
+**No organization.** Signed-in users without an active organization land on Groups. Users with no memberships can create an organization from Groups or Settings. Creating an organization makes them its owner on the Free plan, and they can then create groups. Organization names are reserved across the platform after normalizing case and whitespace.
 
 **Creating an organization.** Create an organization to become its owner. Add a domain and verify it using the DNS TXT record `organizer-verification=<token>` to enable domain enrollment.
 
-**Profile and membership.** Anyone can edit their own profile (name, avatar, language, time zone, theme, interests) and set their department and office in each org. The office must belong to that org.
+**Profile and settings.** Edit your display name and photo, and set your department and office in the selected organization. Profile also switches between active organizations and remembers the choice on the device. Settings offers language, appearance, problem reporting when configured, and browser push controls on supported devices.
 
 ## Member flows
 
-Full members post and join without anyone's approval. Guests can browse, chat where they belong and join tribes, but can't post or join activities.
+Full members can publish activities directly and join according to each activity’s policy. Guests can browse, join groups, and chat where they have conversation membership. The Activities feed shows visible open activities for the selected organization and the main host’s own drafts.
 
 **Which activities a person sees.** They must be an active member of the activity's org, and the activity must not be deleted. Then any one of these is enough:
 
@@ -125,22 +123,21 @@ Full members post and join without anyone's approval. Guests can browse, chat wh
 
 **Post an activity.**
 
-1. Choose an activity type: one of the four platform types (pikado, table tennis, food, break) or an approved custom type of the org.
-2. Fill in title (2–120 characters), description, schedule, location, capacity and join rules. The type-specific details must match that type's schema.
-3. Save as `draft` (only hosts and moderators see it) or `published`. A host can later publish a draft themselves.
-4. The poster automatically becomes **main host** and is counted as **going**. An activity chat is created with them in it.
+1. Select **Post an activity** from Activities or start from an organization group to use that group’s visibility.
+2. Choose Pikado, Table tennis, Food, Break, Freeform, or an active custom type. The form validates the type-specific fields. Retired types remain available on activities already created with them.
+3. Add a title, optional description and cover, start and end times as needed, a location, and participant limits. Choose a join policy and whether to use a waitlist. For a private post, select invitees.
+4. Publish. You become the main host, fill the first going spot, and enter the activity chat.
 
-Fields that shape every later case:
+| Field | App behavior |
+| --- | --- |
+| Visibility | Organization or Private from Activities. Posting from a group uses group visibility |
+| Schedule | A start time makes the schedule fixed. Leaving the start blank makes it open. An explicit end time controls expiration |
+| Capacity | Minimum of one, with defaults from the chosen type. An optional maximum must be at least the minimum |
+| Join policy | Open accepts eligible participants immediately when there is room. Approval sends a request to the hosts. A private post with open joining uses invite-only joining |
+| Waitlist | Controls direct joins at capacity. It defaults to on |
+| Repeat | Daily, weekly, monthly, or on selected weekdays. Repeating requires a start time and creates 2–52 separate activities |
 
-| Field | Options | Effect |
-| --- | --- | --- |
-| Visibility | organization, tribe, invite | Who can see it (above). `tribe` requires a tribe the poster belongs to |
-| Schedule | fixed (start time required), flexible, open | `fixed` needs a start; others can be agreed later |
-| Location | office, venue, online, tbd | `office` links one of the org's offices |
-| Min / max participants | min ≥ 1 (default 2), max optional, max ≥ min | Drives the confirmed and full states |
-| Join policy | open, approval, invite | open = instant; approval = host decides; invite = invited people only |
-| Waitlist | on (default) / off | When full: waitlist, or refuse joins |
-| Join deadline | optional time | No joins after it |
+**Repeat or copy.** A repeat publishes the chosen occurrences, including any invitations, in one transaction. Each occurrence has its own participants and chat. Use **Copy activity** on an activity you host to open a new, prefilled form. Editing affects the selected occurrence. [Occurrence tests](../supabase/tests/013_activity_occurrences_and_covers.test.sql)
 
 **Join an activity.** The checks run in this order and the first failing one wins:
 
@@ -170,23 +167,29 @@ stateDiagram-v2
     declined --> [*]: can request again
 ```
 
-Only people who are **going** are in the activity chat and see private details.
+Hosts and people **going** have access to activity chat and private details.
 
-An optional note goes with the join. Every host is notified ("joined" or "join request"). Joins lock the activity row, so two people can never take the last spot at once.
+Hosts are notified when someone joins or requests a spot. The database locks the activity during a join so simultaneous requests cannot claim the same spot.
 
-**Activity status updates itself** after every join, leave or decision: going ≥ max → `full`; going ≥ min → `confirmed`; otherwise `published`. A job every 15 minutes marks activities `completed` once they have ended (end time, or start + 3 hours) and deletes their private details.
+**Activity status updates itself** after every join, leave or decision: going ≥ max → `full`; going ≥ min → `confirmed`; otherwise `published`. An explicit end time removes the activity and its private details. An activity with no end time remains open until a host or moderation action closes it. Scheduled activities show a clock until they start and a green dot while active. Hosts and people going receive a reminder about five minutes before the start. Delivery to a device requires push to be enabled.
 
 **Leave an activity.** Going, waitlisted or requested → `left`. The earliest waitlisted people are promoted to going until the spots are full again, and each is notified. Leaving also removes them from the activity chat. The main host can't leave.
 
 **Re-joining.** Someone who left or was declined can join again; the same checks apply and they go to the back of any waitlist.
 
-**Chat.** One conversation per tribe and per activity. Members are added and removed automatically: active tribe members, and an activity's hosts plus everyone going (not waitlisted or requested). Members can send messages (max 4,000 characters, max 20 per minute), reply, edit their own messages, and delete their own messages. A deleted message leaves a placeholder. An outgoing message shows **Seen** once another member opens it. New messages notify members who are away from that chat. Opening the chat marks its displayed messages and corresponding notifications as read.
-
-**Food order activities.** Everyone going adds their own order (item, note, price, currency; default RSD), edits and deletes it. Everyone who can see the activity sees all orders. Hosts can delete any order.
+**Food order activities.** People going can add and delete their own orders in the app, with an optional note and price in RSD. Everyone who can see the activity sees all orders. Hosts can delete any order.
 
 **Reporting.** Any active member can report an activity, tribe or user (once each, with a reason), and any chat message in a conversation they belong to. Reporters see their own reports; moderators see all.
 
 **Custom activity type.** A full member proposes a type for their org. It starts `pending` and creates an approval for admins. The proposer is notified when it's approved or rejected.
+
+## Chat and Inbox
+
+- **Chats.** Browse account-wide conversations, or open a chat from its group or activity. Membership follows active group membership, activity hosting, or going status.
+- **Messages.** Send text and supported attachments, reply to messages, and edit or delete your own messages. Chat renders previews for supported links. Deleted messages leave placeholders that you can hide for yourself. Use the message menu to report a message or, in an organization chat, its author. The server allows up to 4,000 characters and 20 sends per minute.
+- **Receipts.** Outgoing delivery and seen indicators reflect other members’ delivery and read positions. A chat open in the foreground marks messages and corresponding notifications read through the latest loaded message.
+- **Dismiss a chat.** Dismissal hides it from your list and clears its chat notifications through the dismissal point. A later message can bring the conversation back.
+- **Inbox.** Open or mark notifications read and delete individual or selected entries. Chat notifications drive the Chats badge. Other notifications appear in Inbox. Opening an entry follows its destination when available.
 
 **Push notifications.** The `send-notification` Edge Function sends native (Expo) and browser pushes when a new notification row is inserted and the recipient has push enabled for that event. Grouped membership events send a push on the initial insert. Later events that update the same row refresh the in-app inbox.
 
@@ -205,11 +208,11 @@ An optional note goes with the join. Every host is notified ("joined" or "join r
 | Proposed activity type approved or rejected | Proposed type name and decision |
 | Activity or group reported | Reported activity or group name and a link to moderation |
 
-Chat text is shortened with an ellipsis only if the serialized push exceeds the provider’s payload limit. The complete message stays available in chat.
+Chat text is shortened with an ellipsis only if the serialized push exceeds the provider’s payload limit. The complete message stays available in chat. Browser push requires per-account opt-in. Native push requires notification permission in a signed build. Account switching unregisters the outgoing account’s device. [Browser setup](../README.md#browser-push-notifications) · [Native setup](../README.md#native-push)
 
 ## Private activities
 
-A private activity (visibility `invite`) is seen only by the people the host invites, and by the people they invite in turn. Decided 2026-11-20.
+Private activity visibility uses invitations, participation history, and the open-report exception for organization moderators. The table applies to a published activity.
 
 | Who | Sees it | Can invite others | Can revoke invites |
 | --- | --- | --- | --- |
@@ -222,14 +225,14 @@ A private activity (visibility `invite`) is seen only by the people the host inv
 **Create a private activity**
 
 1. Post an activity and set visibility to **Private**.
-2. Pick colleagues from a checkbox list of all active members of the organization (search, select several at once).
+2. Use the searchable picker to select at least one active colleague in the organization.
 3. Each invited person gets an `activity_invited` notification and sees the activity in their feed.
 
 **Invite more people.** Anyone already invited sees the same checkbox list and can add colleagues; people already invited are skipped. Only active members of the same organization can be invited.
 
 **Joining.** Invited people join like any other activity: capacity, waitlist, approval and deadline rules apply. With join policy `invite`, only invited people can join even if someone else can see the activity (for example a moderator reviewing a report).
 
-**Moderation.** Any participant can report a private activity. While the report is open, org moderators can see it and remove it; once handled, it is private again.
+**Moderation.** Any participant can report a private activity. While the report is open, org moderators can see it and remove it. Once closed, the normal private visibility rules apply.
 
 ## Host flows
 
@@ -242,15 +245,13 @@ The main host owns the activity's lifecycle; co-hosts help run it but can't canc
 - Decline → **declined**. The person keeps seeing the activity and can request again.
 - No pending request → "no pending request". The requester is notified either way.
 
-**Edit the activity** (host or co-host). Anything except organization, main host and type. Status can't be edited directly, except publishing your own draft. Moving it into a tribe requires being a member of that tribe; changed details are re-checked against the type's schema.
+**Edit the activity** (host or co-host). Update its title, description, cover, times, location, capacity, join policy, waitlist, or type-specific details on the detail screen’s edit form.
 
 **Invite colleagues** (host or co-host). Pick any active members of the org from a checkbox list (`invite_to_activity`); people already invited are skipped. Hosts can revoke any invite. See [Private activities](#private-activities).
 
-**Private details** (host or co-host). Store things like a home address. Only hosts and people **going** can read them. They are deleted automatically when the activity completes, is cancelled or removed.
+**Private details** (host or co-host). Fields marked private by the activity type, such as the address field on an existing Celebration activity, are visible to hosts and people going. The background job purges these details after expiration, cancellation, or deletion.
 
 **Co-hosts** (main host only). Add any active org member as co-host (they're notified) or remove one. A co-host joins the activity chat automatically and can leave the activity like anyone else.
-
-**Cancel** (main host only). Status becomes `cancelled` with an optional reason. Everyone going, waitlisted or requested is notified. A cancelled or completed activity can't be cancelled again or joined.
 
 **Delete** (main host only, any time). Soft-deletes the activity: it disappears for everyone and the audit log records it. Moderators can also delete it, but only after a report (see moderator flows); the host is then notified.
 
@@ -258,7 +259,11 @@ The main host owns the activity's lifecycle; co-hosts help run it but can't canc
 
 ## Tribe flows
 
-Tribes are interest groups inside an org. Any full member creates one without approval, and its leader decides who gets in.
+Open **Groups** to browse **My groups** and **Discover**. The list combines visible groups in the selected organization with active standalone groups. Without an active organization, the list shows only active standalone groups.
+
+**Standalone groups.** The backend supports listed, open groups that signed-in users can join and leave. Active members can see the roster and use chat. Users create organization groups from the app. The four predefined standalone groups (Pikado, Pauza, Hrana, Stoni tenis) were archived, preserving their membership and chat records. That migration series also disabled automatic enrollment for the old TransPerfect pilot. [Standalone group migration](../supabase/migrations/20261120231645_standalone_groups.sql) · [Archival migration](../supabase/migrations/20261121001410_archive_predefined_groups.sql)
+
+### Organization groups
 
 **Create (any full member).** Name (2–60 characters), URL slug unique in the org, description, cover, join policy (open / approval / invite) and listed or unlisted. The creator becomes **leader**, and a tribe chat is created with them in it.
 
@@ -277,17 +282,25 @@ Tribes are interest groups inside an org. Any full member creates one without ap
 
 **Leave (member or moderator).** Removes them and their pending request, and takes them out of the chat. The leader must transfer leadership first.
 
+**Add colleagues (leader or group moderator).** Use **Add members** to select active organization colleagues. This grants group and chat access and notifies the new members. For an invite-only group, this is how people join.
+
 **Roles (leader only).** Promote a member to moderator or demote back to member. Leadership can't be granted this way.
 
 **Transfer leadership (leader only).** The new leader must be an active member. The old leader becomes a moderator. The new leader is notified; the audit log records it.
 
 **Remove or ban.** The leader can remove or ban anyone except themselves. Moderators can remove or ban members only. Remove deletes the membership; ban keeps a `banned` row so they can't rejoin.
 
-**Edit (leader only).** Name, description, cover, join policy, listing, status. Leadership and organization can't be changed by editing.
+**Edit (leader only).** Change the name, description, cover, join policy, or listing. The creator can archive the group from its detail screen, including after transferring leadership.
 
-**Tribe activities.** Any tribe member can post an activity with visibility `tribe`; only tribe members see it. The leader and moderators can remove a tribe activity after it has been reported.
+**Group activities.** A full organization member who joined the group can post from its detail. Members see group activities there and in Activities, subject to [activity visibility](#member-flows).
 
 **Automatic handover.** When the leader leaves or is removed from the org, leadership passes to the longest-serving tribe moderator, then the longest-serving member, who is notified. A tribe with no one left is archived.
+
+## Superowner
+
+The superowner can open **Profile → Platform administration** to manage any active organization's members, roles, invitations, offices, domains, activity types and reports. The platform console also supports permanent deletion of an organization and its dependent database records.
+
+Only a database operator can provision the single platform role in `private.platform_superowner` by Auth user ID. It is independent of organization memberships. The schema starts with no holder, and a normal owner cannot assign it.
 
 ## Moderator, admin and owner flows
 
@@ -321,14 +334,14 @@ Moderators never pre-approve content: they act only on reported items and on pen
 
 ## Edge cases and gaps
 
-Most edge cases are handled; 3 rows below marked **Gap** are behaviours the backend doesn't cover yet and need a product decision.
+These cases describe how the current implementation handles limits and membership changes.
 
 | Case | What happens today | Status |
 | --- | --- | --- |
 | Two people take the last spot at the same moment | The activity row is locked during a join; one gets going, the other is waitlisted or refused | Handled |
 | Host accepts a request when the activity is full | The person is waitlisted, even if the waitlist is turned off | Handled |
 | A going person leaves a full activity | The earliest waitlisted person becomes going and is notified; status drops from full | Handled |
-| Joining after the start time | Allowed until the activity is marked completed, unless a join deadline is set | Handled |
+| Joining after the start time | Allowed while the activity remains open and its join deadline has yet to pass | Handled |
 | Last owner tries to leave or step down | Refused until another owner exists | Handled |
 | Tribe leader leaves the tribe | Refused until leadership is transferred | Handled |
 | Tribe leader is removed from the org | Leadership passes to the longest-serving moderator, then member; empty tribe is archived | Handled |
@@ -339,45 +352,49 @@ Most edge cases are handled; 3 rows below marked **Gap** are behaviours the back
 | Person who left or was declined | Can still see the activity, and can join or request again | Handled |
 | Host changes min or max participants | Status is recalculated and the earliest waitlisted people are promoted | Handled (2026-11-20) |
 | Activity never reaches its minimum | Stays published; nothing warns the host or cancels it | **Gap** |
-| Flexible or open schedule with no start time | Never marked completed, so private details are never auto-deleted | **Gap** |
+| Activity with no explicit end | The schedule does not expire it. A host can cancel or delete it | By design |
 | Member removed from or suspended in the org while hosting activities | Their upcoming activities are cancelled and everyone involved is notified | Handled (2026-11-20) |
 | Member removed from or suspended in the org while going to activities | Their spots are freed (waitlist moves up), co-host roles, invites and chat memberships end | Handled (2026-11-20) |
 | Tribe with join policy "invite" | The leader or a tribe moderator adds colleagues directly (`add_tribe_members`); they're notified | Handled (2026-11-20) |
-| Admin invites someone as admin | Allowed, although admins can't grant the admin role by changing roles | **Gap** (inconsistent) |
+| Admin invites someone as admin | A new invitee can become an admin. Only owners can assign the admin role to an existing member through role management | Supported |
 | Member status "suspended" | Admins suspend and restore members (owners for admins/owners); a suspended person sees a notice instead of the app | Handled (2026-11-20) |
 | Reports about a tribe or a user | Moderators archive a reported tribe; admins suspend a reported person | Handled (2026-11-20) |
 | Pending member approvals queue | Pending sign-ups don't create rows in the approvals table, so the moderation screen reads pending memberships directly | Handled (2026-11-20) |
 | Domain verified after colleagues already signed up | On verification, existing accounts with that domain join (or wait for approval) | Handled (2026-11-20) |
 | Person belongs to several organizations | Profile has an organization switcher; the choice is remembered on the device | Handled (2026-11-20) |
 
-## Built vs. not yet built
+## Screen map
 
-Every flow in this document now has a screen. Paid plans are shown but not purchasable yet.
+Routes follow the [Expo Router tree](../apps/mobile/src/app).
 
-| Flow | Backend | App screen |
-| --- | --- | --- |
-| Magic-link sign-in, sign-out | Done | Done |
-| Bottom navigation: Activities, Tribes, Inbox, Profile | n/a | Done |
-| Home feed (happening now, today, this week, later, no date) | Done | Done |
-| Post, edit, cancel, delete activity (incl. private with invites, tribe activities) | Done | Done |
-| Join, leave, waitlist, host accepts/declines requests | Done | Done |
-| Invites ("invite more"), co-hosts, private details | Done | Done |
-| Food orders (add, delete, total) | Done | Done |
-| Tribes: list, create, edit, join/request, leave, accept/decline, roles, remove/ban, hand over leadership, add members | Done | Done |
-| Chat for tribes and activities: send, reply, edit, delete, report; live updates | Done | Done |
-| Notifications inbox with unread badge; live updates | Done | Done |
-| Report an activity, tribe, person or message | Done | Done |
-| Moderation: open reports (handle, dismiss, remove activity, delete message), approve pending members | Done | Done |
-| Admin: members and roles, invitations (one-time link), offices, email domains + DNS verification, activity type proposals, audit log | Done | Done |
-| Accept an invitation link (`/invite/<token>`) | Done | Done |
-| Profile: photo, name, department, office; settings | Done | Done |
-| Onboarding: create an organization, waiting for approval, suspended notice | Done | Done |
-| Invitation emails (Supabase Auth mailer via `send-invite`) | Done | Done |
-| Organization switcher | Done | Done |
-| Admin: suspend/restore members; moderators: archive a reported tribe | Done | Done |
-| Billing | Plans and subscriptions readable only | Plan view in Administration; buying a plan is not built (no payment provider chosen) |
-| Custom activity types: propose (members), add (admins), approve; only on plans with `custom_activity_types` (Pro and up) | Done | Done |
+| Entry point | Flows |
+| --- | --- |
+| Sign-in, `/auth-callback`, `/invite/<token>` | Email code or magic link, session and return route, invitation acceptance |
+| Activities, `/activities/new`, `/activities/<id>`, `/activities/<id>/edit`, `/activities/<id>/copy` | Browse, publish, repeat, copy, edit, join, waitlist, leave, accept or decline requests, invite, manage co-hosts, order food, delete, report |
+| `/activity-types/propose` | Propose a custom type or publish it directly as an admin from the plan-enabled picker |
+| Groups, `/tribes/new`, `/tribes/<id>` | Create an organization when eligible, discover groups, create and manage an organization group, join or request access, transfer leadership, archive a group as creator |
+| Chats, `/chat/<kind>/<id>` | Browse and dismiss conversations, send, reply, edit, delete, attach, report, check delivery and read receipts |
+| Inbox, `/notifications` | Follow notification destinations, mark read, select and delete |
+| Profile and Settings | Edit profile, switch organization, add or switch accounts, change language, appearance and browser notifications, report an app problem, sign out |
+| Profile → Moderation | Approve or reject membership, resolve reports, remove reported activity or message, archive a reported group, suspend an eligible reported person as an admin |
+| Profile → Administration | Manage members, invitations, offices, domains, activity type proposals, audit entries, and view the current plan |
+| Profile → Platform administration | Superowner management for any active organization, including organization deletion |
 
-After creating an invitation the admin can email it (Supabase sends either its invite email or a sign-in link) or copy the one-time link.
+## Backend capabilities
 
-To try any flow locally, sign in with a demo account (`ana`, `marko`, `jelena`, `nikola`, `milica`, `stefan` @demo.organizer.test) and call the RPC functions, or use Supabase Studio at http://localhost:54323.
+The database supports draft creation and publishing, flexible schedules, join deadlines and join notes, activity invite revocation, and cancellation with an optional reason. Cancellation notifies participants who are going, waitlisted, or awaiting approval. The activity forms expose the controls described under [Member flows](#member-flows) and [Host flows](#host-flows).
+
+The database also supports editing your own food orders, editing organization settings and existing offices or custom types, and leaving an organization. Profile and notification tables store additional settings, including time zone, interests, and per-event delivery preferences. The app provides the controls listed in the [screen map](#screen-map). Administration shows paid plan features. Checkout and plan changes are unavailable.
+
+## Try the flows locally
+
+Follow the [README’s local setup](../README.md#local-development). The seed creates demo sign-in accounts. Create an organization as one demo user, then invite the others to assign the roles you need. Local sign-in emails arrive in Mailpit at `http://localhost:54324`.
+
+1. As owner, invite a member and a moderator. In separate sessions, sign in with the matching emails and accept the invitations. Confirm the organization role on Profile.
+2. Create an open group and an approval-required group. As the member, join the first and request the second. As leader, accept the request and open group chat from both sessions.
+3. Publish an activity with room for the host and one participant. Join with a second user, waitlist a third, and have the second leave. Check that the third is promoted and can enter the chat.
+4. Publish a private activity with one invitee. Check visibility with another colleague, then have the invitee invite them. Check the newly invited colleague’s Inbox.
+5. Send a chat message while the recipient is away from the conversation. Check the Chats badge, open the chat, and verify that the badge clears and the sender receives a read receipt. For browser delivery, follow the [push setup](../README.md#browser-push-notifications).
+6. Report an activity, group, person, or message from a member session. Review it in Moderation with the appropriate role. Check the audit log after a recorded action.
+
+Relevant suites cover [tenant isolation](../supabase/tests/002_tenant_isolation.test.sql), [activities and capacity](../supabase/tests/003_tribes_and_activities.test.sql), [chat and moderation](../supabase/tests/004_chat_and_moderation.test.sql), [private activities](../supabase/tests/005_private_activities.test.sql), [standalone groups](../supabase/tests/009_standalone_groups.test.sql), [receipts](../supabase/tests/012_chat_delivery_receipts.test.sql), [activity expiration and reminders](../supabase/tests/014_activity_expiration_and_reminders.test.sql), and [platform administration](../supabase/tests/015_platform_superowner.test.sql).

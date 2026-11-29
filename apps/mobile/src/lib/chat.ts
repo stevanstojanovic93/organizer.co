@@ -63,15 +63,15 @@ export function useMyConversations() {
       const groupIds = rows.filter(({ kind }) => kind === 'tribe').map(({ subject_id }) => subject_id);
       const activityIds = rows.filter(({ kind }) => kind === 'activity').map(({ subject_id }) => subject_id);
       const [groups, activities] = await Promise.all([
-        groupIds.length ? ok(supabase.from('tribes').select('id, name').in('id', groupIds)) : [],
-        activityIds.length ? ok(supabase.from('activities').select('id, title').in('id', activityIds)) : [],
+        groupIds.length ? ok(supabase.from('tribes').select('id, name, cover_path').in('id', groupIds)) : [],
+        activityIds.length ? ok(supabase.from('activities').select('id, title, cover_path').in('id', activityIds)) : [],
       ]);
-      const groupNames = new Map((groups ?? []).map(({ id, name }) => [id, name]));
-      const activityNames = new Map((activities ?? []).map(({ id, title }) => [id, title]));
+      const groupSubjects = new Map((groups ?? []).map(({ id, name, cover_path }) => [id, { title: name, coverPath: cover_path }]));
+      const activitySubjects = new Map((activities ?? []).map(({ id, title, cover_path }) => [id, { title, coverPath: cover_path }]));
 
       const items = rows.flatMap((row) => {
-        const title = (row.kind === 'tribe' ? groupNames : activityNames).get(row.subject_id);
-        if (!title) return [];
+        const subject = (row.kind === 'tribe' ? groupSubjects : activitySubjects).get(row.subject_id);
+        if (!subject?.title) return [];
         const lastReadAt = row.conversation_members[0]?.last_read_at;
         const lastMessageAt = row.last_message_at;
         const dismissedThrough = row.conversation_members[0]?.dismissed_through;
@@ -80,7 +80,7 @@ export function useMyConversations() {
           id: row.id,
           kind: row.kind,
           subjectId: row.subject_id,
-          title,
+          ...subject,
           lastMessage: row.messages[0],
           lastMessageAt,
           unread: !!lastMessageAt && (!lastReadAt || Date.parse(lastMessageAt) > Date.parse(lastReadAt)),
@@ -96,8 +96,11 @@ export function useMyConversations() {
 export function useDismissConversation() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, through }: { id: string; through: string | null }) =>
-      ok(supabase.rpc('dismiss_conversation', { p_conversation: id, p_through: through })),
+    mutationFn: async (targets: { id: string; through: string | null }[]) => {
+      for (const { id, through } of targets) {
+        await ok(supabase.rpc('dismiss_conversation', { p_conversation: id, p_through: through }));
+      }
+    },
     onSettled: () => Promise.all([
       qc.invalidateQueries({ queryKey: ['my-conversations'] }),
       qc.invalidateQueries({ queryKey: ['notifications'] }),
