@@ -83,10 +83,12 @@ Roles inside a tribe or an activity apply on top of the org role:
 
 ## Onboarding and sign-in
 
-1. Enter your email and request the sign-in email.
-2. Enter the one-time code in the app, or open the email link in the same browser or app context that requested it. The code also works in installed web. The link goes through `/auth-callback`, which establishes the session and resumes the requested app route when present.
+1. Choose **Continue with Google** and complete sign-in in your browser, or enter your email and request a sign-in code.
+2. For email sign-in, enter the one-time code in the app, or open the email link in the same browser or app context that requested it. The code also works in installed web. The link goes through `/auth-callback`, which establishes the session and resumes the requested app route when present.
 3. The default screen is Activities for an active organization member and Groups for a user without one. Groups, Chats, Inbox, Profile, Settings, and invitation acceptance are available without an active organization.
 4. Use the account switcher in Profile to add or switch saved email accounts. Sign out from Settings.
+
+**Delete your account.** Open **Settings → Delete account** and confirm. Organizer removes the account, profile, memberships, messages, uploads, and activities you host. Shared groups pass to another member where possible, and groups without a successor are archived. If you are the only active owner of a shared organization, make another active member an owner first. An organization with only your membership is archived. Other people’s content in shared groups stays in place.
 
 **First sign-in creates the account.** A profile is created automatically: the display name comes from the sign-up data or the part of the email before the @, and the language is English unless Serbian was requested.
 
@@ -369,7 +371,7 @@ Routes follow the [Expo Router tree](../apps/mobile/src/app).
 
 | Entry point | Flows |
 | --- | --- |
-| Sign-in, `/auth-callback`, `/invite/<token>` | Email code or magic link, session and return route, invitation acceptance |
+| Sign-in, `/auth-callback`, `/invite/<token>` | Google OAuth, email code or magic link, session and return route, invitation acceptance |
 | Activities, `/activities/new`, `/activities/<id>`, `/activities/<id>/edit`, `/activities/<id>/copy` | Browse, publish, repeat, copy, edit, join, waitlist, leave, accept or decline requests, invite, manage co-hosts, order food, delete, report |
 | `/activity-types/propose` | Propose a custom type or publish it directly as an admin from the plan-enabled picker |
 | Groups, `/tribes/new`, `/tribes/<id>` | Create an organization when eligible, discover groups, create and manage an organization group, join or request access, transfer leadership, archive a group as creator |

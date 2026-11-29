@@ -42,7 +42,7 @@ Prefer the MCP tools (or `gh`) over browser automation for PRs, checks and workf
 
 | Path | Controls |
 |---|---|
-| `infra/terraform/main.tf` | Supabase project + auth settings (site URL, redirect allow-list, password policy, MFA, Google/Azure SSO, email rate limit) |
+| `infra/terraform/main.tf` | Supabase project + auth settings (site URL, redirect allow-list, password policy, MFA, Google and Azure OAuth, email rate limit) |
 | `infra/terraform/envs/{dev,stg,prod}.tfvars` | Per-env region, site URL, redirect URLs, adopted project ref |
 | `infra/terraform/versions.tf` | S3 backend → R2 bucket `organizer-co-tfstate`, key `organizer-co/supabase.tfstate`, one **workspace per env** |
 | `supabase/migrations/` | Schema, RLS, RPC, cron, storage buckets (applied by `supabase db push`) |
@@ -57,7 +57,7 @@ Prefer the MCP tools (or `gh`) over browser automation for PRs, checks and workf
 
 ## Secrets and variables (GitHub Environment, one set per env)
 
-Secrets: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_ORG_ID`, `SUPABASE_DB_PASSWORD`, `DATABASE_URL` (session pooler URI incl. password), `SUPABASE_SERVICE_ROLE_KEY` (dev), `DEMO_USER_PASSWORD` (dev, generated once by the setup script), `NOTIFICATION_WEBHOOK_SECRET` (generated), `EXPO_TOKEN`, `EXPO_PUSH_ACCESS_TOKEN`, `SENTRY_AUTH_TOKEN` (optional), `TF_STATE_ACCESS_KEY_ID`, `TF_STATE_SECRET_ACCESS_KEY` (R2 API token), optional `GOOGLE_CLIENT_ID/SECRET`, `AZURE_CLIENT_ID/SECRET`.
+Secrets: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_ORG_ID`, `SUPABASE_DB_PASSWORD`, `DATABASE_URL` (session pooler URI incl. password), `SUPABASE_SERVICE_ROLE_KEY` (dev), `DEMO_USER_PASSWORD` (dev, generated once by the setup script), `NOTIFICATION_WEBHOOK_SECRET` (generated), `EXPO_TOKEN`, `EXPO_PUSH_ACCESS_TOKEN`, `SENTRY_AUTH_TOKEN` (optional), `TF_STATE_ACCESS_KEY_ID`, `TF_STATE_SECRET_ACCESS_KEY` (R2 API token), optional `GOOGLE_CLIENT_ID/SECRET`, `AZURE_CLIENT_ID/SECRET`. See [provider setup](../../../README.md#google-sign-in) for callback registration.
 
 Variables: `SUPABASE_ANON_KEY`, `SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT`, `EAS_PROJECT_ID`, `TF_STATE_BUCKET`, `TF_STATE_REGION` (`auto`), `TF_STATE_ENDPOINT` (`https://ac7a2ec7fa9c0dfddb5b07a3670d7e32.r2.cloudflarestorage.com`). The deploy workflow also consumes web push variables and secrets.
 
