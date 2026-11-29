@@ -13,13 +13,15 @@ export function MemberPicker({
   selected,
   onChange,
   exclude = [],
+  officeNames,
 }: {
   members: Member[];
   selected: string[];
   onChange: (ids: string[]) => void;
   exclude?: string[];
+  officeNames?: ReadonlyMap<string, string>;
 }) {
-  const { t } = useTranslation(['common']);
+  const { t } = useTranslation(['common', 'settings']);
   const { scheme } = useTheme();
   const [query, setQuery] = useState('');
   const visible = useMemo(() => {
@@ -27,9 +29,10 @@ export function MemberPicker({
     return members.filter(
       (m) =>
         !exclude.includes(m.userId) &&
-        (!q || m.displayName.toLowerCase().includes(q) || (m.department ?? '').toLowerCase().includes(q)),
+        (!q || m.displayName.toLowerCase().includes(q) || (m.department ?? '').toLowerCase().includes(q) ||
+          (officeNames?.get(m.officeId ?? '') ?? '').toLowerCase().includes(q)),
     );
-  }, [members, exclude, query]);
+  }, [members, exclude, officeNames, query]);
 
   const toggle = (id: string) => onChange(selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id]);
 
@@ -44,6 +47,9 @@ export function MemberPicker({
         ) : (
           visible.map((m, i) => {
             const checked = selected.includes(m.userId);
+            const secondary = officeNames
+              ? officeNames.get(m.officeId ?? '') ?? t('settings:profile.noOffice')
+              : m.department;
             return (
               <Pressable
                 key={m.userId}
@@ -60,9 +66,9 @@ export function MemberPicker({
                 >
                   {checked ? <Check size={14} color={palette[scheme].primaryForeground} /> : null}
                 </View>
-                <View className="flex-1">
+                <View className="min-w-0 flex-1">
                   <Text wrapLongWords>{m.displayName}</Text>
-                  {m.department ? <Text variant="muted">{m.department}</Text> : null}
+                  {secondary ? <Text variant="muted" wrapLongWords>{secondary}</Text> : null}
                 </View>
               </Pressable>
             );

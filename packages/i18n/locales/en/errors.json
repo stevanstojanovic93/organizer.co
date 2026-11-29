@@ -5,5 +5,6 @@
   "notFound": "This no longer exists.",
   "full": "This activity is full.",
   "rateLimit": "Too many requests. Wait a moment, then try again.",
-  "invalidDetails": "Some details are missing or invalid."
+  "invalidDetails": "Some details are missing or invalid.",
+  "organizationNameTaken": "That organization name is already taken."
 }

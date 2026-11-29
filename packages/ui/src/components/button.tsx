@@ -14,6 +14,7 @@ export const buttonVariants = cva(
         outline: 'border border-border bg-background active:bg-muted',
         ghost: 'active:bg-muted',
         destructive: 'bg-destructive active:opacity-90',
+        destructiveOutline: 'border border-destructive bg-background active:bg-destructive/10',
       },
       size: {
         default: 'h-11 px-5',
@@ -34,6 +35,7 @@ export const buttonTextVariants = cva('text-base font-semibold', {
       outline: 'text-foreground',
       ghost: 'text-foreground',
       destructive: 'text-destructive-foreground',
+      destructiveOutline: 'text-destructive',
     },
     size: { default: '', sm: 'text-sm', lg: 'text-lg', icon: '' },
   },

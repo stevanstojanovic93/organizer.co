@@ -3,8 +3,10 @@ import { Redirect, router, Stack, usePathname } from 'expo-router';
 
 import { LoadingScreen } from '@/components/loading-screen';
 import { Onboarding } from '@/components/onboarding';
+import { PushProvider } from '@/components/push-settings';
 import { useMemberships } from '@/lib/org';
 import { useNotificationsRealtime } from '@/lib/notifications';
+import { useSuperowner } from '@/lib/platform';
 import { PresenceProvider } from '@/providers/presence-provider';
 import { QueryProvider } from '@/providers/query-provider';
 import { useAuth } from '@/providers/auth-provider';
@@ -23,7 +25,9 @@ export default function AppLayout() {
   return (
     <QueryProvider key={session.user.id}>
       <PresenceProvider userId={session.user.id}>
-        <SignedIn pathname={pathname} switched={account.switched} />
+        <PushProvider userId={session.user.id}>
+          <SignedIn pathname={pathname} switched={account.switched} />
+        </PushProvider>
       </PresenceProvider>
     </QueryProvider>
   );
@@ -32,6 +36,9 @@ export default function AppLayout() {
 function SignedIn({ pathname, switched }: { pathname: string; switched: boolean }) {
   useNotificationsRealtime();
   const memberships = useMemberships();
+  const hasActiveOrg = memberships.data?.some((m) => m.status === 'active');
+  const activityDetail = /^\/activities\/[0-9a-f-]{36}$/i.test(pathname);
+  const superowner = useSuperowner(!hasActiveOrg && activityDetail);
   const [restoringProfile, setRestoringProfile] = useState(switched);
 
   useEffect(() => {
@@ -45,14 +52,14 @@ function SignedIn({ pathname, switched }: { pathname: string; switched: boolean 
     return () => cancelAnimationFrame(frame);
   }, [restoringProfile, memberships.isLoading]);
 
-  if (memberships.isLoading) return <LoadingScreen />;
-  const hasActiveOrg = memberships.data?.some((m) => m.status === 'active');
+  if (memberships.isLoading || (!hasActiveOrg && activityDetail && superowner.isLoading)) return <LoadingScreen />;
   if (!restoringProfile && !hasActiveOrg && pathname === '/') return <Redirect href="/(app)/tribes" />;
   const isStandaloneRoute =
+    (activityDetail && superowner.data === true) ||
     pathname === '/tribes' ||
     (pathname.startsWith('/tribes/') && pathname !== '/tribes/new') ||
     pathname.startsWith('/chat/tribe/') ||
-    ['/invite', '/settings', '/profile', '/notifications', '/chats'].some((route) => pathname === route || pathname.startsWith(`${route}/`));
+    ['/invite', '/settings', '/profile', '/notifications', '/chats', '/platform', '/admin', '/moderation'].some((route) => pathname === route || pathname.startsWith(`${route}/`));
   if (!restoringProfile && !hasActiveOrg && !isStandaloneRoute) {
     return <Onboarding memberships={memberships.data ?? []} />;
   }

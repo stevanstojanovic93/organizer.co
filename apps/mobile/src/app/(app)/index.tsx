@@ -18,8 +18,7 @@ type SectionKey = 'happeningNow' | 'today' | 'thisWeek' | 'later' | 'noDate';
 function sectionOf(item: FeedItem, now: Date): SectionKey {
   if (!item.startsAt) return 'noDate';
   const start = new Date(item.startsAt);
-  const end = item.endsAt ? new Date(item.endsAt) : new Date(start.getTime() + 3 * 3600_000);
-  if (start <= now && end >= now) return 'happeningNow';
+  if (start <= now) return 'happeningNow';
   const endOfToday = new Date(now);
   endOfToday.setHours(23, 59, 59, 999);
   if (start <= endOfToday) return 'today';
@@ -43,7 +42,7 @@ export default function Home() {
 
   if (org.isLoading || (feed.isLoading && !!org.data)) return <LoadingScreen />;
 
-  const now = new Date();
+  const now = new Date(feed.now);
   const sections = new Map<SectionKey, FeedItem[]>();
   for (const item of feed.data ?? []) {
     const key = sectionOf(item, now);
@@ -93,10 +92,10 @@ export default function Home() {
             const items = sections.get(key);
             if (!items?.length) return null;
             return (
-              <View key={key} className="gap-3">
+              <View key={key} className="gap-4">
                 <Text variant="h3" className="text-lg tracking-tight">{t(sectionTitle[key])}</Text>
                 {items.map((item) => (
-                  <ActivityCard key={item.id} item={item} />
+                  <ActivityCard key={item.id} item={item} now={feed.now} />
                 ))}
               </View>
             );
