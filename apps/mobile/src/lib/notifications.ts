@@ -157,6 +157,45 @@ export function notificationTarget(n: Notification): { pathname: string; params:
   return null;
 }
 
+export function notificationCoverSubject(n: Notification) {
+  const payload = (n.payload ?? {}) as Record<string, unknown>;
+  const activityId = payload.activity_id;
+  const tribeId = payload.tribe_id;
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (typeof activityId === 'string' && uuid.test(activityId)) return { kind: 'activity' as const, id: activityId };
+  if (typeof tribeId === 'string' && uuid.test(tribeId)) return { kind: 'tribe' as const, id: tribeId };
+  return null;
+}
+
+export function useNotificationCovers(notifications: Notification[]) {
+  const { session } = useAuth();
+  const subjects = notifications.map(notificationCoverSubject);
+  const activityIds = [...new Set(subjects.flatMap((subject) => subject?.kind === 'activity' ? [subject.id] : []))].sort();
+  const tribeIds = [...new Set(subjects.flatMap((subject) => subject?.kind === 'tribe' ? [subject.id] : []))].sort();
+
+  return useQuery({
+    queryKey: ['notification-covers', session?.user.id, activityIds, tribeIds],
+    enabled: !!session && (activityIds.length > 0 || tribeIds.length > 0),
+    queryFn: async () => {
+      const covers = new Map<string, string | null>();
+      const batchSize = 100;
+      for (let offset = 0; offset < Math.max(activityIds.length, tribeIds.length); offset += batchSize) {
+        const activityBatch = activityIds.slice(offset, offset + batchSize);
+        const tribeBatch = tribeIds.slice(offset, offset + batchSize);
+        const [activities, tribes] = await Promise.all([
+          activityBatch.length ? supabase.from('activities').select('id, cover_path').in('id', activityBatch).is('deleted_at', null) : null,
+          tribeBatch.length ? supabase.from('tribes').select('id, cover_path').in('id', tribeBatch).eq('status', 'active') : null,
+        ]);
+        if (activities?.error) throw activities.error;
+        if (tribes?.error) throw tribes.error;
+        for (const row of activities?.data ?? []) covers.set(`activity:${row.id}`, row.cover_path);
+        for (const row of tribes?.data ?? []) covers.set(`tribe:${row.id}`, row.cover_path);
+      }
+      return covers;
+    },
+  });
+}
+
 export function notificationSubject(n: Notification): string | null {
   const payload = (n.payload ?? {}) as Record<string, unknown>;
   if (n.type === 'tribe_activity_published' && typeof payload.activity_title === 'string') return payload.activity_title;

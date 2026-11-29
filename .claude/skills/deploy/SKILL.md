@@ -20,8 +20,10 @@ Tags and pushes are outward-facing: confirm with the user before creating or pus
 ## What one deploy does (`_deploy.yml`)
 
 1. **Infrastructure** (`infra/terraform`): `terraform init` against R2 (`TF_STATE_*`), `workspace select -or-create <env>`, imports `existing_project_ref` on first run (dev), `terraform apply -var-file=envs/<env>.tfvars`. Outputs `project_ref`, `api_url`.
-2. **Backend**: `supabase link` → (prod) `db dump` schema+data uploaded as artifact (30 days) → `supabase db push --linked --include-all` → `supabase functions deploy` → `supabase secrets set` (APP_ENV, SENTRY_DSN, NOTIFICATION_WEBHOOK_SECRET, EXPO_ACCESS_TOKEN) → Vault secrets `project_url`, `notification_webhook_secret` via `psql $DATABASE_URL` → `scripts/seed.sh <env>`.
+2. **Backend** uses the Terraform project ref for the production backup, incremental migrations and Edge Function deployment. It sets function secrets, including web push credentials when configured, refreshes the notification Vault entries and runs `scripts/seed.sh <env>`. The exact commands and required variables are in `.github/workflows/_deploy.yml`.
 3. **Apps** (`apps/mobile`): `expo export --platform web` + `eas deploy` (alias dev/stg, or `--prod`) → `eas update --channel development|staging|production` → (prod) `eas build --platform all --profile production --auto-submit` → Sentry source maps if `SENTRY_AUTH_TOKEN` set.
+
+A dev database reset is available through an explicit manual dispatch from `main` with `reset_dev_database` selected. It erases dev application data and then replays migrations and the regular seed. Ordinary dev deployments apply migrations incrementally.
 
 ## First-time setup of an environment
 
@@ -66,7 +68,7 @@ Never run against prod by hand without a fresh `supabase db dump --linked` backu
 - `Error: No valid credential sources` / 403 on R2 → R2 token missing or lacks write on the bucket.
 - `supabase link` auth failure → wrong `SUPABASE_DB_PASSWORD`.
 - `db push` conflict → a migration was edited after being applied, or remote has hand-made changes. Never edit applied migrations; add a new one.
-- Seed "Demo users missing" → see `local-dev` troubleshooting (password policy).
+- A demo-user seed failure should be traced to the Auth admin API error in the seed job. Check the project's password policy and the job's target configuration.
 - `eas deploy`/`eas update` auth → `EXPO_TOKEN` invalid or missing access to `organizerco`.
 - Drift check failing nightly → someone changed auth settings in the dashboard; move the change into `main.tf`/tfvars or re-apply.
 

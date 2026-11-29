@@ -1,34 +1,41 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
+import { MailCheck, Trash2, X } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 
-import { Button, Card, cn, Text } from '@organizer/ui';
+import { Button, Card, cn, palette, Text } from '@organizer/ui';
+import { BottomActionBar } from '@/components/bottom-action-bar';
 import { SelectionCheckbox } from '@/components/selection-checkbox';
 import { SwipeActions, SwipePressable } from '@/components/swipe-actions';
 import { ConfirmButton } from '@/components/confirm-button';
 import { LoadingScreen } from '@/components/loading-screen';
 import { MainScreen } from '@/components/main-screen';
+import { SubjectThumbnail } from '@/components/subject-thumbnail';
 import { errorMessageKey } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
-import { membershipNotification, notificationSubject, notificationTarget, useDeleteNotification, useMarkNotificationsRead, useNotifications, type NotificationSelection, type Notification } from '@/lib/notifications';
+import { membershipNotification, notificationCoverSubject, notificationSubject, notificationTarget, useDeleteNotification, useMarkNotificationsRead, useNotificationCovers, useNotifications, type NotificationSelection, type Notification } from '@/lib/notifications';
+
+import { useTheme } from '@/providers/theme-provider';
 
 const selectNotification = (notification: Notification): NotificationSelection =>
   ({ id: notification.id, through: notification.created_at });
 
 export default function Inbox() {
   const { t } = useTranslation(['settings', 'notifications', 'errors', 'common']);
+  const { scheme } = useTheme();
+  const colors = palette[scheme];
   const notifications = useNotifications();
   const markRead = useMarkNotificationsRead();
   const remove = useDeleteNotification();
   const [selecting, setSelecting] = useState(false);
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
 
-  if (notifications.isLoading) return <LoadingScreen />;
   const items = notifications.data ?? [];
+  const covers = useNotificationCovers(items);
+  if (notifications.isLoading) return <LoadingScreen />;
   const allSelected = items.length > 0 && items.every(({ id }) => selectedKeys.includes(id));
   const selected = items.filter(({ id }) => selectedKeys.includes(id));
-  const selectedUnread = selected.filter(({ read_at }) => !read_at);
   const pending = markRead.isPending || remove.isPending;
 
   const toggleSelection = () => {
@@ -38,31 +45,42 @@ export default function Inbox() {
 
   return (
     <MainScreen
-      title={t('settings:inbox.title')}
+      title={selecting ? t('settings:inbox.selectedCount', { count: selected.length }) : t('settings:inbox.title')}
+      showProfile={!selecting}
       refreshing={notifications.isRefetching}
-      onRefresh={() => void notifications.refetch()}
-      toolbar={items.length ? (
-        <View className="flex-row flex-wrap items-start gap-2 pb-2">
-          <Button size="sm" variant="outline" disabled={pending} onPress={toggleSelection}>
-            <Text>{t(selecting ? 'common:actions.cancel' : 'settings:inbox.select')}</Text>
+      onRefresh={() => {
+        void notifications.refetch();
+        void covers.refetch();
+      }}
+      compactAction={selecting ? (
+        <View className="flex-row items-center gap-1">
+          <Button size="sm" variant="ghost" disabled={!items.length || pending}
+            onPress={() => setSelectedKeys(allSelected ? [] : items.map(({ id }) => id))}>
+            <Text>{t(allSelected ? 'settings:inbox.clearSelection' : 'settings:inbox.selectAll')}</Text>
           </Button>
-          {selecting ? (
-            <>
-              <Button size="sm" variant="outline" disabled={pending}
-                onPress={() => setSelectedKeys(allSelected ? [] : items.map(({ id }) => id))}>
-                <Text>{t(allSelected ? 'settings:inbox.clearSelection' : 'settings:inbox.selectAll')}</Text>
-              </Button>
-              <Button size="sm" variant="outline" loading={markRead.isPending} disabled={!selectedUnread.length || pending}
-                onPress={() => markRead.mutate(selectedUnread.map(selectNotification), { onSuccess: toggleSelection })}>
-                <Text>{t('settings:inbox.markRead')}</Text>
-              </Button>
-              <ConfirmButton size="sm" disabled={!selected.length || pending} loading={remove.isPending}
-                onConfirm={() => remove.mutate(selected.map(selectNotification), { onSuccess: toggleSelection })}>
-                <Text>{t('settings:inbox.deleteSelected')}</Text>
-              </ConfirmButton>
-            </>
-          ) : null}
+          <Button size="icon" variant="outline" className="rounded-full" disabled={pending}
+            aria-label={t('common:actions.cancel')} onPress={toggleSelection}>
+            <X size={20} color={colors.foreground} />
+          </Button>
         </View>
+      ) : items.length ? (
+        <Button size="sm" variant="outline" className="rounded-full" disabled={pending} onPress={toggleSelection}>
+          <Text>{t('settings:inbox.select')}</Text>
+        </Button>
+      ) : undefined}
+      footer={selecting ? (
+        <BottomActionBar>
+          <ConfirmButton size="sm" triggerClassName="grow" disabled={!selected.length || pending} loading={remove.isPending}
+            onConfirm={() => remove.mutate(selected.map(selectNotification), { onSuccess: toggleSelection })}>
+            <Trash2 size={18} color={colors.destructive} />
+            <Text>{t('settings:inbox.deleteSelected')}</Text>
+          </ConfirmButton>
+          <Button size="sm" className="grow" loading={markRead.isPending} disabled={!selected.length || pending}
+            onPress={() => markRead.mutate(selected.map(selectNotification), { onSuccess: toggleSelection })}>
+            <MailCheck size={18} color={colors.primaryForeground} />
+            <Text>{t('settings:inbox.markRead')}</Text>
+          </Button>
+        </BottomActionBar>
       ) : undefined}
     >
       {markRead.error || remove.error ? <Text role="alert">{t(errorMessageKey(markRead.error ?? remove.error))}</Text> : null}
@@ -70,12 +88,13 @@ export default function Inbox() {
       {!notifications.error && items.length === 0 ? (
         <Card><Text variant="muted">{t('settings:inbox.empty')}</Text></Card>
       ) : null}
-      <View className="gap-2">
+      <View className="gap-4">
         {items.map((n) => {
           const key = n.id;
           const unread = !n.read_at;
           const target = notificationTarget(n);
           const subject = notificationSubject(n);
+          const coverSubject = notificationCoverSubject(n);
           const membership = membershipNotification(n);
           const title = membership
             ? t(`notifications:${n.type}.namedTitle`, { subject_name: membership.subjectName })
@@ -84,6 +103,8 @@ export default function Inbox() {
           const body = t(`notifications:${n.type}.body`, {
             defaultValue: '',
             subject_name: typeof payload.subject_name === 'string' ? payload.subject_name : '',
+            activity_title: typeof payload.activity_title === 'string' ? payload.activity_title : '',
+            minutes: typeof payload.minutes === 'number' ? payload.minutes : 5,
           });
           const checked = selectedKeys.includes(key);
           const selection = selectNotification(n);
@@ -105,6 +126,13 @@ export default function Inbox() {
                 <View className="flex-row items-start gap-2">
                   {!selecting && unread
                     ? <View className="mt-2 h-2 w-2 rounded-full bg-primary" /> : null}
+                  {coverSubject ? (
+                    <SubjectThumbnail
+                      kind={coverSubject.kind}
+                      coverPath={covers.data?.get(`${coverSubject.kind}:${coverSubject.id}`)}
+                      className="rounded-full"
+                    />
+                  ) : null}
                   <View className="min-w-0 flex-1 gap-1">
                     <Text role="heading" className="font-semibold" wrapLongWords>{title}</Text>
                     <Text variant="muted" wrapLongWords>

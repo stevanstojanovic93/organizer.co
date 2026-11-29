@@ -28,8 +28,43 @@ interface NotificationRow {
   payload: Record<string, unknown>;
 }
 
-async function pushContext(record: NotificationRow): Promise<PushContext> {
+async function pushContext(record: NotificationRow): Promise<PushContext | null> {
   const payload = record.payload;
+  if (record.type === 'activity_start_reminder') {
+    if (typeof payload.activity_id !== 'string' || typeof payload.starts_at !== 'string') return null;
+    const { data, error } = await supabase.from('activities').select('id')
+      .eq('id', payload.activity_id)
+      .eq('starts_at', payload.starts_at)
+      .gt('starts_at', new Date().toISOString())
+      .is('deleted_at', null)
+      .in('status', ['published', 'confirmed', 'full'])
+      .maybeSingle();
+    if (error) throw new Error('Could not read activity reminder context');
+    return data ? {} : null;
+  }
+  if (record.type === 'chat_message') {
+    if (typeof payload.message_id !== 'string' || typeof payload.conversation_id !== 'string') return null;
+    const [membership, message] = await Promise.all([
+      supabase.from('conversation_members').select('user_id')
+        .eq('conversation_id', payload.conversation_id).eq('user_id', record.user_id).maybeSingle(),
+      supabase.from('messages').select('author_id, body, attachment_name')
+        .eq('id', payload.message_id).eq('conversation_id', payload.conversation_id)
+        .is('deleted_at', null).maybeSingle(),
+    ]);
+    if (membership.error || message.error) throw new Error('Could not read chat push context');
+    if (!membership.data || !message.data) return null;
+
+    const { data: author } = await supabase.from('profiles').select('display_name')
+      .eq('id', message.data.author_id).maybeSingle();
+    return {
+      chat: {
+        sender: author?.display_name,
+        body: message.data.body,
+        attachment: message.data.attachment_name ?? undefined,
+      },
+    };
+  }
+
   if (record.type === 'tribe_activity_published' && typeof payload.activity_title === 'string') {
     const { data: group } = typeof payload.tribe_id === 'string'
       ? await supabase.from('tribes').select('name').eq('id', payload.tribe_id).maybeSingle()
@@ -71,9 +106,8 @@ Deno.serve(async (req) => {
 
   try {
     const { record } = (await req.json()) as { record: NotificationRow };
-    if (record.type === 'chat_message') return Response.json({ skipped: 'chat_badge_only' });
 
-    const [{ data: profile }, { data: prefs }, { data: tokens }] = await Promise.all([
+    const [{ data: profile }, { data: prefs, error: prefsError }, { data: tokens, error: tokensError }] = await Promise.all([
       supabase.from('profiles').select('locale').eq('id', record.user_id).single(),
       supabase
         .from('notification_preferences')
@@ -85,8 +119,14 @@ Deno.serve(async (req) => {
       supabase.from('push_tokens').select('token').eq('user_id', record.user_id),
     ]);
 
-    if (prefs && prefs.enabled === false) return Response.json({ skipped: 'disabled' });
+    if (prefsError) throw new Error('Could not read push preferences');
+    if (prefs?.enabled === false) return Response.json({ skipped: 'disabled' });
     const context = await pushContext(record);
+    if (!context) {
+      return Response.json({
+        skipped: record.type === 'activity_start_reminder' ? 'activity_unavailable' : 'message_unavailable',
+      });
+    }
     const text = renderPush(profile?.locale ?? 'en', record.type, record.payload, context);
     if (!text) return Response.json({ skipped: 'no_template' });
 
@@ -96,12 +136,15 @@ Deno.serve(async (req) => {
     const vapid = publicKey && privateKey && subject ? { publicKey, privateKey, subject } : null;
 
     const [expo, browser] = await Promise.allSettled([
-      sendExpo(tokens ?? [], text, record),
+      tokensError ? Promise.reject(new Error('Could not read native push tokens')) : sendExpo(tokens ?? [], text, record),
       vapid ? sendWeb(record, text, vapid) : Promise.resolve({ sent: 0, removed: 0, failed: 0 }),
     ]);
 
     for (const outcome of [expo, browser]) {
       if (outcome.status === 'rejected') Sentry.captureException(outcome.reason);
+    }
+    if (expo.status === 'fulfilled' && expo.value.failed) {
+      Sentry.captureMessage('Expo rejected one or more push tickets', 'warning');
     }
     if (browser.status === 'fulfilled' && browser.value.failed) {
       Sentry.captureMessage('Web push delivery failed for one or more subscriptions', 'warning');
@@ -124,7 +167,7 @@ async function sendExpo(tokens: { token: string }[], text: PushText, record: Not
     data: { ...record.payload, notificationId: record.id, type: record.type },
   }));
   const messages = tokens.map(({ token }) => ({ to: token, ...content }));
-  if (!messages.length) return { sent: 0, removed: 0 };
+  if (!messages.length) return { accepted: 0, removed: 0, failed: 0 };
 
   const res = await fetch('https://exp.host/--/api/v2/push/send', {
     method: 'POST',
@@ -136,14 +179,21 @@ async function sendExpo(tokens: { token: string }[], text: PushText, record: Not
   });
   if (!res.ok) throw new Error(`Expo push returned HTTP ${res.status}`);
 
-  const result = await res.json();
-  const stale = (result.data ?? [])
-    .map((r: { status: string; details?: { error?: string } }, i: number) =>
-      r.status === 'error' && r.details?.error === 'DeviceNotRegistered' ? messages[i]?.to : null,
-    )
-    .filter(Boolean);
-  if (stale.length) await supabase.from('push_tokens').delete().in('token', stale);
-  return { sent: messages.length, removed: stale.length };
+  const result = await res.json() as { data?: { status: string; details?: { error?: string } }[] };
+  const tickets = result.data;
+  if (!Array.isArray(tickets) || tickets.length !== messages.length) {
+    throw new Error('Expo returned an unexpected set of push tickets');
+  }
+
+  const stale = tickets.flatMap((ticket, index) =>
+    ticket.status === 'error' && ticket.details?.error === 'DeviceNotRegistered' ? [messages[index]!.to] : [],
+  );
+  if (stale.length) {
+    const { error } = await supabase.from('push_tokens').delete().eq('user_id', record.user_id).in('token', stale);
+    if (error) throw new Error('Could not remove expired Expo push tokens');
+  }
+  const accepted = tickets.filter((ticket) => ticket.status === 'ok').length;
+  return { accepted, removed: stale.length, failed: tickets.length - accepted - stale.length };
 }
 
 async function sendWeb(
