@@ -214,7 +214,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - uses: expo/expo-github-action@c7b66a9c327a43a8fa7c0158e7f30d6040d2481e # v8
+      - uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # v9.0.2
         with:
           eas-version: 27.11.0
           token: ${{ secrets.EXPO_TOKEN }}
