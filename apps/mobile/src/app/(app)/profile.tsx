@@ -1,12 +1,13 @@
 import { UserAvatar } from '@/components/user-avatar';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { Link, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { useTranslation } from 'react-i18next';
-import { Camera, Check, ChevronRight, Plus, Settings, Shield, Trash2, Wrench } from 'lucide-react-native';
+import { Camera, Check, Plus, Settings, Shield, Trash2, Wrench } from 'lucide-react-native';
 
 import { Button, Card, Input, palette, Text } from '@organizer/ui';
+import { NavigationCard, NavigationRow } from '@/components/navigation-card';
 import { AnchoredMenu } from '@/components/anchored-menu';
 import { ChoiceDropdown } from '@/components/choice-dropdown';
 import { EmailSignIn } from '@/components/email-sign-in';
@@ -76,12 +77,12 @@ export default function Profile() {
           />
         </Card>
       ) : null}
-      <Card className="gap-1 p-2 sm:p-2">
-        <NavRow href="/(app)/settings" icon={Settings} label={t('settings:profile.settings')} />
-        {superowner.data ? <NavRow href="/(app)/platform" icon={Shield} label={t('settings:platform.title')} /> : null}
-        {isModerator ? <NavRow href="/(app)/moderation" icon={Shield} label={t('settings:profile.moderation')} /> : null}
-        {isAdmin ? <NavRow href="/(app)/admin" icon={Wrench} label={t('settings:profile.admin')} /> : null}
-      </Card>
+      <NavigationCard>
+        <NavigationRow href="/(app)/settings" icon={Settings} label={t('settings:profile.settings')} />
+        {superowner.data ? <NavigationRow href="/(app)/platform" icon={Shield} label={t('settings:platform.title')} /> : null}
+        {isModerator ? <NavigationRow href="/(app)/moderation" icon={Shield} label={t('settings:profile.moderation')} /> : null}
+        {isAdmin ? <NavigationRow href="/(app)/admin" icon={Wrench} label={t('settings:profile.admin')} /> : null}
+      </NavigationCard>
     </MainScreen>
   );
 }
@@ -253,21 +254,6 @@ function ProfileIdentity({ name, email, path }: { name: string; email: string; p
         </Text>
       ) : null}
     </Card>
-  );
-}
-
-function NavRow({ href, icon: Icon, label }: { href: '/(app)/settings' | '/(app)/moderation' | '/(app)/admin' | '/(app)/platform'; icon: typeof Settings; label: string }) {
-  const { scheme } = useTheme();
-  return (
-    <Link href={href} asChild>
-      <Button variant="ghost" className="h-auto min-h-touch justify-start gap-3 rounded-2xl p-2">
-        <View className="h-9 w-9 items-center justify-center rounded-xl bg-feature">
-          <Icon size={18} color={palette[scheme].featureForeground} />
-        </View>
-        <Text className="flex-1" wrapLongWords>{label}</Text>
-        <ChevronRight size={18} color={palette[scheme].mutedForeground} />
-      </Button>
-    </Link>
   );
 }
 

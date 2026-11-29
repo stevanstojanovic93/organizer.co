@@ -1,15 +1,16 @@
 import { useState } from 'react';
-import { Link, Redirect, useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import * as Linking from 'expo-linking';
 import { useTranslation } from 'react-i18next';
 
-import { Building2, ChevronRight, ClipboardList, CreditCard, Ellipsis, Globe, LayoutGrid, MailPlus, Trash2, Users } from 'lucide-react-native';
+import { Building2, ClipboardList, CreditCard, Ellipsis, Globe, LayoutGrid, MailPlus, Trash2, Users } from 'lucide-react-native';
 
 import { Badge, Button, Card, CardRows, CardTitle, Input, palette, Text } from '@organizer/ui';
 import { AnchoredMenu } from '@/components/anchored-menu';
 import { ChoiceDropdown } from '@/components/choice-dropdown';
 import { ConfirmButton, ConfirmDialog } from '@/components/confirm-button';
+import { NavigationCard, NavigationRow } from '@/components/navigation-card';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SubHeader } from '@/components/main-screen';
 import { Screen } from '@/components/screen';
@@ -67,7 +68,6 @@ function ErrorText({ error }: { error: unknown }) {
 export default function Admin() {
   const { t } = useTranslation(['settings']);
   const { organizationId, section: sectionParam } = useLocalSearchParams<{ organizationId?: string; section?: string }>();
-  const { scheme } = useTheme();
   const section = sections.find((item) => item === sectionParam);
   const org = useMyOrg();
   const superowner = useSuperowner();
@@ -92,22 +92,17 @@ export default function Admin() {
       }
     >
       {!section ? (
-        <Card className="p-3 sm:p-4">
-          <CardRows>
-            {sections.map((item) => {
-              const Icon = sectionIcons[item];
-              return (
-                <Link key={item} push href={{ pathname: '/(app)/admin', params: { organizationId, section: item } }} asChild>
-                  <Button role="link" variant="ghost" className="h-auto min-h-touch justify-start gap-3 px-2 py-2">
-                    <Icon size={20} color={palette[scheme].foreground} aria-hidden />
-                    <Text wrapLongWords className="min-w-0 flex-1">{t(`settings:admin.sections.${item}`)}</Text>
-                    <ChevronRight size={18} color={palette[scheme].mutedForeground} aria-hidden />
-                  </Button>
-                </Link>
-              );
-            })}
-          </CardRows>
-        </Card>
+        <NavigationCard>
+          {sections.map((item) => (
+            <NavigationRow
+              key={item}
+              push
+              href={{ pathname: '/(app)/admin', params: { organizationId, section: item } }}
+              icon={sectionIcons[item]}
+              label={t(`settings:admin.sections.${item}`)}
+            />
+          ))}
+        </NavigationCard>
       ) : null}
       {section === 'members' ? <Members orgId={orgId} isOwner={isOwner} /> : null}
       {section === 'invites' ? <Invites orgId={orgId} isOwner={isOwner} /> : null}
