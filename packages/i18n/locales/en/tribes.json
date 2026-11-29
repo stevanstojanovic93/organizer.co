@@ -1,5 +1,8 @@
 {
   "detailTitle": "Group",
+  "groupName": "Group name",
+  "groupDescription": "Group description",
+  "myRoleLabel": "My role in the group",
   "delete": "Delete group",
   "title": "Groups",
   "create": "Start a group",
@@ -36,7 +39,7 @@
   "chat": "Group chat",
   "activities": "Group activities",
   "postActivity": "Post for this group",
-  "membersTitle": "Members",
+  "membersTitle": "Members ({count})",
   "requestsTitle": "Requests to join",
   "memberActions": "Actions for {name}",
   "addMembers": "Add members",

@@ -1,0 +1,37 @@
+import type { ReactNode } from 'react';
+import { Link, type Href } from 'expo-router';
+import { ChevronRight, type LucideIcon } from 'lucide-react-native';
+import { View } from 'react-native';
+
+import { Button, Card, CardRows, palette, Text } from '@organizer/ui';
+import { useTheme } from '@/providers/theme-provider';
+
+export function NavigationCard({ children }: { children: ReactNode }) {
+  return (
+    <Card className="p-3 sm:p-4">
+      <CardRows>{children}</CardRows>
+    </Card>
+  );
+}
+
+export function NavigationRow({ href, icon: Icon, label, push }: {
+  href: Href;
+  icon: LucideIcon;
+  label: string;
+  push?: boolean;
+}) {
+  const { scheme } = useTheme();
+  const colors = palette[scheme];
+
+  return (
+    <Link href={href} push={push} asChild>
+      <Button role="link" variant="ghost" className="h-auto min-h-touch justify-start gap-3 rounded-2xl p-2">
+        <View className="h-9 w-9 items-center justify-center rounded-xl bg-feature" aria-hidden>
+          <Icon size={18} color={colors.featureForeground} />
+        </View>
+        <Text wrapLongWords className="min-w-0 flex-1">{label}</Text>
+        <ChevronRight size={18} color={colors.mutedForeground} aria-hidden />
+      </Button>
+    </Link>
+  );
+}

@@ -83,6 +83,9 @@
     "basics": "Opis aktivnosti"
   },
   "detail": {
+    "name": "Naziv aktivnosti",
+    "statusLabel": "Status aktivnosti",
+    "isTakingPlace": "Aktivnost se održava?",
     "title": "Aktivnost",
     "endsAt": "Završava se {date}",
     "hostedBy": "Organizuje {name}",
@@ -114,6 +117,7 @@
     "private": "Privatno"
   },
   "feed": {
+    "imGoing": "Dolazim",
     "later": "Kasnije",
     "noDate": "Bez tačnog vremena",
     "private": "Privatno",

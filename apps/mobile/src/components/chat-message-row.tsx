@@ -56,18 +56,10 @@ export const ChatMessageRow = memo(function ChatMessageRow({
       {!photo || parent || message.body !== message.attachment_name ? (
         <View
           className={cn(
-            'relative min-w-0 max-w-full rounded-lg px-4 py-2.5',
-            mine ? 'mr-2 bg-primary' : 'ml-2 bg-muted',
+            'min-w-0 max-w-full rounded-[20px] border px-4 py-2.5',
+            mine ? 'rounded-br-sm border-primary bg-primary' : 'rounded-bl-sm border-border bg-card',
           )}
         >
-          <View
-            pointerEvents="none"
-            aria-hidden
-            className={cn(
-              'absolute bottom-4 h-3 w-3 rotate-45 rounded-sm',
-              mine ? '-right-1 bg-primary' : '-left-1 bg-muted',
-            )}
-          />
           {parent ? (
             <View className={cn('mb-1 flex-row items-center gap-2 border-l-2 pl-2', mine ? 'border-primary-foreground' : 'border-border')}>
               {isChatPhoto(parent) ? <ChatPhoto message={parent} thumbnail /> : null}
@@ -99,12 +91,10 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   return (
     <>
       {dayStart ? (
-        <View className="my-1 flex-row items-center gap-3">
-          <View className="h-px flex-1 bg-border" />
-          <Text role="heading" variant="muted" className="text-xs font-medium">
+        <View className="my-2 items-center">
+          <Text role="heading" variant="muted" className="rounded-full bg-muted px-3 py-1 text-xs font-medium">
             {formatChatDay(dayStart, today)}
           </Text>
-          <View className="h-px flex-1 bg-border" />
         </View>
       ) : null}
       <View onLayout={onLayout} className={cn('w-full min-w-0 gap-1', mine ? 'items-end' : 'items-start')}>

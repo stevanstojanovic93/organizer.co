@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Copy, Lock, LogOut, MessageCircle, Pencil, Trash2 } from 'lucide-react-native';
+import { Copy, LogOut, MessageCircle, Pencil, Trash2 } from 'lucide-react-native';
 
 import { savedActivityTypeDefinitions, type Json } from '@organizer/schemas';
-import { Badge, Button, Card, Input, palette, Text } from '@organizer/ui';
+import { Badge, Button, Card, CardHeader, CardRows, CardTitle, Input, palette, Text } from '@organizer/ui';
 import { ActivityScheduleIndicator } from '@/components/activity-schedule-indicator';
 import { BottomActionBar } from '@/components/bottom-action-bar';
 import { ConfirmButton } from '@/components/confirm-button';
@@ -15,7 +15,7 @@ import { LoadingScreen } from '@/components/loading-screen';
 import { SubHeader } from '@/components/main-screen';
 import { MemberSelectionMenu } from '@/components/member-selection-menu';
 import { ReportForm, ReportablePerson } from '@/components/report-form';
-import { Screen } from '@/components/screen';
+import { PageTitle, Screen } from '@/components/screen';
 import {
   useActivity,
   useAddCoHost,
@@ -32,11 +32,11 @@ import {
 } from '@/lib/activities';
 import { useReport } from '@/lib/admin';
 import { errorMessageKey } from '@/lib/errors';
-import { formatDateTime } from '@/lib/format';
+import { formatActivityTitle, formatDateTime } from '@/lib/format';
 import { useMyOrg } from '@/lib/org';
 import { useTheme } from '@/providers/theme-provider';
 
-const removePersonButtonClass = 'h-9 min-h-9 w-9 rounded-full';
+const compactDeleteButtonClass = 'h-8 w-8 !min-h-8 rounded-full';
 
 export default function ActivityScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -64,6 +64,7 @@ export default function ActivityScreen() {
   }
 
   const { activity: a, me } = data;
+  const title = formatActivityTitle(a.title, a.starts_at);
   const definition = savedActivityTypeDefinitions.find((d) => d.key === data.typeKey);
   const participants = [...data.participants].sort(
     (first, second) => Number(second.userId === me.userId) - Number(first.userId === me.userId),
@@ -77,6 +78,7 @@ export default function ActivityScreen() {
   const canChat = me.isHost || me.status === 'going';
   const active = me.status === 'going' || me.status === 'waitlisted' || me.status === 'requested';
   const location = a.location as { kind?: string; name?: string } | null;
+  const where = location?.name || (location?.kind ? t(`activities:create.locationKind.${location.kind}`, { defaultValue: '' }) : '');
   const canLeave = !closed && !me.isMainHost && active;
   const canJoin = !closed && !me.isMainHost && !active;
   const canDelete = a.host_id === me.userId;
@@ -113,7 +115,7 @@ export default function ActivityScreen() {
             </ConfirmButton>
           ) : canLeave ? (
             <Button variant="destructiveOutline" size="icon" aria-label={t('common:actions.leave')} onPress={() => leave.mutate(undefined)} loading={leave.isPending}>
-              <LogOut size={18} color={palette[scheme].destructive} />
+              <LogOut size={18} color={palette[scheme].destructive} style={{ transform: [{ rotate: '180deg' }] }} />
             </Button>
           ) : null}
           feedback={actionError ? (
@@ -147,42 +149,50 @@ export default function ActivityScreen() {
         </BottomActionBar>
       ) : undefined}
     >
-      <View className="gap-2">
-        <View className="flex-row flex-wrap items-center gap-2">
+      <Card className="gap-4">
+        <CoverImage cover={a.cover_path} className="aspect-[2.4] rounded-2xl" />
+        <CardHeader divided>
+          <Text variant="muted">{t('activities:detail.name')}</Text>
+          <View className="flex-row items-center gap-2">
+            <ActivityScheduleIndicator startsAt={a.starts_at} status={a.status} now={query.now} />
+            <PageTitle className="flex-1">{title}</PageTitle>
+          </View>
+        </CardHeader>
+        <CardRows>
+          {a.description ? (
+            <ActivityField label={t('activities:fields.description')}><Text wrapLongWords>{a.description}</Text></ActivityField>
+          ) : null}
           {data.typeKey !== 'freeform' ? (
-            <Badge variant="outline">
-              <Text wrapLongWords>{data.typeName ?? t(`activityTypes:${data.typeKey}.name`, { defaultValue: data.typeKey })}</Text>
+            <ActivityField label={t('activities:fields.type')}>
+              <Badge variant="outline" className="max-w-full px-3 py-1">
+                <Text wrapLongWords className="min-w-0 shrink text-sm">{data.typeName ?? t(`activityTypes:${data.typeKey}.name`, { defaultValue: data.typeKey })}</Text>
+              </Badge>
+            </ActivityField>
+          ) : null}
+          <ActivityField label={t(a.status === 'confirmed' ? 'activities:detail.isTakingPlace' : 'activities:detail.statusLabel')}>
+            <Badge variant={a.status === 'confirmed' ? 'default' : 'secondary'} className="px-3 py-1">
+              <Text className="text-sm">{t(a.status === 'confirmed' && data.typeKey === 'lunch_out' ? 'activities:status.lunchConfirmed' : `activities:status.${a.status}`)}</Text>
             </Badge>
+          </ActivityField>
+          <ActivityField label={t('activities:fields.startsAt')}>
+            <Text>{a.starts_at ? formatDateTime(a.starts_at) : t('activities:detail.noTime')}</Text>
+          </ActivityField>
+          {a.ends_at ? (
+            <ActivityField label={t('activities:fields.endsAt')}><Text>{formatDateTime(a.ends_at)}</Text></ActivityField>
           ) : null}
-          <Badge variant={a.status === 'confirmed' ? 'default' : 'secondary'}>
-            <Text>{t(a.status === 'confirmed' && data.typeKey === 'lunch_out' ? 'activities:status.lunchConfirmed' : `activities:status.${a.status}`)}</Text>
-          </Badge>
-          {a.visibility === 'invite' ? (
-            <View className="flex-row items-center gap-1">
-              <Lock size={14} color={palette[scheme].mutedForeground} />
-              <Text variant="muted">{t('activities:detail.private')}</Text>
-            </View>
+          {where ? (
+            <ActivityField label={t('activities:fields.location')}><Text wrapLongWords>{where}</Text></ActivityField>
           ) : null}
-        </View>
-        <View className="flex-row items-center gap-2">
-          <ActivityScheduleIndicator startsAt={a.starts_at} status={a.status} now={query.now} />
-          <Text variant="h1" className="min-w-0 flex-1">{a.title}</Text>
-        </View>
-        <CoverImage cover={a.cover_path} />
-        <Text variant="muted">
-          {[
-            a.starts_at ? formatDateTime(a.starts_at) : t('activities:detail.noTime'),
-            location?.name || (location?.kind ? t(`activities:create.locationKind.${location.kind}`, { defaultValue: '' }) : ''),
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </Text>
-        {a.ends_at ? (
-          <Text variant="muted">{t('activities:detail.endsAt', { date: formatDateTime(a.ends_at) })}</Text>
-        ) : null}
-        {mainHost ? <Text variant="small" wrapLongWords>{me.isMainHost ? t('activities:detail.youAreHost') : t('activities:detail.hostedBy', { name: mainHost.displayName })}</Text> : null}
-        {a.description ? <Text>{a.description}</Text> : null}
-      </View>
+          <ActivityField label={t('activities:fields.visibility')}>
+            <Text>{t(`activities:visibility.${a.visibility}`)}</Text>
+          </ActivityField>
+          {mainHost ? (
+            <ActivityField label={t('activities:feed.host')}>
+              <Text wrapLongWords>{me.isMainHost ? t('activities:detail.youAreHost') : mainHost.displayName}</Text>
+            </ActivityField>
+          ) : null}
+        </CardRows>
+      </Card>
 
       {canJoin || (canLeave && me.status !== 'going') || (!closed && mutationError) ? (
         <View className="gap-2">
@@ -204,25 +214,32 @@ export default function ActivityScreen() {
       <DetailsCard data={data} />
 
       <Card>
-        <Text variant="h3" className="mb-2">{t('activities:detail.participantsTitle')}</Text>
-        <PeopleList title={`${t('activities:detail.going')} (${going.length}${a.max_participants ? `/${a.max_participants}` : ''})`} people={going} reportPerson={reportPerson} />
+        <CardHeader divided className="flex-row items-center justify-between gap-3">
+          <CardTitle className="min-w-0 shrink text-xl">{t('activities:detail.participantsTitle')}</CardTitle>
+          <Text variant="label" className="ml-auto shrink-0">
+            {t('activities:detail.going')} ({going.length}{a.max_participants ? `/${a.max_participants}` : ''})
+          </Text>
+        </CardHeader>
+        <PeopleList people={going} reportPerson={reportPerson} />
         {waitlisted.length ? <PeopleList title={`${t('activities:detail.waitlist')} (${waitlisted.length})`} people={waitlisted} reportPerson={reportPerson} /> : null}
         {me.isHost && requested.length ? (
           <View className="gap-2">
             <Text variant="label">
               {t('activities:detail.requests')} ({requested.length})
             </Text>
-            {requested.map((p) => (
-              <View key={p.userId} className="flex-row flex-wrap items-center gap-2">
-                <Text wrapLongWords className="min-w-0 grow basis-32">{p.displayName}</Text>
-                <Button size="sm" onPress={() => decide.mutate({ userId: p.userId, accept: true })}>
-                  <Text>{t('activities:detail.accept')}</Text>
-                </Button>
-                <Button size="sm" variant="outline" onPress={() => decide.mutate({ userId: p.userId, accept: false })}>
-                  <Text>{t('activities:detail.decline')}</Text>
-                </Button>
-              </View>
-            ))}
+            <CardRows>
+              {requested.map((p) => (
+                <View key={p.userId} className="flex-row flex-wrap items-center gap-2">
+                  <Text wrapLongWords className="min-w-0 grow basis-32">{p.displayName}</Text>
+                  <Button size="sm" onPress={() => decide.mutate({ userId: p.userId, accept: true })}>
+                    <Text>{t('activities:detail.accept')}</Text>
+                  </Button>
+                  <Button size="sm" variant="outline" onPress={() => decide.mutate({ userId: p.userId, accept: false })}>
+                    <Text>{t('activities:detail.decline')}</Text>
+                  </Button>
+                </View>
+              ))}
+            </CardRows>
           </View>
         ) : null}
       </Card>
@@ -248,21 +265,32 @@ export default function ActivityScreen() {
   );
 }
 
+function ActivityField({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <View className="gap-1">
+      <Text variant="muted">{label}</Text>
+      {children}
+    </View>
+  );
+}
+
 function PeopleList({
   title,
   people,
   reportPerson,
 }: {
-  title: string;
+  title?: string;
   people: { userId: string; displayName: string }[];
   reportPerson?: Omit<Parameters<typeof ReportablePerson>[0], 'userId' | 'displayName'>;
 }) {
   return (
     <View className="gap-1">
-      <Text variant="label">{title}</Text>
-      {people.length
-        ? people.map((p) => <ReportablePerson key={p.userId} userId={p.userId} displayName={p.displayName} {...reportPerson} />)
-        : <Text variant="muted">-</Text>}
+      {title ? <Text variant="label">{title}</Text> : null}
+      <CardRows>
+        {people.length
+          ? people.map((p) => <ReportablePerson key={p.userId} userId={p.userId} displayName={p.displayName} {...reportPerson} />)
+          : <Text variant="muted">-</Text>}
+      </CardRows>
     </View>
   );
 }
@@ -289,16 +317,18 @@ function DetailsCard({ data }: { data: ActivityDetail }) {
   if (!rows.length) return null;
   return (
     <Card>
-      <Text variant="h3" className="mb-2">{t('activities:detail.details')}</Text>
-      {rows.map(({ field, value }) => (
-        <View key={field.name} className="gap-0.5">
-          <Text variant="muted">
-            {t(nsKey(field.labelKey))}
-            {field.private ? ` · ${t('activities:detail.privateDetails')}` : ''}
-          </Text>
-          <Text>{formatValue(value, field.optionsKeyPrefix, (k, d) => String(t(k, { defaultValue: d ?? k })))}</Text>
-        </View>
-      ))}
+      <CardTitle divided className="text-xl">{t('activities:detail.details')}</CardTitle>
+      <CardRows>
+        {rows.map(({ field, value }) => (
+          <View key={field.name} className="gap-0.5">
+            <Text variant="muted">
+              {t(nsKey(field.labelKey))}
+              {field.private ? ` · ${t('activities:detail.privateDetails')}` : ''}
+            </Text>
+            <Text>{formatValue(value, field.optionsKeyPrefix, (k, d) => String(t(k, { defaultValue: d ?? k })))}</Text>
+          </View>
+        ))}
+      </CardRows>
     </Card>
   );
 }
@@ -311,7 +341,7 @@ function Invitations({ data, canInvite }: { data: ActivityDetail; canInvite: boo
 
   return (
     <Card>
-      <Text variant="h3" className="mb-2">{t('activities:detail.invitations')}</Text>
+      <CardTitle divided className="text-xl">{t('activities:detail.invitations')}</CardTitle>
       {canInvite ? (
         <MemberSelectionMenu
           orgId={data.activity.organization_id}
@@ -325,23 +355,25 @@ function Invitations({ data, canInvite }: { data: ActivityDetail; canInvite: boo
       {data.invited.length ? (
         <View className="gap-1">
           <Text variant="label">{t('activities:detail.invited')} ({data.invited.length})</Text>
-          {data.invited.map((person) => (
-            <View key={person.userId} className="flex-row items-center gap-2">
-              <Text wrapLongWords className="min-w-0 flex-1">{person.displayName}</Text>
-              {canInvite && (data.me.isHost || person.invitedBy === data.me.userId) ? (
-                <ConfirmButton
-                  triggerIconLabel={t('activities:detail.revokeInvite', { name: person.displayName })}
-                  triggerClassName="h-8 w-8 !min-h-8 rounded-full"
-                  message={t('activities:detail.confirmRevokeInvite', { name: person.displayName })}
-                  disabled={revoke.isPending}
-                  loading={revoke.isPending && revoke.variables === person.userId}
-                  onConfirm={() => revoke.mutate(person.userId)}
-                >
-                  <Trash2 size={14} color={palette[scheme].destructive} />
-                </ConfirmButton>
-              ) : null}
-            </View>
-          ))}
+          <CardRows>
+            {data.invited.map((person) => (
+              <View key={person.userId} className="flex-row items-center gap-2">
+                <Text wrapLongWords className="min-w-0 flex-1">{person.displayName}</Text>
+                {canInvite && (data.me.isHost || person.invitedBy === data.me.userId) ? (
+                  <ConfirmButton
+                    triggerIconLabel={t('activities:detail.revokeInvite', { name: person.displayName })}
+                    triggerClassName={compactDeleteButtonClass}
+                    message={t('activities:detail.confirmRevokeInvite', { name: person.displayName })}
+                    disabled={revoke.isPending}
+                    loading={revoke.isPending && revoke.variables === person.userId}
+                    onConfirm={() => revoke.mutate(person.userId)}
+                  >
+                    <Trash2 size={14} color={palette[scheme].destructive} />
+                  </ConfirmButton>
+                ) : null}
+              </View>
+            ))}
+          </CardRows>
         </View>
       ) : null}
       {revoke.error ? <Text role="alert" className="text-destructive">{t(errorMessageKey(revoke.error))}</Text> : null}
@@ -363,26 +395,28 @@ function Orders({ data }: { data: ActivityDetail }) {
 
   return (
     <Card>
-      <Text variant="h3" className="mb-2">
+      <CardTitle divided className="text-xl">
         {t('activities:detail.orders')} ({data.orders.length})
-      </Text>
+      </CardTitle>
       {data.orders.length === 0 ? <Text variant="muted">{t('activities:detail.noOrders')}</Text> : null}
-      {data.orders.map((o) => (
-        <View key={o.id} className="flex-row flex-wrap items-center gap-2 border-b border-border pb-2">
-          <View className="min-w-0 grow basis-40">
-            <Text variant="small" wrapLongWords>
-              {o.displayName}: {o.item}
-            </Text>
-            {o.note ? <Text variant="muted" wrapLongWords>{o.note}</Text> : null}
+      <CardRows>
+        {data.orders.map((o) => (
+          <View key={o.id} className="flex-row flex-wrap items-center gap-2">
+            <View className="min-w-0 grow basis-40">
+              <Text variant="small" wrapLongWords>
+                {o.displayName}: {o.item}
+              </Text>
+              {o.note ? <Text variant="muted" wrapLongWords>{o.note}</Text> : null}
+            </View>
+            {o.price_cents !== null ? <Text variant="small">{(o.price_cents / 100).toFixed(0)} {o.currency}</Text> : null}
+            {o.user_id === data.me.userId || data.me.isHost ? (
+              <Button variant="destructiveOutline" size="icon" className={compactDeleteButtonClass} aria-label={t('common:actions.delete')} onPress={() => remove.mutate(o.id)}>
+                <Trash2 size={14} color={palette[scheme].destructive} />
+              </Button>
+            ) : null}
           </View>
-          {o.price_cents !== null ? <Text variant="small">{(o.price_cents / 100).toFixed(0)} {o.currency}</Text> : null}
-          {o.user_id === data.me.userId || data.me.isHost ? (
-            <Button variant="destructiveOutline" size="icon" aria-label={t('common:actions.delete')} onPress={() => remove.mutate(o.id)}>
-              <Trash2 size={18} color={palette[scheme].destructive} />
-            </Button>
-          ) : null}
-        </View>
-      ))}
+        ))}
+      </CardRows>
       {total > 0 ? <Text variant="small">Σ {(total / 100).toFixed(0)} {data.orders[0]?.currency ?? 'RSD'}</Text> : null}
 
       {canOrder ? (
@@ -445,7 +479,7 @@ function CoHosts({ data }: { data: ActivityDetail }) {
 
   return (
     <Card>
-      <Text variant="h3" className="mb-2">{t('activities:edit.coHosts')}</Text>
+      <CardTitle divided className="text-xl">{t('activities:edit.coHosts')}</CardTitle>
       <MemberSelectionMenu
         orgId={data.activity.organization_id}
         label={t('activities:edit.addCoHost')}
@@ -455,26 +489,28 @@ function CoHosts({ data }: { data: ActivityDetail }) {
         error={add.error}
         onSubmit={(selected, onSuccess) => void addOrganizers(selected, onSuccess)}
       />
-      {data.hosts.map((host) => (
-        <View key={host.userId} className="flex-row flex-wrap items-center gap-2">
-          <View className="min-w-0 grow basis-32">
-            <Text wrapLongWords>{host.displayName}</Text>
-            {host.role === 'host' ? <Text variant="muted">{t('activities:edit.mainOrganizer')}</Text> : null}
+      <CardRows>
+        {data.hosts.map((host) => (
+          <View key={host.userId} className="flex-row flex-wrap items-center gap-2">
+            <View className="min-w-0 grow basis-32">
+              <Text wrapLongWords>{host.displayName}</Text>
+              {host.role === 'host' ? <Text variant="muted">{t('activities:edit.mainOrganizer')}</Text> : null}
+            </View>
+            {host.role === 'co_host' ? (
+              <Button
+                size="icon"
+                variant="destructiveOutline"
+                className={compactDeleteButtonClass}
+                aria-label={t('activities:edit.removeCoHost', { name: host.displayName })}
+                disabled={adding || removeCoHost.isPending}
+                onPress={() => removeCoHost.mutate(host.userId)}
+              >
+                <Trash2 size={14} color={palette[scheme].destructive} />
+              </Button>
+            ) : null}
           </View>
-          {host.role === 'co_host' ? (
-            <Button
-              size="icon"
-              variant="destructiveOutline"
-              className={removePersonButtonClass}
-              aria-label={t('activities:edit.removeCoHost', { name: host.displayName })}
-              disabled={adding || removeCoHost.isPending}
-              onPress={() => removeCoHost.mutate(host.userId)}
-            >
-              <Trash2 size={15} color={palette[scheme].destructive} />
-            </Button>
-          ) : null}
-        </View>
-      ))}
+        ))}
+      </CardRows>
       {removeCoHost.error ? (
         <Text role="alert" className="text-destructive">
           {t(errorMessageKey(removeCoHost.error))}

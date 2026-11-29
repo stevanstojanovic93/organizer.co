@@ -1,20 +1,22 @@
+import { Children, type ReactNode } from 'react';
 import { View, type ViewProps } from 'react-native';
 
 import { cn } from '../lib/cn';
 import { Text, TextClassContext, type TextProps } from './text';
 
 type Props = ViewProps & { className?: string };
+const dividedHeader = 'border-b border-border pb-3';
 
 export function Card({ className, ...props }: Props) {
-  return <View className={cn('gap-3 rounded-lg border border-border bg-card p-4 sm:p-5', className)} {...props} />;
+  return <View className={cn('gap-4 rounded-lg border border-border bg-card p-5 sm:p-6', className)} {...props} />;
 }
 
-export function CardHeader({ className, ...props }: Props) {
-  return <View className={cn('gap-1', className)} {...props} />;
+export function CardHeader({ className, divided, ...props }: Props & { divided?: boolean }) {
+  return <View className={cn('gap-1', divided && dividedHeader, className)} {...props} />;
 }
 
-export function CardTitle({ className, ...props }: TextProps) {
-  return <Text role="heading" className={cn('text-lg font-semibold text-card-foreground', className)} {...props} />;
+export function CardTitle({ className, divided, ...props }: TextProps & { divided?: boolean }) {
+  return <Text role="heading" className={cn('text-lg font-semibold text-card-foreground', divided && dividedHeader, className)} {...props} />;
 }
 
 export function CardDescription({ className, ...props }: TextProps) {
@@ -31,4 +33,20 @@ export function CardContent({ className, ...props }: Props) {
 
 export function CardFooter({ className, ...props }: Props) {
   return <View className={cn('flex-row items-center gap-2', className)} {...props} />;
+}
+
+export function CardRows({ children }: { children: ReactNode }) {
+  const rows = Children.toArray(children);
+  if (!rows.length) return null;
+
+  return (
+    <View className="gap-3">
+      {Children.map(rows, (row, index) => (
+        <>
+          {index > 0 ? <View className="border-t border-border" /> : null}
+          {row}
+        </>
+      ))}
+    </View>
+  );
 }

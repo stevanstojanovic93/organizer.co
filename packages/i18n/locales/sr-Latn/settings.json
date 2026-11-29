@@ -20,7 +20,8 @@
   "privacy": "Privatnost",
   "deleteAccount": "Obriši moj nalog",
   "inbox": {
-    "select": "Izaberi obaveštenje",
+    "select": "Izaberi",
+    "selectedCount": "Izabrano: {count}",
     "selectAll": "Izaberi sve",
     "clearSelection": "Poništi izbor",
     "deleteSelected": "Obriši izabrano",

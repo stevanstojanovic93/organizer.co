@@ -1,9 +1,12 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { router } from 'expo-router';
+import { MailCheck, Trash2, X } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 
-import { Button, Card, cn, Text } from '@organizer/ui';
+import { Button, Card, cn, palette, Text } from '@organizer/ui';
+import { BottomActionBar } from '@/components/bottom-action-bar';
+import { ConfirmButton } from '@/components/confirm-button';
 import { MainScreen } from '@/components/main-screen';
 import { SwipeActions, SwipePressable } from '@/components/swipe-actions';
 import { SelectionCheckbox } from '@/components/selection-checkbox';
@@ -12,9 +15,12 @@ import { useDismissConversation, useMarkConversationRead, useMyConversations } f
 import { errorMessageKey } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
 import { SubjectThumbnail } from '@/components/subject-thumbnail';
+import { useTheme } from '@/providers/theme-provider';
 
 export default function ChatsScreen() {
   const { t } = useTranslation(['chat', 'common', 'errors', 'settings']);
+  const { scheme } = useTheme();
+  const colors = palette[scheme];
   const conversations = useMyConversations();
   const dismiss = useDismissConversation();
   const markRead = useMarkConversationRead();
@@ -23,43 +29,61 @@ export default function ChatsScreen() {
   const rows = conversations.data?.pages.flatMap((page) => page.items) ?? [];
   const items = [...new Map(rows.map((chat) => [chat.id, chat])).values()];
 
-  const unread = items.flatMap((chat) => chat.unread && chat.lastMessage
-    ? [{ id: chat.id, messageId: chat.lastMessage.id }] : []);
-  const selected = unread.filter(({ id }) => selectedIds.includes(id));
-  const allSelected = unread.length > 0 && selected.length === unread.length;
+  const selected = items.filter(({ id }) => selectedIds.includes(id));
+  const selectedUnread = selected.flatMap(({ id, unread, lastMessage }) => unread && lastMessage
+    ? [{ id, messageId: lastMessage.id }] : []);
+  const allSelected = items.length > 0 && selected.length === items.length;
+  const pending = markRead.isPending || dismiss.isPending;
+
   const toggleSelection = () => {
     setSelecting(!selecting);
     setSelectedIds([]);
   };
+
   return (
     <MainScreen
-      toolbar={unread.length || selecting ? (
-        <View className="flex-row flex-wrap gap-2 pb-2">
-          <Button size="sm" variant="outline" disabled={markRead.isPending} onPress={toggleSelection}>
-            <Text>{t(selecting ? 'common:actions.cancel' : 'chat:list.select')}</Text>
+      title={selecting ? t('settings:inbox.selectedCount', { count: selected.length }) : t('common:nav.chats')}
+      showProfile={!selecting}
+      onRefresh={() => void conversations.refetch()}
+      refreshing={conversations.isRefetching}
+      compactAction={selecting ? (
+        <View className="flex-row items-center gap-1">
+          <Button size="sm" variant="ghost" disabled={!items.length || pending}
+            onPress={() => setSelectedIds(allSelected ? [] : items.map(({ id }) => id))}>
+            <Text>{t(allSelected ? 'settings:inbox.clearSelection' : 'settings:inbox.selectAll')}</Text>
           </Button>
-          {selecting ? (
-            <>
-              <Button size="sm" variant="outline" disabled={markRead.isPending || !unread.length}
-                onPress={() => setSelectedIds(allSelected ? [] : unread.map(({ id }) => id))}>
-                <Text>{t(allSelected ? 'settings:inbox.clearSelection' : 'settings:inbox.selectAll')}</Text>
-              </Button>
-              <Button size="sm" variant="outline" loading={markRead.isPending} disabled={!selected.length || markRead.isPending}
-                onPress={() => markRead.mutate(selected, { onSuccess: toggleSelection })}>
-                <Text>{t('settings:inbox.markRead')}</Text>
-              </Button>
-            </>
-          ) : null}
+          <Button size="icon" variant="outline" className="rounded-full" disabled={pending}
+            aria-label={t('common:actions.cancel')} onPress={toggleSelection}>
+            <X size={20} color={colors.foreground} />
+          </Button>
         </View>
+      ) : items.length ? (
+        <Button size="sm" variant="outline" className="rounded-full" disabled={pending} onPress={toggleSelection}>
+          <Text>{t('settings:inbox.select')}</Text>
+        </Button>
       ) : undefined}
-      title={t('common:nav.chats')} onRefresh={() => void conversations.refetch()} refreshing={conversations.isRefetching}>
+      footer={selecting ? (
+        <BottomActionBar>
+          <ConfirmButton size="sm" triggerClassName="grow" disabled={!selected.length || pending} loading={dismiss.isPending}
+            onConfirm={() => dismiss.mutate(selected.map(({ id, lastMessageAt }) => ({ id, through: lastMessageAt })), { onSuccess: toggleSelection })}>
+            <Trash2 size={18} color={colors.destructive} />
+            <Text>{t('settings:inbox.deleteSelected')}</Text>
+          </ConfirmButton>
+          <Button size="sm" className="grow" loading={markRead.isPending} disabled={!selectedUnread.length || pending}
+            onPress={() => markRead.mutate(selectedUnread, { onSuccess: toggleSelection })}>
+            <MailCheck size={18} color={colors.primaryForeground} />
+            <Text>{t('settings:inbox.markRead')}</Text>
+          </Button>
+        </BottomActionBar>
+      ) : undefined}
+    >
       {conversations.isLoading ? <LoadingScreen /> : null}
       {markRead.error || dismiss.error ? <Text role="alert">{t(errorMessageKey(markRead.error ?? dismiss.error))}</Text> : null}
       {conversations.error ? <Text role="alert">{t(errorMessageKey(conversations.error))}</Text> : null}
       {conversations.isSuccess && items.length === 0 && !conversations.hasNextPage ? (
         <Card><Text variant="muted">{t('chat:list.empty')}</Text></Card>
       ) : null}
-      <View className="gap-2">
+      <View className="gap-4">
         {items.map((chat) => {
           const group = chat.kind === 'tribe';
           const kind = t(group ? 'chat:list.group' : 'chat:list.activity');
@@ -69,42 +93,56 @@ export default function ChatsScreen() {
           const label = [chat.title, kind, chat.unread ? t('chat:list.unread') : null].filter(Boolean).join(', ');
           const checked = selectedIds.includes(chat.id);
           const card = (
-            <Card className={cn('flex-row items-center gap-3', chat.unread && 'border-primary', selecting && checked && 'bg-accent')}>
-              {selecting && chat.unread && chat.lastMessage ? <SelectionCheckbox checked={checked} /> : null}
-              <SubjectThumbnail kind={chat.kind} coverPath={chat.coverPath} />
-              <View className="min-w-0 flex-1 gap-1">
-                <View className="flex-row items-start gap-2">
-                  <Text wrapLongWords className={cn('min-w-0 flex-1', chat.unread && 'font-bold')}>{chat.title}</Text>
+            <Card className={cn('min-h-20 flex-row items-center gap-4 p-4 sm:p-5', chat.unread && 'border-primary', selecting && checked && 'border-primary bg-accent')}>
+              {!selecting && chat.unread ? <View className="mt-2 h-2 w-2 self-start rounded-full bg-primary" /> : null}
+              <SubjectThumbnail kind={chat.kind} coverPath={chat.coverPath} className="self-start rounded-full" />
+              <View className="min-w-0 flex-1 gap-1.5">
+                <View className="flex-row items-center gap-2">
+                  <Text wrapLongWords numberOfLines={2} className="min-w-0 shrink font-semibold">{chat.title}</Text>
+                </View>
+                <Text variant="muted" numberOfLines={1}>{preview}</Text>
+                <View className="flex-row flex-wrap items-center justify-between gap-x-2">
+                  <Text variant="muted" className="text-xs">{kind}</Text>
                   {chat.lastMessageAt ? (
                     <Text variant="muted" className="text-xs">{formatDateTime(chat.lastMessageAt)}</Text>
                   ) : null}
                 </View>
-                <Text variant="muted" numberOfLines={1}>{preview}</Text>
               </View>
-              {chat.unread ? <View className="h-2 w-2 rounded-full bg-primary" /> : null}
+              {selecting ? <View className="self-center"><SelectionCheckbox checked={checked} /></View> : null}
             </Card>
           );
-          const className = 'rounded-lg active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring';
-          if (selecting) {
-            const disabled = !chat.unread || !chat.lastMessage || markRead.isPending;
-            return (
-              <Pressable key={chat.id} role="checkbox" aria-label={label} className={className} disabled={disabled}
-                aria-checked={checked}
-                onPress={() => setSelectedIds((ids) => ids.includes(chat.id) ? ids.filter((id) => id !== chat.id) : [...ids, chat.id])}>
-                {card}
-              </Pressable>
-            );
-          }
-          return (
-            <SwipeActions key={chat.id} direction="left" busy={dismiss.isPending} actions={[{
-              label: t('common:actions.delete'),
-              destructive: true,
-              run: () => dismiss.mutate({ id: chat.id, through: chat.lastMessageAt }),
-            }]}>
-              <SwipePressable role="link" aria-label={label} className={className}
-                onPress={() => router.push({ pathname: '/(app)/chat/[kind]/[id]', params: { kind: chat.kind, id: chat.subjectId } })}>
-                {card}
-              </SwipePressable>
+          const row = (
+            <SwipePressable
+              role={selecting ? 'checkbox' : 'link'}
+              aria-label={label}
+              aria-checked={selecting ? checked : undefined}
+              disabled={selecting && pending}
+              className="rounded-lg active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring"
+              onPress={() => {
+                if (selecting) {
+                  setSelectedIds((ids) => ids.includes(chat.id) ? ids.filter((id) => id !== chat.id) : [...ids, chat.id]);
+                  return;
+                }
+                router.push({ pathname: '/(app)/chat/[kind]/[id]', params: { kind: chat.kind, id: chat.subjectId } });
+              }}
+            >
+              {card}
+            </SwipePressable>
+          );
+          const messageId = chat.lastMessage?.id;
+          return selecting ? <View key={chat.id}>{row}</View> : (
+            <SwipeActions key={chat.id} busy={pending} actions={[
+              ...(chat.unread && messageId ? [{
+                label: t('settings:inbox.markRead'),
+                run: () => markRead.mutate([{ id: chat.id, messageId }]),
+              }] : []),
+              {
+                label: t('common:actions.delete'),
+                destructive: true,
+                run: () => dismiss.mutate([{ id: chat.id, through: chat.lastMessageAt }]),
+              },
+            ]}>
+              {row}
             </SwipeActions>
           );
         })}

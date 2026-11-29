@@ -5,7 +5,7 @@ import { Users } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 
 import { detailsSchemaToZod, type Json } from '@organizer/schemas';
-import { Button, Card, Input, palette, Text } from '@organizer/ui';
+import { Button, Card, CardHeader, CardTitle, Input, palette, Text } from '@organizer/ui';
 import { CoverPicker } from '@/components/cover-image';
 import { maximumOccurrences, occurrenceDates, recurrenceModes, type RecurrenceMode } from '@/lib/activity-recurrence';
 import type { CoverInput } from '@/lib/cover-images';
@@ -216,7 +216,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
       {!existing ? (
         <Card className="gap-6">
           <CoverPicker value={cover} onChange={setCover} disabled={mutation.isPending} />
-          <Text variant="h3">{t('activities:create.chooseType')}</Text>
+          <CardTitle divided className="text-xl">{t('activities:create.chooseType')}</CardTitle>
           {!definition ? <Text variant="muted">{t('activities:create.chooseTypeHint')}</Text> : null}
           <ChoiceDropdown
             label={t('activities:create.chooseType')}
@@ -238,7 +238,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
       {definition ? (
         <>
           <Card className="gap-6">
-            <Text variant="h3">{t('activities:create.basics')}</Text>
+            <CardTitle divided className="text-xl">{t('activities:create.basics')}</CardTitle>
             {existing ? <CoverPicker value={cover} onChange={setCover} disabled={mutation.isPending} /> : null}
             {type.key === 'freeform' ? <Text variant="muted">{t('activityTypes:freeform.description')}</Text> : null}
             <View className="gap-2">
@@ -262,7 +262,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
 
           {definition.uiSchema.fields.length ? (
             <Card className="gap-6">
-              <Text variant="h3">{t('activities:create.typeSpecific', { type: type.name ?? t(`activityTypes:${type.key}.name`) })}</Text>
+              <CardTitle divided className="text-xl">{t('activities:create.typeSpecific', { type: type.name ?? t(`activityTypes:${type.key}.name`) })}</CardTitle>
               <DetailsFields
                 definition={definition}
                 values={details}
@@ -273,7 +273,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
           ) : null}
 
           <Card className="gap-6">
-            <Text variant="h3">{t('activities:create.when')}</Text>
+            <CardTitle divided className="text-xl">{t('activities:create.when')}</CardTitle>
             <View className="gap-2">
               <Text variant="label">{t('activities:fields.startsAt')}</Text>
               <DateTimeField
@@ -342,8 +342,10 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
                 ) : null}
               </View>
             ) : null}
+          </Card>
 
-            <Text variant="h3" className="mt-2 border-t border-border pt-4">{t('activities:create.where')}</Text>
+          <Card className="gap-6">
+            <CardTitle divided className="text-xl">{t('activities:create.where')}</CardTitle>
             <ChoiceDropdown
               label={t('activities:create.where')}
               options={(['office', 'venue', 'online', 'tbd'] as const).map((k) => ({ value: k, label: t(`activities:create.locationKind.${k}`) }))}
@@ -363,7 +365,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
           </Card>
 
           <Card className="gap-6">
-            <Text variant="h3">{t('activities:create.people')}</Text>
+            <CardTitle divided className="text-xl">{t('activities:create.people')}</CardTitle>
             <View className="flex-row gap-6">
               <View className="flex-1 gap-2">
                 <Text variant="label">{t('activities:fields.minParticipants')}</Text>
@@ -386,12 +388,12 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
           </Card>
 
           <Card className="gap-6">
-            <View className="flex-row items-center gap-3">
+            <CardHeader divided className="flex-row items-center gap-3">
               <View accessible={false} className="h-9 w-9 items-center justify-center rounded-lg bg-muted">
                 <Users size={19} color={palette[scheme].foreground} />
               </View>
               <Text variant="h3" className="min-w-0 flex-1">{t('activities:fields.joinPolicy')}</Text>
-            </View>
+            </CardHeader>
             <ChoiceDropdown
               label={t('activities:fields.joinPolicy')}
               options={(['open', 'approval'] as const).map((k) => ({ value: k, label: t(`activities:joinPolicy.${k}`) }))}
@@ -419,7 +421,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
 
           {!existing && !tribeId ? (
             <Card className="gap-6">
-              <Text variant="h3">{t('activities:create.privacy')}</Text>
+              <CardTitle divided className="text-xl">{t('activities:create.privacy')}</CardTitle>
               <ChoiceDropdown
                 label={t('activities:create.privacy')}
                 options={[

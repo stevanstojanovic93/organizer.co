@@ -1,16 +1,16 @@
 import { useState } from 'react';
-import { Link, Redirect, useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import * as Linking from 'expo-linking';
 import { useTranslation } from 'react-i18next';
 
-import { ChevronRight, Ellipsis, Trash2 } from 'lucide-react-native';
+import { Building2, ClipboardList, CreditCard, Ellipsis, Globe, LayoutGrid, MailPlus, Trash2, Users } from 'lucide-react-native';
 
-import { Badge, Button, Card, Input, palette, Text } from '@organizer/ui';
-import { AdminList } from '@/components/admin-list';
+import { Badge, Button, Card, CardRows, CardTitle, Input, palette, Text } from '@organizer/ui';
 import { AnchoredMenu } from '@/components/anchored-menu';
 import { ChoiceDropdown } from '@/components/choice-dropdown';
 import { ConfirmButton, ConfirmDialog } from '@/components/confirm-button';
+import { NavigationCard, NavigationRow } from '@/components/navigation-card';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SubHeader } from '@/components/main-screen';
 import { Screen } from '@/components/screen';
@@ -44,12 +44,16 @@ import { useSuperowner } from '@/lib/platform';
 import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
 
-type Section = 'members' | 'invites' | 'offices' | 'domains' | 'types' | 'plan' | 'audit';
-const sections: Section[] = ['members', 'invites', 'offices', 'domains', 'types', 'plan', 'audit'];
-
-function AdminCardTitle({ children }: { children: string }) {
-  return <Text variant="h3" className="border-b border-border pb-3">{children}</Text>;
-}
+const sectionIcons = {
+  members: Users,
+  invites: MailPlus,
+  offices: Building2,
+  domains: Globe,
+  types: LayoutGrid,
+  plan: CreditCard,
+  audit: ClipboardList,
+};
+const sections = Object.keys(sectionIcons) as (keyof typeof sectionIcons)[];
 
 function ErrorText({ error }: { error: unknown }) {
   const { t } = useTranslation(['errors']);
@@ -64,7 +68,6 @@ function ErrorText({ error }: { error: unknown }) {
 export default function Admin() {
   const { t } = useTranslation(['settings']);
   const { organizationId, section: sectionParam } = useLocalSearchParams<{ organizationId?: string; section?: string }>();
-  const { scheme } = useTheme();
   const section = sections.find((item) => item === sectionParam);
   const org = useMyOrg();
   const superowner = useSuperowner();
@@ -89,16 +92,17 @@ export default function Admin() {
       }
     >
       {!section ? (
-        <View className="gap-3">
+        <NavigationCard>
           {sections.map((item) => (
-            <Link key={item} push href={{ pathname: '/(app)/admin', params: { organizationId, section: item } }} asChild>
-              <Button variant="outline" className="h-auto min-h-14 justify-between rounded-lg px-4 py-3">
-                <Text wrapLongWords className="flex-1">{t(`settings:admin.sections.${item}`)}</Text>
-                <ChevronRight size={20} color={palette[scheme].foreground} />
-              </Button>
-            </Link>
+            <NavigationRow
+              key={item}
+              push
+              href={{ pathname: '/(app)/admin', params: { organizationId, section: item } }}
+              icon={sectionIcons[item]}
+              label={t(`settings:admin.sections.${item}`)}
+            />
           ))}
-        </View>
+        </NavigationCard>
       ) : null}
       {section === 'members' ? <Members orgId={orgId} isOwner={isOwner} /> : null}
       {section === 'invites' ? <Invites orgId={orgId} isOwner={isOwner} /> : null}
@@ -135,7 +139,7 @@ function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
   return (
     <Card>
       <ErrorText error={setRole.error ?? remove.error ?? setStatus.error} />
-      <AdminList>
+      <CardRows>
         {(members.data ?? []).map((m) => (
           <View key={m.userId} className="gap-2">
             <View className="flex-row flex-wrap items-center gap-2">
@@ -221,7 +225,7 @@ function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
             </View>
           </View>
         ))}
-      </AdminList>
+      </CardRows>
       {confirmation ? (
         <ConfirmDialog
           message={confirmation.message}
@@ -280,7 +284,7 @@ function Invites({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
   return (
     <>
       <Card className="gap-6">
-        <AdminCardTitle>{t('settings:admin.newInvite')}</AdminCardTitle>
+        <CardTitle divided className="text-xl">{t('settings:admin.newInvite')}</CardTitle>
         <View className="gap-2">
           <Text variant="label">{t('settings:admin.inviteEmail')}</Text>
           <Input editable={!sending} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" aria-label={t('settings:admin.inviteEmail')} />
@@ -304,9 +308,9 @@ function Invites({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
         ) : null}
       </Card>
       <Card className="gap-5">
-        <AdminCardTitle>{t('settings:admin.pendingInvites')}</AdminCardTitle>
+        <CardTitle divided className="text-xl">{t('settings:admin.pendingInvites')}</CardTitle>
         <ErrorText error={revoke.error} />
-        <AdminList>
+        <CardRows>
           {(invitations.data ?? []).map((i) => (
             <View key={i.id} className="flex-row items-center gap-2">
               <View className="flex-1">
@@ -320,7 +324,7 @@ function Invites({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
               </Button>
             </View>
           ))}
-        </AdminList>
+        </CardRows>
       </Card>
     </>
   );
@@ -338,7 +342,7 @@ function Offices({ orgId }: { orgId: string }) {
   return (
     <>
       <Card className="gap-6">
-        <AdminCardTitle>{t('settings:admin.newOffice')}</AdminCardTitle>
+        <CardTitle divided className="text-xl">{t('settings:admin.newOffice')}</CardTitle>
         <ErrorText error={add.error} />
         <View className="flex-row flex-wrap gap-6">
           <Input className="min-w-0 max-w-full grow basis-44" value={name} onChangeText={setName} placeholder={t('settings:admin.officeName')} aria-label={t('settings:admin.officeName')} />
@@ -363,9 +367,9 @@ function Offices({ orgId }: { orgId: string }) {
         </Button>
       </Card>
       <Card className="gap-5">
-        <AdminCardTitle>{t('settings:admin.officeList')}</AdminCardTitle>
+        <CardTitle divided className="text-xl">{t('settings:admin.officeList')}</CardTitle>
         <ErrorText error={remove.error} />
-        <AdminList>
+        <CardRows>
           {(offices.data ?? []).map((o) => (
             <View key={o.id} className="flex-row items-center gap-2">
               <Text className="flex-1" wrapLongWords>
@@ -377,7 +381,7 @@ function Offices({ orgId }: { orgId: string }) {
               </ConfirmButton>
             </View>
           ))}
-        </AdminList>
+        </CardRows>
       </Card>
     </>
   );
@@ -395,7 +399,7 @@ function Domains({ orgId }: { orgId: string }) {
   return (
     <>
       <Card className="gap-6">
-        <AdminCardTitle>{t('settings:admin.newDomain')}</AdminCardTitle>
+        <CardTitle divided className="text-xl">{t('settings:admin.newDomain')}</CardTitle>
         <ErrorText error={add.error} />
         <Input value={domain} onChangeText={setDomain} autoCapitalize="none" placeholder={t('settings:admin.domain')} aria-label={t('settings:admin.domain')} />
         <Button
@@ -407,9 +411,9 @@ function Domains({ orgId }: { orgId: string }) {
         </Button>
       </Card>
       <Card className="gap-5">
-        <AdminCardTitle>{t('settings:admin.domainList')}</AdminCardTitle>
+        <CardTitle divided className="text-xl">{t('settings:admin.domainList')}</CardTitle>
         <ErrorText error={remove.error ?? verify.error} />
-        <AdminList>
+        <CardRows>
           {(domains.data ?? []).map((d) => (
             <View key={d.id} className="gap-2">
               <View className="flex-row flex-wrap items-center gap-2">
@@ -433,7 +437,7 @@ function Domains({ orgId }: { orgId: string }) {
               ) : null}
             </View>
           ))}
-        </AdminList>
+        </CardRows>
       </Card>
     </>
   );
@@ -447,7 +451,7 @@ function Types({ orgId }: { orgId: string }) {
     <Card>
       <ErrorText error={decide.error} />
       {types.data?.length === 0 ? <Text variant="muted">{t('settings:admin.noPendingTypes')}</Text> : null}
-      <AdminList>
+      <CardRows>
         {(types.data ?? []).map((x) => (
           <View key={x.id} className="flex-row items-center gap-2">
             <View className="flex-1">
@@ -462,7 +466,7 @@ function Types({ orgId }: { orgId: string }) {
             </Button>
           </View>
         ))}
-      </AdminList>
+      </CardRows>
     </Card>
   );
 }
@@ -474,7 +478,7 @@ function Plan({ orgId }: { orgId: string }) {
   return (
     <Card>
       <Text>{t('settings:admin.planCurrent', { plan: t(`plans:${current}.name`, { defaultValue: current }) })}</Text>
-      <AdminList>
+      <CardRows>
         {(plan.data?.plans ?? []).map((p) => (
           <View key={p.key} className="gap-1">
             <View className="flex-row items-center gap-2">
@@ -494,7 +498,7 @@ function Plan({ orgId }: { orgId: string }) {
             <Text variant="muted">{p.features.map((f) => t(`settings:admin.features.${f}`, { defaultValue: f })).join(' · ')}</Text>
           </View>
         ))}
-      </AdminList>
+      </CardRows>
       <Text variant="muted">{t('settings:admin.planHint')}</Text>
     </Card>
   );
@@ -504,7 +508,7 @@ function Audit({ orgId }: { orgId: string }) {
   const audit = useAuditLog(orgId);
   return (
     <Card>
-      <AdminList>
+      <CardRows>
         {(audit.data ?? []).map((a) => (
           <View key={a.id}>
             <Text variant="small">{a.action}</Text>
@@ -513,7 +517,7 @@ function Audit({ orgId }: { orgId: string }) {
             </Text>
           </View>
         ))}
-      </AdminList>
+      </CardRows>
     </Card>
   );
 }
