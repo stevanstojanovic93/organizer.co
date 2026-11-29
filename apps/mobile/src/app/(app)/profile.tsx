@@ -1,6 +1,6 @@
-import { UserAvatar } from '@/components/user-avatar';
+import { headerAvatarSize, UserAvatar } from '@/components/user-avatar';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { useTranslation } from 'react-i18next';
@@ -128,16 +128,15 @@ function Accounts({ email, name, avatarPath, onAdd }: {
     <AnchoredMenu
       menuWidth={320}
       renderTrigger={({ open, onPress }) => (
-        <Button
-          size="icon"
-          variant="outline"
-          className="rounded-full"
+        <Pressable
+          role="button"
+          className="rounded-full active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring"
           aria-label={t('accounts')}
           aria-expanded={open}
           onPress={onPress}
         >
-          <UserAvatar userId={session?.user.id ?? ''} path={avatarPath} name={name || email} size={40} presenceSize={10} />
-        </Button>
+          <UserAvatar userId={session?.user.id ?? ''} path={avatarPath} name={name || email} size={headerAvatarSize} presenceSize={10} />
+        </Pressable>
       )}
       renderFooter={(closeMenu) => (
         <Button variant="ghost" disabled={!!switching} onPress={() => {

@@ -8,6 +8,8 @@ import { useAvatarUrl } from '@/lib/profile';
 import { useIsOnline } from '@/providers/presence-provider';
 import { useTheme } from '@/providers/theme-provider';
 
+export const headerAvatarSize = 44;
+
 export function UserAvatar({ userId, path, size, label, name, fallback, presenceSize = 5, cornerRadius = size / 2 }: {
   userId: string;
   path: string | null;
