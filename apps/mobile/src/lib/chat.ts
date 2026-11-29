@@ -96,8 +96,11 @@ export function useMyConversations() {
 export function useDismissConversation() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, through }: { id: string; through: string | null }) =>
-      ok(supabase.rpc('dismiss_conversation', { p_conversation: id, p_through: through })),
+    mutationFn: async (targets: { id: string; through: string | null }[]) => {
+      for (const { id, through } of targets) {
+        await ok(supabase.rpc('dismiss_conversation', { p_conversation: id, p_through: through }));
+      }
+    },
     onSettled: () => Promise.all([
       qc.invalidateQueries({ queryKey: ['my-conversations'] }),
       qc.invalidateQueries({ queryKey: ['notifications'] }),

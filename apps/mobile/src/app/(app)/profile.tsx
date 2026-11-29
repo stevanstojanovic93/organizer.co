@@ -1,6 +1,6 @@
 import { UserAvatar } from '@/components/user-avatar';
 import { useCallback, useState } from 'react';
-import { View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { Link, useFocusEffect } from 'expo-router';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { useTranslation } from 'react-i18next';
@@ -52,14 +52,13 @@ export default function Profile() {
         />
       }
     >
-      <ProfilePhoto name={profile.data.profile.display_name} path={profile.data.profile.avatar_path} />
+      <ProfileIdentity name={profile.data.profile.display_name} email={profile.data.email} path={profile.data.profile.avatar_path} />
       <ProfileForm
         key={profile.dataUpdatedAt}
         orgId={org.data?.id}
         displayName={profile.data.profile?.display_name ?? ''}
         department={profile.data.membership?.department ?? ''}
         officeId={profile.data.membership?.office_id ?? null}
-        email={profile.data.email}
         organization={org.data ? {
           name: org.data.name,
           role: t(`settings:profile.roles.${org.data.role}`),
@@ -77,12 +76,12 @@ export default function Profile() {
           />
         </Card>
       ) : null}
-      <View className="gap-2">
+      <Card className="gap-1 p-2 sm:p-2">
         <NavRow href="/(app)/settings" icon={Settings} label={t('settings:profile.settings')} />
         {superowner.data ? <NavRow href="/(app)/platform" icon={Shield} label={t('settings:platform.title')} /> : null}
         {isModerator ? <NavRow href="/(app)/moderation" icon={Shield} label={t('settings:profile.moderation')} /> : null}
         {isAdmin ? <NavRow href="/(app)/admin" icon={Wrench} label={t('settings:profile.admin')} /> : null}
-      </View>
+      </Card>
     </MainScreen>
   );
 }
@@ -171,13 +170,14 @@ function Accounts({ email, name, avatarPath, onAdd }: {
   );
 }
 
-function ProfilePhoto({ name, path }: { name: string; path: string | null }) {
+function ProfileIdentity({ name, email, path }: { name: string; email: string; path: string | null }) {
   const { t } = useTranslation(['settings', 'errors']);
   const { session } = useAuth();
   const { scheme } = useTheme();
   const update = useUpdateAvatar();
   const [pickerError, setPickerError] = useState(false);
   const [selecting, setSelecting] = useState(false);
+  const photoBusy = selecting || update.isPending;
   const error = update.error instanceof Error ? update.error.message : '';
 
   const choosePhoto = async () => {
@@ -195,41 +195,55 @@ function ProfilePhoto({ name, path }: { name: string; path: string | null }) {
   };
 
   return (
-    <View className="mx-7 items-center gap-5 rounded-3xl py-6 sm:py-7">
-      <View className="relative">
-        <UserAvatar
-          userId={session?.user.id ?? ''}
-          path={path}
-          name={name || session?.user.email}
-          size={160}
-          cornerRadius={24}
-          presenceSize={0}
-          label={t('settings:profile.photo')}
-        />
-        <Button
-          size="icon"
-          className="absolute -bottom-3 -right-3 rounded-full border-2 border-background/60 bg-primary/70"
-          aria-label={t(path ? 'settings:profile.changePhoto' : 'settings:profile.addPhoto')}
-          loading={selecting || update.isPending}
-          onPress={() => void choosePhoto()}
-        >
-          <Camera size={18} color={palette[scheme].primaryForeground} />
-        </Button>
-        {path ? (
+    <Card className="gap-4 border-transparent bg-feature p-5 sm:p-6">
+      <View className="flex-row flex-wrap items-center gap-6">
+        <View className="relative shrink-0">
+          <UserAvatar
+            userId={session?.user.id ?? ''}
+            path={path}
+            name={name || email}
+            size={112}
+            cornerRadius={24}
+            presenceSize={0}
+            label={t('settings:profile.photo')}
+          />
+          {path ? (
+            <Button
+              size="icon"
+              variant="ghost"
+              className="absolute -right-6 -top-2 rounded-full active:bg-transparent active:opacity-80"
+              aria-label={t('settings:profile.removePhoto')}
+              disabled={photoBusy}
+              onPress={() => {
+                setPickerError(false);
+                update.mutate(null);
+              }}
+            >
+              <View className="h-8 w-8 items-center justify-center rounded-full border border-destructive bg-card">
+                <Trash2 size={15} color={palette[scheme].destructive} />
+              </View>
+            </Button>
+          ) : null}
           <Button
             size="icon"
-            variant="destructiveOutline"
-            className="absolute -right-3 -top-3 rounded-full bg-background/70"
-            aria-label={t('settings:profile.removePhoto')}
-            disabled={selecting || update.isPending}
-            onPress={() => {
-              setPickerError(false);
-              update.mutate(null);
-            }}
+            variant="ghost"
+            className="absolute -bottom-2 -right-6 rounded-full active:bg-transparent active:opacity-80"
+            aria-label={t(path ? 'settings:profile.changePhoto' : 'settings:profile.addPhoto')}
+            accessibilityState={{ disabled: photoBusy, busy: photoBusy }}
+            disabled={photoBusy}
+            onPress={() => void choosePhoto()}
           >
-            <Trash2 size={18} color={palette[scheme].destructive} />
+            <View className="h-8 w-8 items-center justify-center rounded-full border-2 border-feature bg-primary">
+              {photoBusy ? <ActivityIndicator size="small" color={palette[scheme].primaryForeground} /> : (
+                <Camera size={16} color={palette[scheme].primaryForeground} />
+              )}
+            </View>
           </Button>
-        ) : null}
+        </View>
+        <View className="min-w-0 flex-1 basis-24 gap-1 self-center">
+          <Text variant="h2" className="text-feature-foreground">{name || email}</Text>
+          {name ? <Text variant="muted" wrapLongWords>{email}</Text> : null}
+        </View>
       </View>
       {pickerError || update.error ? (
         <Text role="alert" className="text-center text-sm text-destructive">
@@ -238,7 +252,7 @@ function ProfilePhoto({ name, path }: { name: string; path: string | null }) {
               : t('settings:profile.photoError')}
         </Text>
       ) : null}
-    </View>
+    </Card>
   );
 }
 
@@ -246,9 +260,11 @@ function NavRow({ href, icon: Icon, label }: { href: '/(app)/settings' | '/(app)
   const { scheme } = useTheme();
   return (
     <Link href={href} asChild>
-      <Button variant="outline" className="justify-start">
-        <Icon size={18} color={palette[scheme].foreground} />
-        <Text className="flex-1">{label}</Text>
+      <Button variant="ghost" className="h-auto min-h-touch justify-start gap-3 rounded-2xl p-2">
+        <View className="h-9 w-9 items-center justify-center rounded-xl bg-feature">
+          <Icon size={18} color={palette[scheme].featureForeground} />
+        </View>
+        <Text className="flex-1" wrapLongWords>{label}</Text>
         <ChevronRight size={18} color={palette[scheme].mutedForeground} />
       </Button>
     </Link>
@@ -260,7 +276,6 @@ function ProfileForm(props: {
   displayName: string;
   department: string;
   officeId: string | null;
-  email: string;
   organization?: { name: string; role: string };
 }) {
   const { t } = useTranslation(['settings', 'common', 'errors']);
@@ -274,8 +289,7 @@ function ProfileForm(props: {
   const officeOptions = offices.data ?? [];
 
   return (
-    <Card>
-      <ReadOnlyField label={t('settings:profile.email')} value={props.email} />
+    <Card className="gap-4">
       <View className="gap-3 sm:flex-row">
         <View className="min-w-0 gap-2 sm:flex-1">
           <Text variant="label">{t('settings:profile.displayName')}</Text>

@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { Button, Input, Text } from '@organizer/ui';
+import { Button, cn, Input, Text } from '@organizer/ui';
 import { errorMessageKey } from '@/lib/errors';
 
 export function ReportablePerson({
   userId,
   displayName,
+  nameAccessory,
   currentUserId,
   selectedUserId,
   onSelect,
@@ -19,6 +20,7 @@ export function ReportablePerson({
 }: {
   userId: string;
   displayName: string;
+  nameAccessory?: ReactNode;
   currentUserId?: string;
   selectedUserId?: string | null;
   onSelect?: (userId: string) => void;
@@ -33,8 +35,9 @@ export function ReportablePerson({
 
   return (
     <View className="flex-1 gap-1">
-      <View className="flex-row flex-wrap items-center gap-2">
-        <Text wrapLongWords className="min-w-0 grow basis-32">{displayName}</Text>
+      <View className="min-h-touch flex-row flex-wrap content-center items-center gap-2">
+        <Text wrapLongWords className={cn('min-w-0 grow', nameAccessory ? 'basis-14' : 'basis-32')}>{displayName}</Text>
+        {nameAccessory}
         {reportable && selectedUserId !== userId ? (
           <Button size="sm" variant="ghost" onPress={() => onSelect(userId)}>
             <Text className="text-muted-foreground">{t('common:report.person')}</Text>

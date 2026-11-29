@@ -20,7 +20,8 @@
   "privacy": "Privacy",
   "deleteAccount": "Delete my account",
   "inbox": {
-    "select": "Select notification",
+    "select": "Select",
+    "selectedCount": "{count} selected",
     "selectAll": "Select all",
     "clearSelection": "Clear selection",
     "deleteSelected": "Delete selected",

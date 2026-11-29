@@ -2,7 +2,24 @@ import type { ComponentRef, ReactNode, Ref } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { cn } from '@organizer/ui';
+import { cn, Text } from '@organizer/ui';
+import { GlassSurface } from '@/components/glass-surface';
+
+export function ScreenHeader({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <View className={cn('w-full max-w-2xl shrink-0 self-center gap-5 px-5 pt-6 sm:px-8 sm:pt-8', className)}>
+      {children}
+    </View>
+  );
+}
+
+export function HeaderFrame({ children, className }: { children: ReactNode; className?: string }) {
+  return <GlassSurface className={cn('gap-3 p-3 sm:gap-4 sm:p-4', className)}>{children}</GlassSurface>;
+}
+
+export function PageTitle({ children, className }: { children: string; className?: string }) {
+  return <Text variant="h2" className={cn('text-[22px] leading-7', className)}>{children}</Text>;
+}
 
 /** Standard screen frame: safe area, background token, readable max width on web. */
 export function Screen({
@@ -25,15 +42,13 @@ export function Screen({
   className?: string;
 }) {
   const content = (
-    <View className={cn('w-full max-w-2xl self-center gap-6 px-5 pb-8 sm:px-8', header ? 'pt-6' : 'pt-5 sm:pt-8', className)}>
+    <View className={cn('w-full max-w-2xl self-center gap-8 px-5 pb-10 sm:px-8', header ? 'pt-7' : 'pt-6 sm:pt-8', className)}>
       {children}
     </View>
   );
   return (
     <SafeAreaView edges={footer ? ['top', 'left', 'right'] : undefined} className="min-h-0 flex-1 bg-background web:overflow-hidden">
-      {header ? (
-        <View className="w-full max-w-2xl shrink-0 self-center gap-4 px-5 pt-5 sm:px-8 sm:pt-8">{header}</View>
-      ) : null}
+      {header ? <ScreenHeader>{header}</ScreenHeader> : null}
       {scroll ? (
         <ScrollView
           ref={scrollRef}

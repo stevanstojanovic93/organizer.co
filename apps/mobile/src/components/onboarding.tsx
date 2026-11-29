@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Card, Input, Text } from '@organizer/ui';
-import { Screen } from '@/components/screen';
+import { HeaderFrame, PageTitle, Screen } from '@/components/screen';
 import { errorMessageKey } from '@/lib/errors';
 import { useCreateOrganization, useMemberships, type Membership } from '@/lib/org';
 import { SignOutButton } from '@/components/sign-out-button';
@@ -16,10 +15,10 @@ export function Onboarding({ memberships }: { memberships: Membership[] }) {
 
   return (
     <Screen className="flex-1 justify-center">
-      <View className="gap-2">
-        <Text variant="h1">{t('settings:onboarding.title')}</Text>
-        <Text variant="muted">{session?.user.email}</Text>
-      </View>
+      <HeaderFrame className="p-5 sm:p-6">
+        <PageTitle>{t('settings:onboarding.title')}</PageTitle>
+        <Text variant="muted" wrapLongWords>{session?.user.email}</Text>
+      </HeaderFrame>
 
       {memberships.length === 0 ? (
         <Card>

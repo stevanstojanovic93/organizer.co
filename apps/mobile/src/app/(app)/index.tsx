@@ -92,7 +92,7 @@ export default function Home() {
             const items = sections.get(key);
             if (!items?.length) return null;
             return (
-              <View key={key} className="gap-3">
+              <View key={key} className="gap-4">
                 <Text variant="h3" className="text-lg tracking-tight">{t(sectionTitle[key])}</Text>
                 {items.map((item) => (
                   <ActivityCard key={item.id} item={item} now={feed.now} />
