@@ -9,8 +9,7 @@
     "activity": "Razgovor o aktivnosti",
     "unread": "Nepročitano"
   },
-  "activityInGroup": "Razgovor o aktivnosti · Grupa: {group}",
-  "activityWithoutGroup": "Razgovor o aktivnosti · Bez grupe",
+  "activityInGroup": "Grupa: {group}",
   "messageActions": "Akcije za poruku",
   "composerActions": "Opcije poruke",
   "closeEmojiPicker": "Zatvori izbor emodžija",

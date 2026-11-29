@@ -8,9 +8,12 @@ import { ImagePlus, KeyboardOff, Paperclip, Plus, Send, Smile, X } from 'lucide-
 import { Button, cn, Input, palette, Text } from '@organizer/ui';
 import { ChatPhoto, isChatPhoto } from '@/components/chat-message-content';
 import { ChatMessageRow } from '@/components/chat-message-row';
+import { GlassSurface } from '@/components/glass-surface';
 import { LoadingScreen } from '@/components/loading-screen';
 import { PushChatOffer } from '@/components/push-settings';
 import { SubHeader } from '@/components/main-screen';
+import { ScreenHeader } from '@/components/screen';
+import { SubjectThumbnail } from '@/components/subject-thumbnail';
 import { ReportForm } from '@/components/report-form';
 import { pickChatDocument, pickChatPhoto, type ChatAttachment } from '@/lib/chat-attachments';
 import { useActivity } from '@/lib/activities';
@@ -170,13 +173,10 @@ export default function ChatScreen() {
 
   const groupName = tribe.data?.tribe.name;
   const title = kind === 'tribe' ? groupName : activity.data?.activity.title;
-  const subtitle = kind === 'tribe'
-    ? t('chat:list.group')
-    : groupName
-      ? t('chat:activityInGroup', { group: groupName })
-      : groupId === null
-        ? t('chat:activityWithoutGroup')
-        : t('chat:list.activity');
+  const coverPath = kind === 'tribe' ? tribe.data?.tribe.cover_path : activity.data?.activity.cover_path;
+  const subtitle = kind === 'activity' && groupName
+    ? t('chat:activityInGroup', { group: groupName })
+    : undefined;
   const seenThrough = receipts.data?.read ? Date.parse(receipts.data.read) : -Infinity;
   const deliveredThrough = receipts.data?.delivered ? Date.parse(receipts.data.delivered) : -Infinity;
 
@@ -246,9 +246,15 @@ export default function ChatScreen() {
   const messageMenu = selectedMessage?.deleted_at ? undefined : selectedMessage;
   return (
     <SafeAreaView className="min-h-0 flex-1 bg-background web:overflow-hidden">
-      <View className="w-full max-w-2xl shrink-0 self-center px-5 pt-4 sm:px-8">
-        <SubHeader title={title ?? t('chat:title')} subtitle={subtitle} fallback="/chats" showProfile={false} />
-      </View>
+      <ScreenHeader className="pb-5">
+        <SubHeader
+          title={title ?? t('chat:title')}
+          subtitle={subtitle}
+          titleAccessory={<SubjectThumbnail kind={kind} coverPath={coverPath} />}
+          fallback="/chats"
+          showProfile={false}
+        />
+      </ScreenHeader>
       <KeyboardAvoidingView className="min-h-0 flex-1 justify-end overflow-hidden" behavior={isWeb ? undefined : 'padding'}>
         {isLoading ? <LoadingScreen /> : !showComposer ? (
           <View className="w-full max-w-2xl flex-1 self-center px-5 py-6">
@@ -266,7 +272,7 @@ export default function ChatScreen() {
                 onTouchStart={composerPanel ? () => setComposerPanel(null) : undefined}
                 onPointerDown={isWeb && composerPanel ? () => setComposerPanel(null) : undefined}
                 onLayout={scrollToLatest}
-                contentContainerClassName="w-full max-w-2xl self-center gap-3 px-5 py-4"
+                contentContainerClassName="w-full max-w-2xl self-center gap-5 px-5 py-5 sm:px-8"
               >
                 {messages.error ? (
                   <Text role="alert" className="text-destructive">{t(errorMessageKey(messages.error))}</Text>
@@ -493,84 +499,86 @@ export default function ChatScreen() {
               ) : null}
             </View>
 
-            <View
-              className="w-full max-w-2xl shrink-0 self-center gap-2 border-t border-border bg-card px-3 pb-6 pt-3"
-              onPointerDown={isWeb && composerFocused ? keepComposerFocused : undefined}
-            >
-              {replyTo || editing ? (
-                <View className="flex-row items-center gap-2">
-                  {replyTo && isChatPhoto(replyTo) ? <ChatPhoto message={replyTo} thumbnail /> : null}
-                  <Text variant="muted" className="flex-1" numberOfLines={1}>
-                    {editing ? t('chat:edit') : t('chat:replyingTo', { name: replyTo!.authorName })}
+            <View className="w-full max-w-2xl shrink-0 self-center px-5 pb-4 pt-2 sm:px-8">
+              <GlassSurface
+                className="gap-3 p-2.5"
+                onPointerDown={isWeb && composerFocused ? keepComposerFocused : undefined}
+              >
+                {replyTo || editing ? (
+                  <View className="flex-row items-center gap-2">
+                    {replyTo && isChatPhoto(replyTo) ? <ChatPhoto message={replyTo} thumbnail /> : null}
+                    <Text variant="muted" className="flex-1" numberOfLines={1}>
+                      {editing ? t('chat:edit') : t('chat:replyingTo', { name: replyTo!.authorName })}
+                    </Text>
+                    <Button size="sm" variant="ghost" onPress={() => { setReplyTo(null); setEditing(null); setText(''); }}>
+                      <Text>{t('chat:cancelReply')}</Text>
+                    </Button>
+                  </View>
+                ) : null}
+                {attachment && !editing ? (
+                  <View className="flex-row items-center gap-2">
+                    <Text className="min-w-0 flex-1" numberOfLines={1}>{attachment.name}</Text>
+                    <Button size="icon" variant="ghost" aria-label={t('chat:removeAttachment')} disabled={isSubmitting || picking}
+                      onPress={() => { setAttachment(null); setAttachmentError(false); }}>
+                      <X size={18} color={palette[scheme].foreground} />
+                    </Button>
+                  </View>
+                ) : null}
+                {attachmentError ? <Text role="alert" className="text-sm text-destructive">{t('chat:attachmentError')}</Text> : null}
+                {error ? (
+                  <Text role="alert" className="text-sm text-destructive">
+                    {t(errorMessageKey(error))}
                   </Text>
-                  <Button size="sm" variant="ghost" onPress={() => { setReplyTo(null); setEditing(null); setText(''); }}>
-                    <Text>{t('chat:cancelReply')}</Text>
+                ) : null}
+                <View className="flex-row items-end gap-2.5">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="rounded-full bg-card"
+                    aria-label={t('chat:composerActions')}
+                    aria-expanded={composerPanel === 'actions'}
+                    onPress={() => setComposerPanel((panel) => panel === 'actions' ? null : 'actions')}
+                  >
+                    <Plus size={22} color={palette[scheme].foreground} />
+                  </Button>
+                  <Input
+                    ref={composer}
+                    className="min-w-0 flex-1 rounded-[20px] web:resize-none web:[overflow-wrap:anywhere]"
+                    style={{ height: isWeb ? composerMinHeight : text ? composerHeight : composerMinHeight, lineHeight: composerLineHeight, paddingVertical: 9 }}
+                    multiline
+                    textAlignVertical="top"
+                    scrollEnabled={isWeb || composerHeight === composerMaxHeight}
+                    onContentSizeChange={isWeb ? undefined : ({ nativeEvent }) => {
+                      setComposerHeight(Math.max(composerMinHeight, Math.min(nativeEvent.contentSize.height, composerMaxHeight)));
+                    }}
+                    value={text}
+                    onChangeText={(draft) => {
+                      setText(draft);
+                      scrollToLatest();
+                    }}
+                    onPressIn={() => setComposerPanel(null)}
+                    onFocus={() => {
+                      setComposerFocused(true);
+                      scrollToLatest();
+                    }}
+                    onBlur={() => setComposerFocused(false)}
+                    placeholder={t('chat:placeholder')}
+                    aria-label={t('chat:placeholder')}
+                    maxLength={messageLimit}
+                    onKeyPress={isWeb ? (event) => {
+                      const key = event.nativeEvent as unknown as KeyboardEvent;
+                      if (key.key === 'Enter' && !key.shiftKey && !key.isComposing && key.keyCode !== 229) {
+                        event.preventDefault();
+                        submit();
+                      }
+                    } : undefined}
+                    submitBehavior="newline"
+                  />
+                  <Button size="icon" className="rounded-full" aria-label={t('chat:send')} disabled={!canSubmit || picking} loading={isSubmitting} onPress={submit}>
+                    {isSubmitting ? null : <Send size={18} color={palette[scheme].primaryForeground} />}
                   </Button>
                 </View>
-              ) : null}
-              {attachment && !editing ? (
-                <View className="flex-row items-center gap-2">
-                  <Text className="min-w-0 flex-1" numberOfLines={1}>{attachment.name}</Text>
-                  <Button size="icon" variant="ghost" aria-label={t('chat:removeAttachment')} disabled={isSubmitting || picking}
-                    onPress={() => { setAttachment(null); setAttachmentError(false); }}>
-                    <X size={18} color={palette[scheme].foreground} />
-                  </Button>
-                </View>
-              ) : null}
-              {attachmentError ? <Text role="alert" className="text-sm text-destructive">{t('chat:attachmentError')}</Text> : null}
-              {error ? (
-                <Text role="alert" className="text-sm text-destructive">
-                  {t(errorMessageKey(error))}
-                </Text>
-              ) : null}
-              <View className="flex-row items-end gap-1.5">
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="rounded-lg"
-                  aria-label={t('chat:composerActions')}
-                  aria-expanded={composerPanel === 'actions'}
-                  onPress={() => setComposerPanel((panel) => panel === 'actions' ? null : 'actions')}
-                >
-                  <Plus size={22} color={palette[scheme].foreground} />
-                </Button>
-                <Input
-                  ref={composer}
-                  className="min-w-0 flex-1 web:resize-none web:[overflow-wrap:anywhere]"
-                  style={{ height: isWeb ? composerMinHeight : text ? composerHeight : composerMinHeight, lineHeight: composerLineHeight, paddingVertical: 9 }}
-                  multiline
-                  textAlignVertical="top"
-                  scrollEnabled={isWeb || composerHeight === composerMaxHeight}
-                  onContentSizeChange={isWeb ? undefined : ({ nativeEvent }) => {
-                    setComposerHeight(Math.max(composerMinHeight, Math.min(nativeEvent.contentSize.height, composerMaxHeight)));
-                  }}
-                  value={text}
-                  onChangeText={(draft) => {
-                    setText(draft);
-                    scrollToLatest();
-                  }}
-                  onPressIn={() => setComposerPanel(null)}
-                  onFocus={() => {
-                    setComposerFocused(true);
-                    scrollToLatest();
-                  }}
-                  onBlur={() => setComposerFocused(false)}
-                  placeholder={t('chat:placeholder')}
-                  aria-label={t('chat:placeholder')}
-                  maxLength={messageLimit}
-                  onKeyPress={isWeb ? (event) => {
-                    const key = event.nativeEvent as unknown as KeyboardEvent;
-                    if (key.key === 'Enter' && !key.shiftKey && !key.isComposing && key.keyCode !== 229) {
-                      event.preventDefault();
-                      submit();
-                    }
-                  } : undefined}
-                  submitBehavior="newline"
-                />
-                <Button size="icon" className="rounded-lg" aria-label={t('chat:send')} disabled={!canSubmit || picking} loading={isSubmitting} onPress={submit}>
-                  {isSubmitting ? null : <Send size={18} color={palette[scheme].primaryForeground} />}
-                </Button>
-              </View>
+              </GlassSurface>
             </View>
           </>
         )}

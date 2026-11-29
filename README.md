@@ -2,7 +2,7 @@
 
 A mobile-first app (iOS, Android, web) where colleagues across a company post, find and join social activities: pikado, table tennis, food and breaks. Built from the product and technical specification.
 
-This repository is the **foundation**: monorepo, database with row-level security, seed data, tests, design system, i18n (English and Serbian), theming, error reporting, and pipelines that create the dev, staging and production environments. Feature screens (feed, activity create and join, tribes, chat) are built on top of it next.
+The app includes organization onboarding, activity discovery and hosting, groups, chat, Inbox, moderation, and administration. See the [app flows guide](docs/user-roles-and-flows.md) for role permissions, screen entry points, and a local walkthrough.
 
 ## What's inside
 
@@ -14,7 +14,7 @@ packages/schemas       Activity type definitions (single source of truth) + Zod 
 supabase/migrations    Postgres schema, RLS policies, RPC functions, cron, storage
 supabase/seed          Seed data per environment
 supabase/tests         pgTAP tests (tenant isolation, roles, capacity, chat, moderation)
-supabase/functions     Edge Functions: send-notification, verify-domain
+supabase/functions     Edge Functions: chat-link-preview, send-invite, send-notification, verify-domain
 infra/terraform        Supabase projects for dev / stg / prod
 .github/workflows      CI, deploy-dev, deploy-stg, deploy-prod, nightly drift check
 scripts                Seed runner, demo users, reference seed generator
@@ -42,7 +42,7 @@ pnpm install
 supabase start
 supabase db reset
 
-# 2. Demo users, tribes, activities and chat messages (local and dev only).
+# 2. Demo sign-in accounts (local and dev only).
 pnpm seed local
 
 # 3. Point the app at local Supabase: copy .env.example to apps/mobile/.env.local and

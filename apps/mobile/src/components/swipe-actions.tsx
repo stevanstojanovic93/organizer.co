@@ -42,7 +42,7 @@ export function SwipeActions({ children, actions, busy, direction = 'left', onOp
   const renderActions = (_: unknown, __: unknown, swipe: SwipeableMethods) => (
     <View className="flex-row items-center gap-1 px-1">
       {actions.map(({ label, run, destructive }) => (
-        <Button key={label} variant={destructive ? 'destructive' : 'outline'} size="sm" disabled={busy}
+        <Button key={label} variant={destructive ? 'destructiveOutline' : 'outline'} size="sm" disabled={busy}
           onFocus={onOpen ? undefined : () => direction === 'left' ? swipe.openRight() : swipe.openLeft()}
           onPress={() => { swipe.close(); run(); }}>
           <Text>{label}</Text>

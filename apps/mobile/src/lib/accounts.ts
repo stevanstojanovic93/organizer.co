@@ -6,7 +6,7 @@ import { withNativePushDisabled } from './native-push';
 import { env } from './env';
 import { secureStorage } from './secure-storage';
 import { supabase } from './supabase';
-import { disableWebPush } from './web-push';
+import { withWebPushSuspended } from './web-push';
 
 const key = `organizer.accounts.${new URL(env.supabaseUrl).hostname}`;
 const storage = () => Platform.OS === 'web' ? globalThis.localStorage : secureStorage;
@@ -63,10 +63,9 @@ async function activateAccount(getSession: () => Promise<Session>) {
     access_token: next.access_token,
     refresh_token: next.refresh_token,
   });
-  if (next.user.id !== previous.user.id) await disableWebPush().catch(() => {});
   const { error } = next.user.id === previous.user.id
     ? await setSession()
-    : await withNativePushDisabled(setSession);
+    : await withWebPushSuspended(() => withNativePushDisabled(setSession));
   if (error) throw error;
 }
 
@@ -98,7 +97,6 @@ export function switchAccount(id: string) {
 }
 
 export async function signOut() {
-  await disableWebPush().catch(() => {});
-  const { error } = await withNativePushDisabled(() => supabase.auth.signOut());
+  const { error } = await withWebPushSuspended(() => withNativePushDisabled(() => supabase.auth.signOut()));
   if (error) throw error;
 }
