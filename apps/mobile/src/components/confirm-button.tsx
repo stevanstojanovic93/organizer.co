@@ -1,20 +1,18 @@
 import { useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { Modal, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Text, type ButtonProps } from '@organizer/ui';
 
-/**
- * A destructive action that needs a second tap. Avoids system dialogs, which behave
- * differently on web and native.
- */
+/** Keep the trigger in place while confirmation opens in a modal. */
 export function ConfirmButton({
   children,
   onConfirm,
   loading,
   disabled,
-  variant = 'destructive',
-  triggerVariant,
+  variant = 'destructiveOutline',
+  triggerIconLabel,
+  triggerClassName,
   size,
   message,
 }: {
@@ -23,41 +21,82 @@ export function ConfirmButton({
   loading?: boolean;
   disabled?: boolean;
   variant?: ButtonProps['variant'];
-  triggerVariant?: ButtonProps['variant'];
+  triggerIconLabel?: string;
+  triggerClassName?: string;
   size?: ButtonProps['size'];
   message?: string;
 }) {
-  const { t } = useTranslation(['common']);
   const [asking, setAsking] = useState(false);
+  const close = () => setAsking(false);
 
-  if (!asking) {
-    return (
-      <Button variant={triggerVariant ?? (variant === 'destructive' ? 'outline' : variant)} size={size} onPress={() => setAsking(true)} loading={loading} disabled={disabled}>
+  return (
+    <>
+      <Button
+        variant={variant}
+        aria-label={triggerIconLabel}
+        className={triggerClassName}
+        size={triggerIconLabel ? 'icon' : size}
+        onPress={() => setAsking(true)}
+        loading={loading}
+        disabled={disabled}
+      >
         {children}
       </Button>
-    );
-  }
-  return (
-    <View className="gap-2">
-      <Text variant="muted">{message ?? t('common:confirmDelete')}</Text>
-      <View className="flex-row gap-2">
-        <Button
-          className="flex-1"
+      {asking ? (
+        <ConfirmDialog
+          message={message}
           variant={variant}
-          size={size}
           loading={loading}
           disabled={disabled}
-          onPress={() => {
-            setAsking(false);
+          onCancel={close}
+          onConfirm={() => {
+            close();
             onConfirm();
           }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+export function ConfirmDialog({
+  message,
+  variant = 'destructiveOutline',
+  loading,
+  disabled,
+  onCancel,
+  onConfirm,
+}: {
+  message?: string;
+  variant?: ButtonProps['variant'];
+  loading?: boolean;
+  disabled?: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const { t } = useTranslation('common');
+  const prompt = message ?? t('confirmDelete');
+
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
+      <View className="flex-1 items-center justify-center bg-black/50 p-5">
+        <View
+          role="alertdialog"
+          aria-label={prompt}
+          accessibilityViewIsModal
+          className="w-full max-w-sm gap-5 rounded-xl border border-border bg-card p-5 shadow-lg"
         >
-          <Text>{t('common:actions.confirm')}</Text>
-        </Button>
-        <Button className="flex-1" variant="outline" size={size} onPress={() => setAsking(false)}>
-          <Text>{t('common:actions.cancel')}</Text>
-        </Button>
+          <Text wrapLongWords>{prompt}</Text>
+          <View className="flex-row flex-wrap justify-end gap-2">
+            <Button variant="outline" onPress={onCancel}>
+              <Text>{t('actions.cancel')}</Text>
+            </Button>
+            <Button variant={variant} loading={loading} disabled={disabled} onPress={onConfirm}>
+              <Text>{t('actions.confirm')}</Text>
+            </Button>
+          </View>
+        </View>
       </View>
-    </View>
+    </Modal>
   );
 }

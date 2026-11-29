@@ -19,6 +19,18 @@ export function formatTime(iso: string) {
   return new Intl.DateTimeFormat(locale(), { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 }
 
+export function formatDate(iso: string) {
+  return new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(iso));
+}
+
+export function formatActivityTitle(title: string, startsAt: string | null) {
+  if (!startsAt) return title;
+  const timeSuffix = ` at ${formatTime(startsAt)}`;
+  return title.endsWith(timeSuffix) && title.length > timeSuffix.length
+    ? title.slice(0, -timeSuffix.length)
+    : title;
+}
+
 /** A local calendar day expressed in UTC so adjacent days stay one day apart across DST. */
 export function localCalendarDay(date: Date) {
   return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000;

@@ -5,11 +5,11 @@ import { useTranslation } from 'react-i18next';
 
 import { ImagePlus } from 'lucide-react-native';
 
-import { Button, palette, Text } from '@organizer/ui';
+import { Button, cn, palette, Text } from '@organizer/ui';
 import { useTheme } from '@/providers/theme-provider';
 import { useCoverUrl, type CoverInput } from '@/lib/cover-images';
 
-export function CoverImage({ cover, fallback = null }: { cover: CoverInput; fallback?: ReactNode }) {
+export function CoverImage({ cover, fallback = null, className }: { cover: CoverInput; fallback?: ReactNode; className?: string }) {
   const { t } = useTranslation('common');
   const url = useCoverUrl(typeof cover === 'string' ? cover : null);
   const uri = typeof cover === 'string' ? url.data : cover?.uri;
@@ -17,7 +17,7 @@ export function CoverImage({ cover, fallback = null }: { cover: CoverInput; fall
     <Image
       source={{ uri }}
       accessibilityLabel={t('cover.label')}
-      className="aspect-video w-full rounded-lg"
+      className={cn('aspect-video w-full rounded-lg', className)}
       resizeMode="cover"
     />
   ) : fallback;

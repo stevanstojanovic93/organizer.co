@@ -17,7 +17,7 @@ export const textVariants = cva('text-base text-foreground', {
       lead: 'text-lg text-muted-foreground',
       muted: 'text-sm text-muted-foreground',
       small: 'text-sm font-medium',
-      label: 'text-sm font-medium',
+      label: 'text-xs font-medium',
     },
   },
   defaultVariants: { variant: 'default' },
