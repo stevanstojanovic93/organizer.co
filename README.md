@@ -2,7 +2,7 @@
 
 A mobile-first app (iOS, Android, web) where colleagues across a company post, find and join social activities: pikado, table tennis, food and breaks. Built from the product and technical specification.
 
-This repository is the **foundation**: monorepo, database with row-level security, seed data, tests, design system, i18n (English and Serbian), theming, error reporting, and pipelines that create the dev, staging and production environments. Feature screens (feed, activity create and join, tribes, chat) are built on top of it next.
+The app includes organization onboarding, activity discovery and hosting, groups, chat, Inbox, moderation, and administration. See the [app flows guide](docs/user-roles-and-flows.md) for role permissions, screen entry points, and a local walkthrough.
 
 ## What's inside
 
@@ -14,7 +14,7 @@ packages/schemas       Activity type definitions (single source of truth) + Zod 
 supabase/migrations    Postgres schema, RLS policies, RPC functions, cron, storage
 supabase/seed          Seed data per environment
 supabase/tests         pgTAP tests (tenant isolation, roles, capacity, chat, moderation)
-supabase/functions     Edge Functions: send-notification, verify-domain
+supabase/functions     Edge Functions: chat-link-preview, send-invite, send-notification, verify-domain
 infra/terraform        Supabase projects for dev / stg / prod
 .github/workflows      CI, deploy-dev, deploy-stg, deploy-prod, nightly drift check
 scripts                Seed runner, demo users, reference seed generator
@@ -42,7 +42,7 @@ pnpm install
 supabase start
 supabase db reset
 
-# 2. Demo users, tribes, activities and chat messages (local and dev only).
+# 2. Demo sign-in accounts (local and dev only).
 pnpm seed local
 
 # 3. Point the app at local Supabase: copy .env.example to apps/mobile/.env.local and
@@ -57,11 +57,30 @@ Demo accounts (local): `ana@demo.organizer.test`, `marko@…`, `jelena@…`, `ni
 
 ### Browser push notifications
 
-The web app offers an opt-in under Settings in browsers that support Web Push on HTTPS or localhost. Open a notification to go to its chat, activity, or group. Push delivery honors the user's existing push preferences.
+The web app offers an opt-in under Settings in browsers that support Web Push on HTTPS or localhost. Push delivery honors the recipient's push preferences. Chat messages can send a push that opens the conversation on web. Unread messages appear on the Chats badge. When a join event updates an existing grouped notification, the app refreshes the inbox through Realtime. The push dispatcher runs on new notification rows.
+
+Each app instance uses one active account. Switching accounts removes the outgoing account's push registration on that instance. On web, enable browser notifications again in Settings after switching. A supported native build registers for the newly active account when notification permission is granted. Messages for saved accounts are available when you switch to those accounts.
+
+To check hosted web push, enable it for the recipient in Settings and publish a new activity to a group they belong to from another account. Check `send-notification` and the database webhook response for the delivery result. A response with zero sends can mean the recipient has no registered subscription. An ordinary dev deploy applies migrations incrementally and refreshes the webhook configuration.
 
 Generate a VAPID key pair with `npx web-push@3.6.7 generate-vapid-keys`. In each GitHub environment, set `WEB_PUSH_PUBLIC_KEY` and `WEB_PUSH_SUBJECT` as variables and `WEB_PUSH_PRIVATE_KEY` as a secret. Use a `mailto:` address or an HTTPS contact URL for the subject. The deploy workflow publishes the public key with the web build and configures the notification Edge Function. Keep the pair stable so existing browser subscriptions keep working.
 
-For local testing, set `EXPO_PUBLIC_WEB_PUSH_PUBLIC_KEY` in `apps/mobile/.env.local` and supply the three `WEB_PUSH_*` values and `NOTIFICATION_WEBHOOK_SECRET` to the local Edge Function. Set `project_url` and `notification_webhook_secret` in the **local** Vault using the same values as the function and the local stack's reachable API URL. Real browser delivery requires access to its push provider.
+For local browser testing, start Supabase, apply the repository migrations and configure `apps/mobile/.env.local` with the standard local API URL and anon key as above. From the repo root, run:
+
+```bash
+node scripts/setup-local-push.mjs
+supabase functions serve --env-file supabase/functions/.env.local-push
+```
+
+Keep the Edge Functions serving and restart Expo so the web app picks up the public key. Open the app on localhost, sign in and enable browser notifications in Settings. From another account, trigger a notification such as a new activity published to a group the recipient belongs to. To test chat push, send a message from another account while the recipient is outside the conversation and the chat is unmuted. Browser delivery requires access to the browser's push provider.
+
+The script keeps local keys in the ignored `supabase/functions/.env.local-push` file and writes the webhook configuration to local Vault. Rerun it after a database reset to restore Vault using the same keys. It uses the API port from the app environment and assumes the database port is one higher. Pass the database port as the script's first argument to override it. The dispatcher uses Docker Desktop's `host.docker.internal` hostname.
+
+### Native push
+
+Use a signed native build with remote notifications enabled. Expo Go does not register for remote push. For an iOS build, enable the push capability and configure an APNs key in EAS. For Android, set `GOOGLE_SERVICES_FILE` to the Firebase config file for the build's application ID and configure matching FCM v1 credentials in EAS. Rebuild after changing native credentials or configuration. See [Expo push setup](https://docs.expo.dev/push-notifications/push-notifications-setup/).
+
+Run the local webhook setup while the app environment points at loopback. Then use a Supabase URL the device can reach, such as the development host’s LAN address. After signing in, allow notifications and verify a row for the signed-in user and platform in `public.push_tokens`. The same local webhook setup above dispatches native notifications. If Expo push security is enabled, pass `EXPO_ACCESS_TOKEN` to the Edge Function through its ignored env file.
 
 ### Everyday commands
 
@@ -96,7 +115,7 @@ Dev, staging and production are created and changed only by the pipelines.
 
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
-| `ci.yml` | Every pull request and push to main | Lint, types, unit tests, i18n check, Expo dependency compatibility, production bundle exports, migrations from scratch, `supabase db lint`, pgTAP tests, seed twice, Terraform validate, dependency audit, CodeQL, EAS preview update |
+| `ci.yml` | Every pull request and push to main | Lint, types, unit tests, i18n check, Expo dependency compatibility, production bundle exports, migrations from scratch, `supabase db lint`, pgTAP tests, seed twice, Terraform validate, dependency audit, CodeQL |
 | `deploy-dev.yml` | Merge to main | Terraform apply, migrations, Edge Functions + secrets, Vault secrets, seed with demo accounts, web deploy, OTA update |
 | `deploy-stg.yml` | Tag `rc-*` | Same for staging (no demo accounts) |
 | `deploy-prod.yml` | Tag `v*` + manual approval | Same for production, with a database backup first, plus store builds and submission |

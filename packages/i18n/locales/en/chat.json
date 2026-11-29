@@ -9,8 +9,7 @@
     "activity": "Activity chat",
     "unread": "Unread"
   },
-  "activityInGroup": "Activity chat · Group: {group}",
-  "activityWithoutGroup": "Activity chat · No group",
+  "activityInGroup": "Group: {group}",
   "messageActions": "Message actions",
   "composerActions": "Message options",
   "closeEmojiPicker": "Close emoji picker",

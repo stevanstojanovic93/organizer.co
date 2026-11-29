@@ -9,7 +9,7 @@ description: Make and ship Supabase database changes for Organizer.co — new mi
 
 - Schema lives only in `supabase/migrations/*.sql`, applied in filename order. **Never edit a migration that has reached any remote env** — add a new one.
 - Every table needs RLS + policies; every `SECURITY DEFINER` function needs `set search_path`. CI fails otherwise.
-- State-changing operations go through RPC functions (row locks, explicit checks, audit log), not direct table writes from the app.
+- Use existing RPCs for transactional operations such as joining, role decisions and moderation. Other client writes use the relevant table policies and triggers.
 - Remote databases are changed by the pipeline (`supabase db push`), not by the SQL editor. Read-only queries in the dashboard SQL editor are fine.
 
 ## Workflow
@@ -32,9 +32,9 @@ Ship: PR → CI (migrations from scratch, `supabase db lint`, pgTAP, seed twice)
 | File | Envs | Rule |
 |---|---|---|
 | `00_reference.sql` | all | **Generated** — edit `packages/schemas/activity-types/*.json` then `node scripts/generate-reference-seed.mjs` |
-| `10_pilot_transperfect.sql` | all | TransPerfect org, domain `transperfect.com`, offices |
-| `11_pilot_owner.sql` | all | Uses `PILOT_OWNER_EMAIL`; that person must sign in once first |
-| `90_dev_demo.sql` | local, dev | Needs demo users from `scripts/create-demo-users.mjs`; refused on stg/prod |
+| `scripts/create-demo-users.mjs` | local, dev | Called by `scripts/seed.sh` to seed Auth demo users |
+
+Standalone groups and any changes to the retired pilot setup are handled by migrations.
 
 All seeds must be idempotent (they run on every deploy, and CI runs them twice).
 
@@ -42,7 +42,7 @@ Adding an activity type: JSON in `packages/schemas/activity-types/`, texts in bo
 
 ## Edge Functions
 
-`supabase/functions/send-notification`, `verify-domain`. Serve locally with `supabase functions serve`. Runtime secrets are set by the pipeline (`supabase secrets set`); notification texts sync via `pnpm i18n:sync`.
+See `supabase/functions/` and the function settings in `supabase/config.toml`. Serve locally with `supabase functions serve`. The deploy workflow sets hosted runtime secrets. Sync shared notification texts with `pnpm i18n:sync`.
 
 ## Inspecting a remote database (read-only)
 

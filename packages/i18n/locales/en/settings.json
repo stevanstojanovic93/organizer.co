@@ -1,9 +1,15 @@
 {
+  "push": {
+    "enable": "Enable push notifications",
+    "disable": "Disable push notifications",
+    "offer": "Get notified about new chat messages and activity updates.",
+    "notNow": "Not now",
+    "error": "Could not update push notifications. Try again.",
+    "blocked": "Notifications are blocked on this device. Allow them in system settings to receive push notifications.",
+    "openSystemSettings": "Open system settings"
+  },
   "webPush": {
-    "title": "Browser notifications",
     "hint": "Receive notifications from Organizer in this browser, even when the app is closed.",
-    "enable": "Enable browser notifications",
-    "disable": "Disable browser notifications",
     "blocked": "Notifications are blocked. Allow them in this browser’s site settings and reload the app.",
     "error": "Could not update browser notifications. Try again."
   },
@@ -14,7 +20,8 @@
   "privacy": "Privacy",
   "deleteAccount": "Delete my account",
   "inbox": {
-    "select": "Select notification",
+    "select": "Select",
+    "selectedCount": "{count} selected",
     "selectAll": "Select all",
     "clearSelection": "Clear selection",
     "deleteSelected": "Delete selected",
@@ -37,7 +44,8 @@
     "occupation": "Occupation",
     "office": "Office",
     "noOffice": "No office",
-    "role": "Role in {org}",
+    "noOfficesYet": "No offices yet",
+    "role": "Role",
     "email": "Email",
     "settings": "Settings",
     "moderation": "Moderation",
@@ -73,6 +81,15 @@
     },
     "archiveTribe": "Archive group"
   },
+  "platform": {
+    "title": "Platform administration",
+    "noOrganizations": "There are no organizations.",
+    "archived": "Archived",
+    "manage": "Manage organization",
+    "moderate": "Moderation",
+    "delete": "Delete organization",
+    "confirmDelete": "Permanently delete {name} and its organization data? This cannot be undone."
+  },
   "admin": {
     "title": "Administration",
     "sections": {
@@ -88,15 +105,21 @@
     "removeMember": "Remove from organization",
     "inviteEmail": "Email address",
     "inviteRole": "Role",
-    "createInvite": "Create invitation",
-    "inviteLink": "Share this link with {email}. It works once and expires in 7 days:",
+    "newInvite": "New invitation",
+    "createInvite": "Send",
+    "inviteLink": "Share this link with {email}.",
+    "inviteLinkExpiry": "It works once and expires in 7 days:",
     "pendingInvites": "Open invitations",
     "expires": "expires {date}",
     "revoke": "Revoke",
     "officeName": "Office name",
     "city": "City",
-    "addOffice": "Add office",
+    "officeList": "Office list",
+    "newOffice": "New office",
+    "addOffice": "Add",
     "domain": "Domain (e.g. company.com)",
+    "domainList": "Domain list",
+    "newDomain": "New domain",
     "addDomain": "Add domain",
     "verify": "Verify",
     "verified": "Verified",

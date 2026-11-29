@@ -4,6 +4,7 @@ import { coverPath, type CoverInput } from '@/lib/cover-images';
 import { platformActivityTypes, savedActivityTypeDefinitions, type ActivityTypeDefinition, type Enums, type Json, type Tables } from '@organizer/schemas';
 import { profileNames } from '@/lib/org';
 import { supabase } from '@/lib/supabase';
+import { useActivityClock } from '@/lib/activity-clock';
 import { useAuth } from '@/providers/auth-provider';
 
 export type ActivityStatus = Enums<'activity_status'>;
@@ -127,7 +128,7 @@ export interface FeedItem {
 export function useFeed(orgId: string | undefined) {
   const { session } = useAuth();
   const me = session?.user.id;
-  return useQuery({
+  const query = useQuery({
     queryKey: ['feed', orgId],
     enabled: !!orgId && !!me,
     queryFn: async (): Promise<FeedItem[]> => {
@@ -162,6 +163,12 @@ export function useFeed(orgId: string | undefined) {
         }));
     },
   });
+  const now = useActivityClock(query.data?.flatMap(({ startsAt, endsAt }) => [startsAt, endsAt]));
+  return {
+    ...query,
+    data: query.data?.filter(({ endsAt }) => !endsAt || Date.parse(endsAt) > now),
+    now,
+  };
 }
 
 export interface Person {
@@ -191,7 +198,7 @@ export interface ActivityDetail {
 export function useActivity(id: string | undefined) {
   const { session } = useAuth();
   const me = session?.user.id;
-  return useQuery({
+  const query = useQuery({
     queryKey: ['activity', id],
     enabled: !!id && !!me,
     queryFn: async (): Promise<ActivityDetail | null> => {
@@ -243,6 +250,13 @@ export function useActivity(id: string | undefined) {
       };
     },
   });
+  const activity = query.data?.activity;
+  const now = useActivityClock([activity?.starts_at, activity?.ends_at]);
+  return {
+    ...query,
+    data: activity?.ends_at && Date.parse(activity.ends_at) <= now ? null : query.data,
+    now,
+  };
 }
 
 export interface NewActivity {
@@ -346,6 +360,12 @@ export function useInvite(activityId: string) {
   );
 }
 
+export function useRevokeActivityInvite(activityId: string) {
+  return useActivityMutation(activityId, (userId: string) =>
+    check(supabase.from('activity_invites').delete().eq('activity_id', activityId).eq('user_id', userId)),
+  );
+}
+
 export function useAddOrder(activityId: string) {
   const { session } = useAuth();
   return useActivityMutation(activityId, ({ item, note, priceCents }: { item: string; note?: string; priceCents?: number }) =>
@@ -370,6 +390,7 @@ export interface ActivityUpdate {
   title: string;
   description?: string;
   startsAt: Date | null;
+  endsAt: Date | null;
   location: NewActivity['location'];
   minParticipants: number;
   maxParticipants: number | null;
@@ -391,6 +412,7 @@ export function useUpdateActivity(activityId: string) {
           description: input.description?.trim() || null,
           schedule_kind: input.startsAt ? 'fixed' : 'open',
           starts_at: input.startsAt?.toISOString() ?? null,
+          ends_at: input.endsAt?.toISOString() ?? null,
           location: input.location,
           min_participants: input.minParticipants,
           max_participants: input.maxParticipants,

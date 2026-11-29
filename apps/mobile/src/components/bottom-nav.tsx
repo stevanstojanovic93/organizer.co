@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bell, CalendarDays, MessageCircle, Users } from 'lucide-react-native';
 
 import { cn, palette, Text } from '@organizer/ui';
+import { GlassSurface } from '@/components/glass-surface';
 import { notificationBadge } from '@/lib/notification-groups';
 import { useUnreadChatCount, useUnreadCount } from '@/lib/notifications';
 import { useTheme } from '@/providers/theme-provider';
@@ -26,11 +27,11 @@ export function BottomNav() {
   const insets = useSafeAreaInsets();
 
   return (
-    <View className="w-full items-center bg-background px-3 pt-3" style={{ paddingBottom: insets.bottom + 12 }}>
-      <View role="navigation" className="w-full max-w-lg flex-row gap-0.5 rounded-full border border-border bg-card p-1 shadow-sm sm:gap-1 sm:px-2">
+    <View className="w-full shrink-0 items-center bg-background px-4 pt-3 web:bg-gradient-to-t web:from-accent web:to-background" style={{ paddingBottom: insets.bottom + 16 }}>
+      <GlassSurface role="navigation" className="w-full max-w-lg flex-row gap-1 rounded-full px-1.5 py-2">
         {items.map((item) => {
           const active = item.match(pathname);
-          const color = active ? palette[scheme].foreground : palette[scheme].mutedForeground;
+          const color = active ? palette[scheme].featureForeground : palette[scheme].mutedForeground;
           const Icon = item.icon;
           const unread = item.href === '/notifications' ? unreadNotifications : item.href === '/chats' ? unreadChats : 0;
           const label = t(item.label);
@@ -44,11 +45,11 @@ export function BottomNav() {
               onPress={() => router.navigate(item.href)}
               className={cn(
                 "min-h-touch min-w-0 flex-1 items-center justify-center gap-0.5 rounded-full py-2 active:bg-muted web:focus-visible:ring-2 web:focus-visible:ring-ring",
-                active && "bg-muted",
+                active && "bg-feature",
               )}
             >
               <View>
-                <Icon size={22} color={color} />
+                <Icon size={21} color={color} strokeWidth={active ? 2.4 : 1.8} />
                 {unread > 0 ? (
                   <View className="absolute -right-2 -top-1 min-w-4 items-center rounded-full bg-destructive px-1">
                     <Text className="text-[10px] font-bold text-destructive-foreground">{badge}</Text>
@@ -57,14 +58,14 @@ export function BottomNav() {
               </View>
               <Text
                 numberOfLines={1}
-                className={cn('max-w-full text-center text-[11px] sm:text-xs', active ? 'font-semibold text-foreground' : 'text-muted-foreground')}
+                className={cn('max-w-full text-center text-[11px] font-semibold sm:text-xs', active ? 'font-bold text-feature-foreground' : 'text-muted-foreground')}
               >
                 {label}
               </Text>
             </Pressable>
           );
         })}
-      </View>
+      </GlassSurface>
     </View>
   );
 }

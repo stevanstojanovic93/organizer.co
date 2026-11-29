@@ -1,9 +1,15 @@
 {
+  "push": {
+    "enable": "Uključi push obaveštenja",
+    "disable": "Isključi push obaveštenja",
+    "offer": "Primaj obaveštenja o novim porukama i promenama aktivnosti.",
+    "notNow": "Ne sada",
+    "error": "Podešavanje push obaveštenja nije uspelo. Pokušaj ponovo.",
+    "blocked": "Obaveštenja su blokirana na ovom uređaju. Dozvoli ih u sistemskim podešavanjima da bi primao/la push obaveštenja.",
+    "openSystemSettings": "Otvori sistemska podešavanja"
+  },
   "webPush": {
-    "title": "Obaveštenja iz pregledača",
     "hint": "Primaj obaveštenja iz Organizera u ovom pregledaču i kad aplikacija nije otvorena.",
-    "enable": "Uključi obaveštenja iz pregledača",
-    "disable": "Isključi obaveštenja iz pregledača",
     "blocked": "Pregledač blokira obaveštenja. Dozvoli ih u podešavanjima sajta i osveži aplikaciju.",
     "error": "Podešavanje obaveštenja nije uspelo. Pokušaj ponovo."
   },
@@ -14,7 +20,8 @@
   "privacy": "Privatnost",
   "deleteAccount": "Obriši moj nalog",
   "inbox": {
-    "select": "Izaberi obaveštenje",
+    "select": "Izaberi",
+    "selectedCount": "Izabrano: {count}",
     "selectAll": "Izaberi sve",
     "clearSelection": "Poništi izbor",
     "deleteSelected": "Obriši izabrano",
@@ -37,7 +44,8 @@
     "occupation": "Zanimanje",
     "office": "Kancelarija",
     "noOffice": "Bez kancelarije",
-    "role": "Uloga u {org}",
+    "noOfficesYet": "Još nema kancelarija",
+    "role": "Uloga",
     "email": "Email",
     "settings": "Podešavanja",
     "moderation": "Moderacija",
@@ -73,6 +81,15 @@
     },
     "archiveTribe": "Arhiviraj grupu"
   },
+  "platform": {
+    "title": "Administracija platforme",
+    "noOrganizations": "Nema organizacija.",
+    "archived": "Arhivirana",
+    "manage": "Upravljaj organizacijom",
+    "moderate": "Moderacija",
+    "delete": "Obriši organizaciju",
+    "confirmDelete": "Trajno obrisati organizaciju {name} i njene podatke? Ova radnja se ne može poništiti."
+  },
   "admin": {
     "title": "Administracija",
     "sections": {
@@ -88,16 +105,22 @@
     "removeMember": "Ukloni iz organizacije",
     "inviteEmail": "Email adresa",
     "inviteRole": "Uloga",
-    "createInvite": "Napravi pozivnicu",
-    "inviteLink": "Pošalji ovaj link osobi {email}. Radi jednom i ističe za 7 dana:",
+    "newInvite": "Nova pozivnica",
+    "createInvite": "Pošalji",
+    "inviteLink": "Pošalji ovaj link osobi {email}.",
+    "inviteLinkExpiry": "Radi jednom i ističe za 7 dana:",
     "pendingInvites": "Otvorene pozivnice",
     "expires": "ističe {date}",
     "revoke": "Opozovi",
     "officeName": "Naziv kancelarije",
     "city": "Grad",
-    "addOffice": "Dodaj kancelariju",
+    "officeList": "Lista kancelarija",
+    "newOffice": "Nova kancelarija",
+    "addOffice": "Dodaj",
     "domain": "Domen (npr. kompanija.com)",
-    "addDomain": "Dodaj domen",
+    "domainList": "Lista domena",
+    "newDomain": "Novi domen",
+    "addDomain": "Dodaj",
     "verify": "Proveri",
     "verified": "Potvrđen",
     "unverified": "Nije potvrđen",

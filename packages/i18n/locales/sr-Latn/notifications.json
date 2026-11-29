@@ -24,6 +24,10 @@
     "title": "Nova aktivnost u tvojoj grupi",
     "body": "Otvori aktivnost da vidiš detalje i da se pridružiš."
   },
+  "activity_start_reminder": {
+    "title": "Aktivnost uskoro počinje",
+    "body": "{activity_title} počinje za {minutes} min."
+  },
   "activity_join_request": {
     "title": "Zahtevi za pristup aktivnosti",
     "body": "Neko je zatražio pristup tvojoj aktivnosti.",

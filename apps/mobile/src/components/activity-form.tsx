@@ -1,15 +1,15 @@
-import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { View } from 'react-native';
 import { Link, router } from 'expo-router';
 import { Users } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 
 import { detailsSchemaToZod, type Json } from '@organizer/schemas';
-import { Button, Card, cn, Input, palette, Text } from '@organizer/ui';
+import { Button, Card, CardHeader, CardTitle, Input, palette, Text } from '@organizer/ui';
 import { CoverPicker } from '@/components/cover-image';
 import { maximumOccurrences, occurrenceDates, recurrenceModes, type RecurrenceMode } from '@/lib/activity-recurrence';
 import type { CoverInput } from '@/lib/cover-images';
-import { ChoiceChips } from '@/components/choice-chips';
+import { ChoiceDropdown } from '@/components/choice-dropdown';
 import { DateTimeField } from '@/components/date-time-field';
 import { DetailsFields, type DetailsValues } from '@/components/details-fields';
 import { LoadingScreen } from '@/components/loading-screen';
@@ -33,7 +33,11 @@ type LocationKind = 'office' | 'venue' | 'online' | 'tbd';
  * Create or edit an activity. Creating: pick a type, optionally private with invites, or
  * inside a tribe (`tribeId`). Editing (`existing`): type, visibility and tribe stay fixed.
  */
-export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail; tribeId?: string }) {
+export function ActivityForm({ existing, tribeId, renderLayout }: {
+  existing?: ActivityDetail;
+  tribeId?: string;
+  renderLayout?: (content: ReactNode, action?: ReactNode, feedback?: ReactNode) => ReactNode;
+}) {
   const { t } = useTranslation(['activities', 'activityTypes', 'common', 'errors', 'tribes']);
   const { session } = useAuth();
   const { scheme } = useTheme();
@@ -56,6 +60,8 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
   const [description, setDescription] = useState(a?.description ?? '');
   const [startsAt, setStartsAt] = useState<Date | null>(a?.starts_at ? new Date(a.starts_at) : null);
   const [startsValid, setStartsValid] = useState(true);
+  const [endsAt, setEndsAt] = useState<Date | null>(a?.ends_at ? new Date(a.ends_at) : null);
+  const [endsValid, setEndsValid] = useState(true);
   const [locationKind, setLocationKind] = useState<LocationKind>(loc.kind);
   const [locationName, setLocationName] = useState(loc.name ?? '');
   const [min, setMin] = useState(a ? String(a.min_participants) : '');
@@ -74,7 +80,10 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
   const definition = type?.definition;
   const privateFields = new Set(definition?.uiSchema.fields.filter((f) => f.private).map((f) => f.name));
 
-  if (org.isLoading || types.isLoading) return <LoadingScreen />;
+  if (org.isLoading || types.isLoading) {
+    const loading = <LoadingScreen />;
+    return renderLayout ? renderLayout(loading) : loading;
+  }
 
   const chooseType = (id: string | undefined) => {
     setTypeId(id);
@@ -93,6 +102,8 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
 
     if (title.trim().length < 2) next.title = required;
     if (!startsValid) next.startsAt = t('activities:create.invalidDate');
+    if (!endsValid) next.endsAt = t('activities:create.invalidDate');
+    if (endsAt && startsAt && endsAt < startsAt) next.endsAt = t('activities:create.endBeforeStart');
     const repeats = !existing && recurrence !== 'none';
     const countN = Number(count);
     if (repeats) {
@@ -133,6 +144,7 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
       description,
       cover,
       startsAt,
+      endsAt,
       location: { kind: locationKind, name: locationName.trim() || undefined },
       minParticipants: minN,
       maxParticipants: maxN,
@@ -154,7 +166,6 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
         ...common,
         organizationId: org.data.id,
         typeId,
-        endsAt: null,
         occurrences: startsAt ? occurrenceDates(startsAt, recurrence, countN, weekdays) : [],
         visibility: tribeId ? 'tribe' : isPrivate ? 'invite' : 'organization',
         joinPolicy: isPrivate && joinPolicy === 'open' ? 'invite' : joinPolicy,
@@ -174,7 +185,27 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
 
   const mutation = existing ? update : create;
 
-  return (
+  const feedback = (
+    <>
+      {mutation.error ? (
+        <Text role="alert" className="text-destructive">
+          {t(errorMessageKey(mutation.error))}
+        </Text>
+      ) : null}
+      {Object.values(errors).some(Boolean) ? (
+        <Text role="alert" className="text-destructive">
+          {t('errors:invalidDetails')}
+        </Text>
+      ) : null}
+    </>
+  );
+  const action = (
+    <Button onPress={submit} disabled={!definition} loading={mutation.isPending}>
+      <Text>{existing ? t('common:actions.save') : t('activities:create.publish')}</Text>
+    </Button>
+  );
+
+  const content = (
     <>
       {tribeId && tribe.data ? (
         <Text variant="muted" wrapLongWords>
@@ -183,11 +214,11 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
       ) : null}
 
       {!existing ? (
-        <Card>
+        <Card className="gap-6">
           <CoverPicker value={cover} onChange={setCover} disabled={mutation.isPending} />
-          <Text variant="h3">{t('activities:create.chooseType')}</Text>
+          <CardTitle divided className="text-xl">{t('activities:create.chooseType')}</CardTitle>
           {!definition ? <Text variant="muted">{t('activities:create.chooseTypeHint')}</Text> : null}
-          <ChoiceChips
+          <ChoiceDropdown
             label={t('activities:create.chooseType')}
             options={(types.data ?? []).map((x) => ({ value: x.id, label: x.name ?? t(`activityTypes:${x.key}.name`, { defaultValue: x.key }) }))}
             value={typeId}
@@ -206,8 +237,8 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
 
       {definition ? (
         <>
-          <Card>
-            <Text variant="h3">{t('activities:create.basics')}</Text>
+          <Card className="gap-6">
+            <CardTitle divided className="text-xl">{t('activities:create.basics')}</CardTitle>
             {existing ? <CoverPicker value={cover} onChange={setCover} disabled={mutation.isPending} /> : null}
             {type.key === 'freeform' ? <Text variant="muted">{t('activityTypes:freeform.description')}</Text> : null}
             <View className="gap-2">
@@ -230,8 +261,8 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
           </Card>
 
           {definition.uiSchema.fields.length ? (
-            <Card>
-              <Text variant="h3">{t('activities:create.typeSpecific', { type: type.name ?? t(`activityTypes:${type.key}.name`) })}</Text>
+            <Card className="gap-6">
+              <CardTitle divided className="text-xl">{t('activities:create.typeSpecific', { type: type.name ?? t(`activityTypes:${type.key}.name`) })}</CardTitle>
               <DetailsFields
                 definition={definition}
                 values={details}
@@ -241,51 +272,62 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
             </Card>
           ) : null}
 
-          <Card>
-            <Text variant="h3">{t('activities:create.when')}</Text>
-            <DateTimeField
-              label={t('activities:fields.startsAt')}
-              value={startsAt}
-              invalid={!!errors.startsAt}
-              onChange={(d, valid) => {
-                setStartsAt(d);
-                setStartsValid(valid);
-              }}
-            />
-            {!startsAt && recurrence === 'none' ? <Text variant="muted">{t('activities:create.noTime')}</Text> : null}
-            {fieldError('startsAt')}
+          <Card className="gap-6">
+            <CardTitle divided className="text-xl">{t('activities:create.when')}</CardTitle>
+            <View className="gap-2">
+              <Text variant="label">{t('activities:fields.startsAt')}</Text>
+              <DateTimeField
+                label={t('activities:fields.startsAt')}
+                value={startsAt}
+                invalid={!!errors.startsAt}
+                onChange={(d, valid) => {
+                  setStartsAt(d);
+                  setStartsValid(valid);
+                }}
+              />
+              {!startsAt && recurrence === 'none' ? <Text variant="muted">{t('activities:create.noTime')}</Text> : null}
+              {fieldError('startsAt')}
+            </View>
+
+            <View className="gap-2">
+              <Text variant="label">{t('activities:create.optionalEnd')}</Text>
+              <DateTimeField
+                label={t('activities:create.optionalEnd')}
+                value={endsAt}
+                invalid={!!errors.endsAt}
+                onChange={(date, valid) => {
+                  setEndsAt(date);
+                  setEndsValid(valid);
+                }}
+              />
+              {fieldError('endsAt')}
+              <Text variant="muted">{t('activities:create.endHint')}</Text>
+            </View>
 
             {!existing ? (
-              <View className="gap-2">
-                <Text variant="label">{t('activities:recurrence.label')}</Text>
-                <ChoiceChips
-                  label={t('activities:recurrence.label')}
-                  options={recurrenceModes.map((mode) => ({ value: mode, label: t(`activities:recurrence.${mode}`) }))}
-                  value={recurrence}
-                  onChange={(mode) => setRecurrence(mode ?? 'none')}
-                  required
-                />
+              <View className="gap-6">
+                <View className="gap-2">
+                  <Text variant="label">{t('activities:recurrence.label')}</Text>
+                  <ChoiceDropdown
+                    label={t('activities:recurrence.label')}
+                    options={recurrenceModes.map((mode) => ({ value: mode, label: t(`activities:recurrence.${mode}`) }))}
+                    value={recurrence}
+                    onChange={(mode) => setRecurrence(mode ?? 'none')}
+                    required
+                  />
+                </View>
                 {recurrence === 'weekdays' ? (
-                  <View className="flex-row flex-wrap gap-2">
-                    {[1, 2, 3, 4, 5, 6, 0].map((day) => {
-                      const selected = weekdays.includes(day);
-                      return (
-                        <Pressable
-                          key={day}
-                          role="checkbox"
-                          aria-checked={selected}
-                          className={cn('min-h-touch justify-center rounded-full border px-4', selected ? 'border-primary bg-primary' : 'border-border')}
-                          onPress={() => setWeekdays((days) => selected ? days.filter((value) => value !== day) : [...days, day])}
-                        >
-                          <Text className={selected ? 'text-primary-foreground' : undefined}>{t(`activities:recurrence.days.${day}`)}</Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
+                  <ChoiceDropdown<number>
+                    multiple
+                    label={t('activities:recurrence.chooseDays')}
+                    options={[1, 2, 3, 4, 5, 6, 0].map((day) => ({ value: day, label: t(`activities:recurrence.days.${day}`) }))}
+                    value={weekdays}
+                    onChange={setWeekdays}
+                  />
                 ) : null}
                 {recurrence === 'weekdays' ? fieldError('weekdays') : null}
                 {recurrence !== 'none' ? (
-                  <>
+                  <View className="gap-2">
                     <Text variant="label">{t('activities:recurrence.count')}</Text>
                     <Input
                       aria-label={t('activities:recurrence.count')}
@@ -296,13 +338,15 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
                       invalid={!!errors.count}
                     />
                     {fieldError('count')}
-                  </>
+                  </View>
                 ) : null}
               </View>
             ) : null}
+          </Card>
 
-            <Text variant="h3" className="mt-2 border-t border-border pt-4">{t('activities:create.where')}</Text>
-            <ChoiceChips
+          <Card className="gap-6">
+            <CardTitle divided className="text-xl">{t('activities:create.where')}</CardTitle>
+            <ChoiceDropdown
               label={t('activities:create.where')}
               options={(['office', 'venue', 'online', 'tbd'] as const).map((k) => ({ value: k, label: t(`activities:create.locationKind.${k}`) }))}
               value={locationKind}
@@ -320,9 +364,9 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
             ) : null}
           </Card>
 
-          <Card>
-            <Text variant="h3">{t('activities:create.people')}</Text>
-            <View className="flex-row gap-3">
+          <Card className="gap-6">
+            <CardTitle divided className="text-xl">{t('activities:create.people')}</CardTitle>
+            <View className="flex-row gap-6">
               <View className="flex-1 gap-2">
                 <Text variant="label">{t('activities:fields.minParticipants')}</Text>
                 <Input value={min} onChangeText={setMin} keyboardType="number-pad" placeholder={t('activities:create.optional')} invalid={!!errors.min} aria-label={t('activities:fields.minParticipants')} />
@@ -343,14 +387,14 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
             </View>
           </Card>
 
-          <Card>
-            <View className="flex-row items-center gap-3">
+          <Card className="gap-6">
+            <CardHeader divided className="flex-row items-center gap-3">
               <View accessible={false} className="h-9 w-9 items-center justify-center rounded-lg bg-muted">
                 <Users size={19} color={palette[scheme].foreground} />
               </View>
               <Text variant="h3" className="min-w-0 flex-1">{t('activities:fields.joinPolicy')}</Text>
-            </View>
-            <ChoiceChips
+            </CardHeader>
+            <ChoiceDropdown
               label={t('activities:fields.joinPolicy')}
               options={(['open', 'approval'] as const).map((k) => ({ value: k, label: t(`activities:joinPolicy.${k}`) }))}
               value={joinPolicy === 'invite' ? 'open' : joinPolicy}
@@ -361,7 +405,7 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
               <View className="gap-2 border-t border-border pt-3">
                 <Text variant="label">{t('activities:create.waitlist')}</Text>
                 <Text variant="muted">{t('activities:create.waitlistHint')}</Text>
-                <ChoiceChips
+                <ChoiceDropdown
                   label={t('activities:create.waitlist')}
                   options={[
                     { value: true, label: t('common:yes') },
@@ -376,9 +420,9 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
           </Card>
 
           {!existing && !tribeId ? (
-            <Card>
-              <Text variant="h3">{t('activities:create.privacy')}</Text>
-              <ChoiceChips
+            <Card className="gap-6">
+              <CardTitle divided className="text-xl">{t('activities:create.privacy')}</CardTitle>
+              <ChoiceDropdown
                 label={t('activities:create.privacy')}
                 options={[
                   { value: false, label: t('activities:create.public') },
@@ -401,22 +445,10 @@ export function ActivityForm({ existing, tribeId }: { existing?: ActivityDetail;
             </Card>
           ) : null}
 
-          {mutation.error ? (
-            <Text role="alert" className="text-destructive">
-              {t(errorMessageKey(mutation.error))}
-            </Text>
-          ) : null}
-          {Object.values(errors).some(Boolean) ? (
-            <Text role="alert" className="text-destructive">
-              {t('errors:invalidDetails')}
-            </Text>
-          ) : null}
-
-          <Button onPress={submit} loading={mutation.isPending}>
-            <Text>{existing ? t('common:actions.save') : t('activities:create.publish')}</Text>
-          </Button>
+          {renderLayout ? null : <>{feedback}{action}</>}
         </>
       ) : null}
     </>
   );
+  return renderLayout ? renderLayout(content, action, feedback) : content;
 }

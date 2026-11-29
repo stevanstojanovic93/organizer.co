@@ -36,6 +36,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: `co.organizer.app${suffix[APP_ENV]}`,
+    googleServicesFile: process.env.GOOGLE_SERVICES_FILE,
     icon: './assets/branding/app-icon-android-512.png',
     adaptiveIcon: {
       foregroundImage: './assets/branding/android-adaptive-foreground-432.png',
@@ -55,7 +56,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-localization',
     'expo-secure-store',
     ['expo-image-picker', { cameraPermission: false, microphonePermission: false }],
-    ['expo-notifications', { color: BRAND_ANTHRACITE }],
+    ['expo-notifications', { color: BRAND_ANTHRACITE, defaultChannel: 'default' }],
     [
       'expo-splash-screen',
       {
