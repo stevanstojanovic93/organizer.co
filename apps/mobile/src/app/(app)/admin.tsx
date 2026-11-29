@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import * as Linking from 'expo-linking';
 import { useTranslation } from 'react-i18next';
 
-import { ChevronRight, Ellipsis, Trash2 } from 'lucide-react-native';
+import { Building2, ChevronRight, ClipboardList, CreditCard, Ellipsis, Globe, LayoutGrid, MailPlus, Trash2, Users } from 'lucide-react-native';
 
 import { Badge, Button, Card, CardRows, CardTitle, Input, palette, Text } from '@organizer/ui';
 import { AnchoredMenu } from '@/components/anchored-menu';
@@ -43,8 +43,16 @@ import { useSuperowner } from '@/lib/platform';
 import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
 
-type Section = 'members' | 'invites' | 'offices' | 'domains' | 'types' | 'plan' | 'audit';
-const sections: Section[] = ['members', 'invites', 'offices', 'domains', 'types', 'plan', 'audit'];
+const sectionIcons = {
+  members: Users,
+  invites: MailPlus,
+  offices: Building2,
+  domains: Globe,
+  types: LayoutGrid,
+  plan: CreditCard,
+  audit: ClipboardList,
+};
+const sections = Object.keys(sectionIcons) as (keyof typeof sectionIcons)[];
 
 function ErrorText({ error }: { error: unknown }) {
   const { t } = useTranslation(['errors']);
@@ -84,16 +92,22 @@ export default function Admin() {
       }
     >
       {!section ? (
-        <View className="gap-3">
-          {sections.map((item) => (
-            <Link key={item} push href={{ pathname: '/(app)/admin', params: { organizationId, section: item } }} asChild>
-              <Button variant="outline" className="h-auto min-h-14 justify-between rounded-lg px-4 py-3">
-                <Text wrapLongWords className="flex-1">{t(`settings:admin.sections.${item}`)}</Text>
-                <ChevronRight size={20} color={palette[scheme].foreground} />
-              </Button>
-            </Link>
-          ))}
-        </View>
+        <Card className="p-3 sm:p-4">
+          <CardRows>
+            {sections.map((item) => {
+              const Icon = sectionIcons[item];
+              return (
+                <Link key={item} push href={{ pathname: '/(app)/admin', params: { organizationId, section: item } }} asChild>
+                  <Button role="link" variant="ghost" className="h-auto min-h-touch justify-start gap-3 px-2 py-2">
+                    <Icon size={20} color={palette[scheme].foreground} aria-hidden />
+                    <Text wrapLongWords className="min-w-0 flex-1">{t(`settings:admin.sections.${item}`)}</Text>
+                    <ChevronRight size={18} color={palette[scheme].mutedForeground} aria-hidden />
+                  </Button>
+                </Link>
+              );
+            })}
+          </CardRows>
+        </Card>
       ) : null}
       {section === 'members' ? <Members orgId={orgId} isOwner={isOwner} /> : null}
       {section === 'invites' ? <Invites orgId={orgId} isOwner={isOwner} /> : null}
