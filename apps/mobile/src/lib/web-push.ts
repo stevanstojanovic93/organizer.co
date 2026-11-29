@@ -1,9 +1,24 @@
 import { Platform } from 'react-native';
 
 import { env } from '@/lib/env';
+import { preferences } from '@/lib/preferences';
 import { supabase } from '@/lib/supabase';
 
 const workerPath = '/push-sw.js';
+const preferenceKey = (userId: string) => `organizer.web-push.${env.supabaseUrl}.${userId}`;
+let pendingPushChange: Promise<unknown> = Promise.resolve();
+
+function queuePushChange<T>(run: () => Promise<T>) {
+  const next = pendingPushChange.then(run);
+  pendingPushChange = next.catch(() => {});
+  return next;
+}
+
+async function activeUserId() {
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+  return data.session?.user.id;
+}
 
 export function supportsWebPush() {
   return Platform.OS === 'web' &&
@@ -24,7 +39,7 @@ export async function prepareWebPush() {
   return navigator.serviceWorker.ready;
 }
 
-export async function isWebPushEnabled(userId: string, registration: ServiceWorkerRegistration) {
+async function isWebPushEnabled(userId: string, registration: ServiceWorkerRegistration) {
   const subscription = await registration.pushManager.getSubscription();
   if (!subscription || Notification.permission !== 'granted') return false;
 
@@ -34,9 +49,9 @@ export async function isWebPushEnabled(userId: string, registration: ServiceWork
   return !!data;
 }
 
-export async function enableWebPush(userId: string, registration: ServiceWorkerRegistration) {
+async function enableWebPush(userId: string, registration: ServiceWorkerRegistration) {
   if (!env.webPushPublicKey) throw new Error('Web push is not configured');
-  if (await Notification.requestPermission() !== 'granted') return false;
+  if (Notification.permission !== 'granted') return false;
 
   // An unregistered subscription can belong to a previous account on this browser.
   if (await isWebPushEnabled(userId, registration)) return true;
@@ -64,10 +79,8 @@ export async function enableWebPush(userId: string, registration: ServiceWorkerR
   return true;
 }
 
-export async function disableWebPush(registration?: ServiceWorkerRegistration) {
-  if (!supportsWebPush()) return;
-  const worker = registration ?? await pushRegistration();
-  const subscription = await worker?.pushManager.getSubscription();
+async function disableWebPush(registration: ServiceWorkerRegistration) {
+  const subscription = await registration.pushManager.getSubscription();
   if (!subscription) return;
   const results = await Promise.allSettled([
     supabase.from('web_push_subscriptions').delete().eq('endpoint', subscription.endpoint).then(({ error }) => {
@@ -78,8 +91,56 @@ export async function disableWebPush(registration?: ServiceWorkerRegistration) {
   if (results.every((result) => result.status === 'rejected')) throw new Error('Could not disable web push');
 }
 
-export async function signOut() {
-  // A failure to revoke a browser subscription must not prevent sign-out.
-  await disableWebPush().catch(() => {});
-  return supabase.auth.signOut();
+/** Restore a remembered opt-in without prompting for browser permission. */
+export function syncWebPush(userId: string) {
+  return queuePushChange(async () => {
+    if (await activeUserId() !== userId) return false;
+    const worker = await prepareWebPush();
+    const desired = preferences.get(preferenceKey(userId));
+    if (await isWebPushEnabled(userId, worker)) {
+      if (desired === '0') {
+        await disableWebPush(worker);
+        return false;
+      }
+      if (desired === null) preferences.set(preferenceKey(userId), '1');
+      return true;
+    }
+    return desired === '1' && Notification.permission === 'granted'
+      ? enableWebPush(userId, worker)
+      : false;
+  });
+}
+
+export async function setWebPushEnabled(userId: string, enabled: boolean) {
+  if (enabled && Notification.permission === 'default' && await Notification.requestPermission() !== 'granted') return false;
+  return queuePushChange(async () => {
+    if (await activeUserId() !== userId) return false;
+    const worker = await prepareWebPush();
+    if (!enabled) {
+      await disableWebPush(worker);
+      preferences.set(preferenceKey(userId), '0');
+      return false;
+    }
+    const subscribed = await enableWebPush(userId, worker);
+    if (subscribed) preferences.set(preferenceKey(userId), '1');
+    return subscribed;
+  });
+}
+
+/** Remove the outgoing browser subscription before changing sessions, keeping its preference. */
+export function withWebPushSuspended<T>(changeAccount: () => Promise<T>): Promise<T> {
+  if (!supportsWebPush()) return changeAccount();
+
+  return queuePushChange(async () => {
+    const worker = await pushRegistration().catch(() => undefined);
+    if (worker) {
+      const userId = await activeUserId().catch(() => undefined);
+      if (userId && preferences.get(preferenceKey(userId)) === null
+        && await isWebPushEnabled(userId, worker).catch(() => false)) {
+        preferences.set(preferenceKey(userId), '1');
+      }
+      await disableWebPush(worker).catch(() => {});
+    }
+    return changeAccount();
+  });
 }

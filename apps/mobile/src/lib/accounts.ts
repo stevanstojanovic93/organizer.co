@@ -2,10 +2,11 @@ import { createClient, type Session } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
 
+import { withNativePushDisabled } from './native-push';
 import { env } from './env';
 import { secureStorage } from './secure-storage';
 import { supabase } from './supabase';
-import { disableWebPush } from './web-push';
+import { withWebPushSuspended } from './web-push';
 
 const key = `organizer.accounts.${new URL(env.supabaseUrl).hostname}`;
 const storage = () => Platform.OS === 'web' ? globalThis.localStorage : secureStorage;
@@ -58,11 +59,13 @@ async function activateAccount(getSession: () => Promise<Session>) {
   }
   await storage().setItem(key, JSON.stringify([...saved.values()]));
 
-  if (next.user.id !== previous.user.id) await disableWebPush().catch(() => {});
-  const { error } = await supabase.auth.setSession({
+  const setSession = () => supabase.auth.setSession({
     access_token: next.access_token,
     refresh_token: next.refresh_token,
   });
+  const { error } = next.user.id === previous.user.id
+    ? await setSession()
+    : await withWebPushSuspended(() => withNativePushDisabled(setSession));
   if (error) throw error;
 }
 
@@ -91,4 +94,9 @@ export function switchAccount(id: string) {
     if (!data.session || data.session.user.id !== id) throw new Error('Unexpected account session');
     return data.session;
   });
+}
+
+export async function signOut() {
+  const { error } = await withWebPushSuspended(() => withNativePushDisabled(() => supabase.auth.signOut()));
+  if (error) throw error;
 }

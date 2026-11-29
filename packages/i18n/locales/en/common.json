@@ -1,4 +1,6 @@
 {
+  "selectedMembers": "Selected people",
+  "noOptions": "No options available",
   "presence": {
     "online": "Online",
     "offline": "Offline"
@@ -9,11 +11,14 @@
     "cancel": "Cancel",
     "confirm": "Confirm",
     "edit": "Edit",
+    "copyActivity": "Copy activity",
+    "addActivity": "Add activity",
     "delete": "Delete",
     "back": "Back",
     "retry": "Try again",
     "done": "Done",
     "join": "I'm in",
+    "invite": "Invite",
     "leave": "Leave",
     "create": "Create",
     "report": "Report"

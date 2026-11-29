@@ -1,6 +1,6 @@
 ---
 name: local-dev
-description: Run Organizer.co locally — start Docker + local Supabase, migrate and seed, point the Expo app at it, log in with demo accounts via Mailpit magic links, reset the DB, switch between local and remote dev, and fix common local failures. Use when asked to run, start, reset, log in to, or debug the app on this machine.
+description: Run Organizer.co locally — start Docker + local Supabase, migrate and seed, point the Expo app at it, log in with demo accounts via Mailpit email codes or links, reset the DB, switch between local and remote dev, and fix common local failures. Use when asked to run, start, reset, log in to, or debug the app locally.
 ---
 
 # Local development
@@ -9,7 +9,7 @@ Login details for humans live in `LOCAL_LOGIN.txt` at the repo root (gitignored)
 
 ## Prerequisites (one time)
 
-- Node 22 (`nvm use`; `.nvmrc`), pnpm 10 (`corepack enable`)
+- Node from `.nvmrc` (`nvm install` and `nvm use`) and pnpm from `package.json`
 - Docker Desktop (`open -a Docker`)
 - Supabase CLI: `brew install supabase/tap/supabase` (v3+)
 - `psql` (Homebrew `libpq` / `postgresql`)
@@ -19,10 +19,8 @@ Login details for humans live in `LOCAL_LOGIN.txt` at the repo root (gitignored)
 
 ```bash
 open -a Docker                       # wait until `docker info` succeeds
-supabase start                       # first run applies all migrations + 00/10 seeds
-SUPABASE_URL=http://127.0.0.1:54321 \
-SUPABASE_SERVICE_ROLE_KEY=$(supabase status -o json | python3 -c 'import json,sys;print(json.load(sys.stdin)["SERVICE_ROLE_KEY"])') \
-pnpm seed local                      # demo users, tribes, activities, chat
+supabase start                       # starts local services
+pnpm seed local                      # reference data and demo Auth users
 pnpm dev                             # Expo: w = web (localhost:8081), i = iOS, a = Android
 ```
 
@@ -36,9 +34,8 @@ The local anon key is the same on every machine (Supabase demo JWT), so it is sa
 
 ## Log in
 
-The app only has magic-link sign-in (no password field).
-1. http://localhost:8081/sign-in → enter a demo email → "Email me a sign-in link".
-2. Open Mailpit http://localhost:54324 → "Your sign-in link" → click.
+1. Open http://localhost:8081/sign-in and request a sign-in email for a demo account.
+2. Open Mailpit at http://localhost:54324. Enter the code in Organizer or open the link in the same browser context that requested it.
 
 Demo users: `ana|marko|jelena|nikola|milica|stefan@demo.organizer.test`, password `Organizer-local-demo1` (API use only).
 
@@ -56,15 +53,15 @@ After changing `[auth]` in `supabase/config.toml` (e.g. redirect URLs) run `supa
 ## Reset
 
 ```bash
-supabase db reset                    # drops local DB, re-applies migrations + 00/10 seeds
-# then re-run the `pnpm seed local` line above
+supabase db reset                    # drops local data, reapplies migrations and reference seed
+pnpm seed local                      # restore demo Auth users
 ```
 
 ## Switch app between local and remote dev
 
 - Local: `apps/mobile/.env.local` (as above).
-- Remote dev: `cp apps/mobile/.env.local.remote apps/mobile/.env.local`, then restart `pnpm dev` (EXPO_PUBLIC_* values are inlined at bundle time; Expo usually reloads on .env change, restart if not).
-- Remote dev only works once its database has been deployed (see `deploy`). Magic links there go to real inboxes and need the redirect URL in Supabase's allow-list.
+- Remote dev uses the dev Supabase URL and public key in `apps/mobile/.env.local`. Restart `pnpm dev` after changing them because Expo inlines the public values at bundle time.
+- Hosted sign-in emails go to real inboxes. Links need the redirect URL in the hosted Supabase allow-list. See the environment's Terraform configuration.
 
 ## Everyday checks
 
@@ -76,10 +73,10 @@ supabase db reset                    # drops local DB, re-applies migrations + 0
 |---|---|
 | `inbucket in supabase/config.toml is no longer supported` | CLI v3 renamed it: section must be `[local_smtp]` (already fixed in repo) |
 | `Cannot connect to the Docker daemon` | Start Docker Desktop and wait |
-| `pnpm seed local` → "Demo users missing" | Demo user creation failed. Run `node scripts/create-demo-users.mjs` with the same env vars and read the error. Passwords must have lower+upper+digit, ≥12 chars |
+| `pnpm seed local` fails creating demo users | Read the Auth admin API error from the seed command and confirm the local stack and target configuration |
 | `weak_password` from auth admin API | Password policy in `config.toml` (`lower_upper_letters_digits`, min 12) |
-| Magic link opens `localhost:3000` | Redirect URL not in the auth allow-list → Supabase falls back to Site URL. Locally see `additional_redirect_urls` in `config.toml`; remotely see `deploy` |
-| Logged in but nothing loads | App pointed at a remote project with an empty DB; check `EXPO_PUBLIC_SUPABASE_URL` |
+| Magic link opens an unexpected hostname | Check the requested callback against the site URL and redirect allow-list in local Supabase config or hosted Terraform config |
+| Logged in but nothing loads | Check `EXPO_PUBLIC_SUPABASE_URL`, then confirm the expected memberships and data for the signed-in account |
 | Port 54321–54324 in use | `supabase stop` (or `supabase stop --all`) then start again |
 | `Missing environment variable EXPO_PUBLIC_SUPABASE_URL` | `apps/mobile/.env.local` missing; copy `.env.example` and fill the anon key |
 
