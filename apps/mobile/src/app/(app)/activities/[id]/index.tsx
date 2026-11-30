@@ -15,7 +15,8 @@ import { LoadingScreen } from '@/components/loading-screen';
 import { SubHeader } from '@/components/main-screen';
 import { MemberSelectionMenu } from '@/components/member-selection-menu';
 import { ReportForm, ReportablePerson } from '@/components/report-form';
-import { PageTitle, Screen } from '@/components/screen';
+import { Screen } from '@/components/screen';
+import { SubjectThumbnail } from '@/components/subject-thumbnail';
 import {
   useActivity,
   useAddCoHost,
@@ -53,11 +54,10 @@ export default function ActivityScreen() {
   const [reportingUserId, setReportingUserId] = useState<string | null>(null);
 
   if (query.isLoading) return <LoadingScreen />;
-  const header = <SubHeader title={t('activities:detail.title')} showProfile={false} />;
   const data = query.data;
   if (!data) {
     return (
-      <Screen header={header}>
+      <Screen header={<SubHeader title={t('activities:detail.title')} showProfile={false} />}>
         <Text>{query.error ? t(errorMessageKey(query.error)) : t('activities:detail.notFound')}</Text>
       </Screen>
     );
@@ -102,9 +102,24 @@ export default function ActivityScreen() {
 
   return (
     <Screen
-      header={header}
+      header={
+        <SubHeader
+          title={title}
+          alignTop
+          titleAccessory={<SubjectThumbnail kind="activity" />}
+          actions={<ActivityScheduleIndicator startsAt={a.starts_at} status={a.status} now={query.now} />}
+          showProfile={false}
+        />
+      }
       footer={canChat || canDelete || canLeave ? (
         <BottomActionBar
+          center={canChat ? (
+            <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'activity', id: a.id } }} asChild>
+              <Button size="icon" className="rounded-full" aria-label={t('activities:chat')}>
+                <MessageCircle size={18} color={palette[scheme].primaryForeground} />
+              </Button>
+            </Link>
+          ) : null}
           leading={canDelete ? (
             <ConfirmButton
               triggerIconLabel={t('common:actions.delete')}
@@ -122,16 +137,10 @@ export default function ActivityScreen() {
             <Text role="alert" className="text-destructive">{t(errorMessageKey(actionError))}</Text>
           ) : null}
         >
-          {!closed && me.isHost ? (
-            <Link href={{ pathname: '/(app)/activities/[id]/edit', params: { id: a.id } }} asChild>
-              <Button variant="outline" size="icon" aria-label={t('common:actions.edit')}>
-                <Pencil size={18} color={palette[scheme].foreground} />
-              </Button>
-            </Link>
-          ) : null}
           {me.isHost ? (
             <Button
               variant="outline"
+              className="border-foreground/35"
               size="icon"
               aria-label={t('common:actions.copyActivity')}
               onPress={() => router.push({ pathname: '/(app)/activities/[id]/copy', params: { id: a.id } })}
@@ -139,10 +148,10 @@ export default function ActivityScreen() {
               <Copy size={18} color={palette[scheme].foreground} />
             </Button>
           ) : null}
-          {canChat ? (
-            <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'activity', id: a.id } }} asChild>
-              <Button size="icon" className="rounded-full" aria-label={t('activities:chat')}>
-                <MessageCircle size={22} color={palette[scheme].primaryForeground} />
+          {!closed && me.isHost ? (
+            <Link href={{ pathname: '/(app)/activities/[id]/edit', params: { id: a.id } }} asChild>
+              <Button variant="outline" size="icon" className="border-foreground/35" aria-label={t('common:actions.edit')}>
+                <Pencil size={18} color={palette[scheme].foreground} />
               </Button>
             </Link>
           ) : null}
@@ -151,13 +160,6 @@ export default function ActivityScreen() {
     >
       <Card className="gap-4">
         <CoverImage cover={a.cover_path} className="aspect-[2.4] rounded-2xl" />
-        <CardHeader divided>
-          <Text variant="muted">{t('activities:detail.name')}</Text>
-          <View className="flex-row items-center gap-2">
-            <ActivityScheduleIndicator startsAt={a.starts_at} status={a.status} now={query.now} />
-            <PageTitle className="flex-1">{title}</PageTitle>
-          </View>
-        </CardHeader>
         <CardRows>
           {a.description ? (
             <ActivityField label={t('activities:fields.description')}><Text wrapLongWords>{a.description}</Text></ActivityField>

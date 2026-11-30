@@ -28,12 +28,12 @@ async function ok<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<T> {
   return data;
 }
 
-export function useTribes(orgId: string | undefined) {
+export function useTribes(orgId: string | undefined, organizationOnly = false) {
   const { session } = useAuth();
   const me = session?.user.id;
   return useQuery({
-    queryKey: ['tribes', orgId, me],
-    enabled: !!me,
+    queryKey: ['tribes', orgId, me, organizationOnly],
+    enabled: !!me && (!organizationOnly || !!orgId),
     queryFn: async (): Promise<TribeListItem[]> => {
       const query = supabase
         .from('tribes')
@@ -41,7 +41,7 @@ export function useTribes(orgId: string | undefined) {
         .eq('status', 'active')
         .order('name');
       const data = (await ok(orgId
-        ? query.or(`organization_id.is.null,organization_id.eq.${orgId}`)
+        ? organizationOnly ? query.eq('organization_id', orgId) : query.or(`organization_id.is.null,organization_id.eq.${orgId}`)
         : query.is('organization_id', null))) ?? [];
       return data.map((t) => {
         const mine = t.tribe_members.find((m) => m.user_id === me);

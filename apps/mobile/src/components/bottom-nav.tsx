@@ -2,18 +2,18 @@ import { Pressable, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Bell, CalendarDays, MessageCircle, Users } from 'lucide-react-native';
+import { Building2, CalendarDays, MessageCircle, Users } from 'lucide-react-native';
 
 import { cn, palette, Text } from '@organizer/ui';
 import { GlassSurface } from '@/components/glass-surface';
 import { notificationBadge } from '@/lib/notification-groups';
-import { useUnreadChatCount, useUnreadCount } from '@/lib/notifications';
+import { useUnreadChatCount } from '@/lib/notifications';
 import { useTheme } from '@/providers/theme-provider';
 
 const items = [
   { href: '/', match: (p: string) => p === '/' || p.startsWith('/activities'), icon: CalendarDays, label: 'common:nav.activities' },
   { href: '/tribes', match: (p: string) => p.startsWith('/tribes'), icon: Users, label: 'common:nav.tribes' },
-  { href: '/notifications', match: (p: string) => p.startsWith('/notifications'), icon: Bell, label: 'common:nav.inbox' },
+  { href: '/organizations', match: (p: string) => p.startsWith('/organizations'), icon: Building2, label: 'common:nav.organizations' },
   { href: '/chats', match: (p: string) => p === '/chats' || p.startsWith('/chat/'), icon: MessageCircle, label: 'common:nav.chats' },
 ] as const;
 
@@ -22,7 +22,6 @@ export function BottomNav() {
   const { t } = useTranslation(['common']);
   const { scheme } = useTheme();
   const pathname = usePathname();
-  const unreadNotifications = useUnreadCount();
   const unreadChats = useUnreadChatCount();
   const insets = useSafeAreaInsets();
 
@@ -33,7 +32,7 @@ export function BottomNav() {
           const active = item.match(pathname);
           const color = active ? palette[scheme].featureForeground : palette[scheme].mutedForeground;
           const Icon = item.icon;
-          const unread = item.href === '/notifications' ? unreadNotifications : item.href === '/chats' ? unreadChats : 0;
+          const unread = item.href === '/chats' ? unreadChats : 0;
           const label = t(item.label);
           const badge = notificationBadge(unread);
           return (

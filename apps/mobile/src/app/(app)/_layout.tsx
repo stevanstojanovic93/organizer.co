@@ -58,7 +58,7 @@ function SignedIn({ pathname, switched }: { pathname: string; switched: boolean 
     (activityDetail && superowner.data === true) ||
     pathname === '/tribes' ||
     (pathname.startsWith('/tribes/') && pathname !== '/tribes/new') ||
-    pathname.startsWith('/chat/tribe/') ||
+    pathname.startsWith('/chat/tribe/') || pathname.startsWith('/organizations') ||
     ['/invite', '/settings', '/profile', '/notifications', '/chats', '/platform', '/admin', '/moderation'].some((route) => pathname === route || pathname.startsWith(`${route}/`));
   if (!restoringProfile && !hasActiveOrg && !isStandaloneRoute) {
     return <Onboarding memberships={memberships.data ?? []} />;

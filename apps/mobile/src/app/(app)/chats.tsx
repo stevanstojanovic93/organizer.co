@@ -86,7 +86,7 @@ export default function ChatsScreen() {
       <View className="gap-4">
         {items.map((chat) => {
           const group = chat.kind === 'tribe';
-          const kind = t(group ? 'chat:list.group' : 'chat:list.activity');
+          const kind = t(chat.kind === 'organization' ? 'chat:list.organization' : group ? 'chat:list.group' : 'chat:list.activity');
           const preview = chat.lastMessage
             ? chat.lastMessage.deleted_at ? t('chat:deleted') : chat.lastMessage.body
             : t('chat:list.noMessages');

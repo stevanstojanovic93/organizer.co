@@ -34,7 +34,8 @@
   "listed": "Listed",
   "listedHint": "Unlisted groups are visible only to members.",
   "unlisted": "Unlisted",
-  "createButton": "Create group",
+  "confirmSaveChanges": "Save changes to this group?",
+  "createButton": "Add",
   "edit": "Edit group",
   "chat": "Group chat",
   "activities": "Group activities",
@@ -56,5 +57,6 @@
   "notFound": "This group does not exist or you cannot see it.",
   "report": "Report group",
   "nameHint": "Use at least 2 characters.",
-  "visibilityLabel": "Group visibility"
+  "visibilityLabel": "Group visibility",
+  "addTitle": "Add group"
 }

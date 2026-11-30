@@ -1,17 +1,14 @@
 import { View } from 'react-native';
-import { Link } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Plus } from 'lucide-react-native';
 
 import { platformActivityTypes } from '@organizer/schemas';
-import { Badge, Button, Card, CardDescription, CardHeader, CardTitle, palette, Text } from '@organizer/ui';
+import { Badge, Button, Card, CardDescription, CardHeader, CardTitle, Text } from '@organizer/ui';
 import { ActivityCard } from '@/components/activity-card';
 import { LoadingScreen } from '@/components/loading-screen';
 import { MainScreen } from '@/components/main-screen';
 import { useFeed, type FeedItem } from '@/lib/activities';
 import { errorMessageKey } from '@/lib/errors';
 import { useMyOrg } from '@/lib/org';
-import { useTheme } from '@/providers/theme-provider';
 
 type SectionKey = 'happeningNow' | 'today' | 'thisWeek' | 'later' | 'noDate';
 
@@ -36,7 +33,6 @@ const sectionTitle: Record<SectionKey, string> = {
 
 export default function Home() {
   const { t } = useTranslation(['home', 'activities', 'activityTypes', 'settings', 'common', 'errors']);
-  const { scheme } = useTheme();
   const org = useMyOrg();
   const feed = useFeed(org.data?.id);
 
@@ -55,13 +51,7 @@ export default function Home() {
       title={t('home:title')}
       refreshing={feed.isRefetching}
       onRefresh={() => void feed.refetch()}
-      compactAction={org.data ? (
-        <Link href="/(app)/activities/new" asChild>
-          <Button size="icon" className="rounded-full" aria-label={t('home:createActivity')}>
-            <Plus color={palette[scheme].primaryForeground} size={22} />
-          </Button>
-        </Link>
-      ) : undefined}
+      floatingAction={org.data ? { href: '/(app)/activities/new', label: t('common:actions.addActivity') } : undefined}
     >
           {feed.error ? (
             <Card>

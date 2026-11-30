@@ -79,6 +79,7 @@
     "open": "Open",
     "reportedBy": "Reported by {name}",
     "subject": {
+      "organization": "Organization",
       "activity": "Activity",
       "tribe": "Group",
       "user": "Person",

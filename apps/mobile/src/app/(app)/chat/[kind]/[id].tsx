@@ -13,6 +13,7 @@ import { LoadingScreen } from '@/components/loading-screen';
 import { PushChatOffer } from '@/components/push-settings';
 import { SubHeader } from '@/components/main-screen';
 import { ScreenHeader } from '@/components/screen';
+import { useOrganizations } from '@/lib/organizations';
 import { SubjectThumbnail } from '@/components/subject-thumbnail';
 import { ReportForm } from '@/components/report-form';
 import { pickChatDocument, pickChatPhoto, type ChatAttachment } from '@/lib/chat-attachments';
@@ -71,6 +72,7 @@ export default function ChatScreen() {
   const { session } = useAuth();
   const me = session?.user.id;
   const conversation = useConversation(kind, id);
+  const organizations = useOrganizations();
   const conversationId = conversation.data?.id;
   const organizationId = conversation.data?.organization_id;
   const messages = useMessages(conversationId);
@@ -172,8 +174,9 @@ export default function ChatScreen() {
   }, [latestVisibleMessageId, scrollToLatest]);
 
   const groupName = tribe.data?.tribe.name;
-  const title = kind === 'tribe' ? groupName : activity.data?.activity.title;
-  const coverPath = kind === 'tribe' ? tribe.data?.tribe.cover_path : activity.data?.activity.cover_path;
+  const org = organizations.data?.find((row) => row.id === id);
+  const title = kind === 'organization' ? org?.name : kind === 'tribe' ? groupName : activity.data?.activity.title;
+  const coverPath = kind === 'organization' ? org?.logo_path : kind === 'tribe' ? tribe.data?.tribe.cover_path : activity.data?.activity.cover_path;
   const subtitle = kind === 'activity' && groupName
     ? t('chat:activityInGroup', { group: groupName })
     : undefined;

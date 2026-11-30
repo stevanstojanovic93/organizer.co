@@ -7,7 +7,8 @@
     "showMore": "Prikaži još četova",
     "group": "Čet",
     "activity": "Razgovor o aktivnosti",
-    "unread": "Nepročitano"
+    "unread": "Nepročitano",
+    "organization": "Organizacija"
   },
   "activityInGroup": "Grupa: {group}",
   "messageActions": "Akcije za poruku",

@@ -94,5 +94,17 @@
   "tribe_reported": {
     "title": "Grupa je prijavljena",
     "body": "{subject_name}"
+  },
+  "organization_reported": {
+    "title": "Organizacija je prijavljena",
+    "body": "Pregledaj prijavu za organizaciju {subject_name}."
+  },
+  "organization_membership_approved": {
+    "title": "Članstvo odobreno",
+    "body": "Sada si član organizacije {subject_name}."
+  },
+  "organization_ownership_transferred": {
+    "title": "Vlasništvo nad organizacijom je preneto",
+    "body": "Sada si vlasnik organizacije {subject_name}."
   }
 }

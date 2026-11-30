@@ -115,6 +115,11 @@ function ReportCard({ report, orgId, isAdmin }: { report: QueueReport; orgId: st
         </Text>
       ) : null}
       <View className="flex-row flex-wrap gap-2">
+        {report.subjectType === 'organization' ? (
+          <Button size="sm" variant="outline" onPress={() => router.push({ pathname: '/organizations/[id]', params: { id: report.subjectId } })}>
+            <Text>{t('common:nav.organizations')}</Text>
+          </Button>
+        ) : null}
         {report.subjectType === 'activity' ? (
           <Button size="sm" variant="outline" onPress={() => router.push({ pathname: '/(app)/activities/[id]', params: { id: report.subjectId } })}>
             <Text>{t('settings:moderation.open')}</Text>

@@ -94,5 +94,17 @@
   "tribe_reported": {
     "title": "Group reported",
     "body": "{subject_name}"
+  },
+  "organization_reported": {
+    "title": "Organization reported",
+    "body": "Review the report for {subject_name}."
+  },
+  "organization_membership_approved": {
+    "title": "Membership approved",
+    "body": "You joined {subject_name}."
+  },
+  "organization_ownership_transferred": {
+    "title": "Organization ownership transferred",
+    "body": "You now own {subject_name}."
   }
 }

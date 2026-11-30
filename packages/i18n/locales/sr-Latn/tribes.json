@@ -34,7 +34,8 @@
   "listed": "Vidljivo",
   "listedHint": "Skrivene grupe vide samo članovi.",
   "unlisted": "Skriveno",
-  "createButton": "Napravi grupu",
+  "confirmSaveChanges": "Da li želiš da sačuvaš izmene grupe?",
+  "createButton": "Dodaj",
   "edit": "Izmeni grupu",
   "chat": "Čet grupe",
   "activities": "Aktivnosti grupe",
@@ -56,5 +57,6 @@
   "notFound": "Ova grupa ne postoji ili nemaš pristup.",
   "report": "Prijavi grupu",
   "nameHint": "Unesi najmanje 2 znaka.",
-  "visibilityLabel": "Vidljivost grupe"
+  "visibilityLabel": "Vidljivost grupe",
+  "addTitle": "Dodaj grupu"
 }

@@ -4,14 +4,14 @@ import { useFocusEffect } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { Tables } from '@organizer/schemas';
+import type { Enums, Tables } from '@organizer/schemas';
 import { attachmentPath, chatAttachmentBucket, type ChatAttachment } from '@/lib/chat-attachments';
 import { fetchChatLinkPreview } from '@/lib/chat-links';
 import { profileSummaries } from '@/lib/org';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 
-export type ConversationKind = 'tribe' | 'activity';
+export type ConversationKind = Enums<'conversation_kind'>;
 
 export interface ChatMessage extends Tables<'messages'> {
   authorName: string;
@@ -62,15 +62,18 @@ export function useMyConversations() {
       const rows = conversations ?? [];
       const groupIds = rows.filter(({ kind }) => kind === 'tribe').map(({ subject_id }) => subject_id);
       const activityIds = rows.filter(({ kind }) => kind === 'activity').map(({ subject_id }) => subject_id);
-      const [groups, activities] = await Promise.all([
+      const orgIds = rows.filter(({ kind }) => kind === 'organization').map(({ subject_id }) => subject_id);
+      const [groups, activities, orgs] = await Promise.all([
         groupIds.length ? ok(supabase.from('tribes').select('id, name, cover_path').in('id', groupIds)) : [],
         activityIds.length ? ok(supabase.from('activities').select('id, title, cover_path').in('id', activityIds)) : [],
+        orgIds.length ? ok(supabase.from('organizations').select('id, name, logo_path').in('id', orgIds)) : [],
       ]);
+      const orgSubjects = new Map((orgs ?? []).map(({ id, name, logo_path }) => [id, { title: name, coverPath: logo_path }]));
       const groupSubjects = new Map((groups ?? []).map(({ id, name, cover_path }) => [id, { title: name, coverPath: cover_path }]));
       const activitySubjects = new Map((activities ?? []).map(({ id, title, cover_path }) => [id, { title, coverPath: cover_path }]));
 
       const items = rows.flatMap((row) => {
-        const subject = (row.kind === 'tribe' ? groupSubjects : activitySubjects).get(row.subject_id);
+        const subject = ({ tribe: groupSubjects, activity: activitySubjects, organization: orgSubjects }[row.kind]).get(row.subject_id);
         if (!subject?.title) return [];
         const lastReadAt = row.conversation_members[0]?.last_read_at;
         const lastMessageAt = row.last_message_at;

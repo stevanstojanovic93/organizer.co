@@ -7,7 +7,8 @@
     "showMore": "Show more chats",
     "group": "Group chat",
     "activity": "Activity chat",
-    "unread": "Unread"
+    "unread": "Unread",
+    "organization": "Organization"
   },
   "activityInGroup": "Group: {group}",
   "messageActions": "Message actions",

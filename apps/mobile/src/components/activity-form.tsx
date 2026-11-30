@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Link, router } from 'expo-router';
-import { Users } from 'lucide-react-native';
+import { Check, Plus, Users } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 
 import { detailsSchemaToZod, type Json } from '@organizer/schemas';
@@ -42,10 +42,12 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
   const { session } = useAuth();
   const { scheme } = useTheme();
   const org = useMyOrg();
-  const types = useActivityTypes(org.data?.id, existing?.activity.type_id);
-  const members = useOrgMembers(org.data?.id);
   const tribe = useTribe(tribeId);
-  const customTypes = useHasFeature(org.data?.id, 'custom_activity_types');
+  const organizationId = existing?.activity.organization_id
+    ?? (tribeId ? tribe.data?.tribe.organization_id ?? undefined : org.data?.id);
+  const types = useActivityTypes(organizationId, existing?.activity.type_id);
+  const members = useOrgMembers(organizationId);
+  const customTypes = useHasFeature(organizationId, 'custom_activity_types');
   const create = useCreateActivity();
   const update = useUpdateActivity(existing?.activity.id ?? '');
   const a = existing?.activity;
@@ -80,7 +82,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
   const definition = type?.definition;
   const privateFields = new Set(definition?.uiSchema.fields.filter((f) => f.private).map((f) => f.name));
 
-  if (org.isLoading || types.isLoading) {
+  if (org.isLoading || tribe.isLoading || types.isLoading) {
     const loading = <LoadingScreen />;
     return renderLayout ? renderLayout(loading) : loading;
   }
@@ -96,7 +98,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
   };
 
   const submit = () => {
-    if (!definition || !typeId || !org.data) return;
+    if (!definition || !typeId || !organizationId) return;
     const next: Record<string, string | undefined> = {};
     const required = t('activities:create.required');
 
@@ -164,7 +166,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
     create.mutate(
       {
         ...common,
-        organizationId: org.data.id,
+        organizationId,
         typeId,
         occurrences: startsAt ? occurrenceDates(startsAt, recurrence, countN, weekdays) : [],
         visibility: tribeId ? 'tribe' : isPrivate ? 'invite' : 'organization',
@@ -199,9 +201,14 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
       ) : null}
     </>
   );
-  const action = (
+  const action = existing ? (
+    <Button size="icon" aria-label={t('common:actions.save')} onPress={submit} disabled={!definition} loading={mutation.isPending}>
+      {!mutation.isPending ? <Check size={18} color={palette[scheme].primaryForeground} /> : null}
+    </Button>
+  ) : (
     <Button onPress={submit} disabled={!definition} loading={mutation.isPending}>
-      <Text>{existing ? t('common:actions.save') : t('activities:create.publish')}</Text>
+      {!mutation.isPending ? <Plus size={18} color={palette[scheme].primaryForeground} /> : null}
+      <Text>{t('activities:create.publish')}</Text>
     </Button>
   );
 

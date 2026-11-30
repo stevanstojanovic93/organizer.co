@@ -921,6 +921,8 @@ export type Database = {
           created_by: string | null;
           deleted_at: string | null;
           id: string;
+          description: string | null;
+          is_listed: boolean;
           logo_path: string | null;
           name: string;
           settings: NonNullable<Json>;
@@ -933,6 +935,8 @@ export type Database = {
           created_by?: string | null;
           deleted_at?: string | null;
           id?: string;
+          description?: string | null;
+          is_listed?: boolean;
           logo_path?: string | null;
           name: string;
           settings?: NonNullable<Json>;
@@ -944,6 +948,8 @@ export type Database = {
           created_by?: string | null;
           deleted_at?: string | null;
           id?: string;
+          description?: string | null;
+          is_listed?: boolean;
           logo_path?: string | null;
           name?: string;
           settings?: NonNullable<Json>;
@@ -1392,6 +1398,36 @@ export type Database = {
       };
       leave_activity: { Args: { p_activity: string }; Returns: undefined };
       leave_tribe: { Args: { p_tribe: string }; Returns: undefined };
+      open_organization_chat: { Args: { p_org: string }; Returns: undefined };
+      organization_action: {
+        Args: {
+          p_org: string;
+          p_action: string;
+          p_successor?: string;
+          p_name?: string;
+          p_description?: string;
+          p_listed?: boolean;
+          p_logo_path?: string | null;
+          p_reason?: string;
+        };
+        Returns: undefined;
+      };
+      organization_directory: {
+        Args: { p_org?: string };
+        Returns: {
+          id: string;
+          name: string;
+          description: string | null;
+          logo_path: string | null;
+          is_listed: boolean;
+          member_count: number;
+          online_count: number;
+          group_count: number;
+          my_role: Database["public"]["Enums"]["org_role"] | null;
+          my_status: Database["public"]["Enums"]["member_status"] | null;
+        }[];
+      };
+      touch_organization_presence: { Args: never; Returns: undefined };
       my_memberships: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -1485,7 +1521,7 @@ export type Database = {
         | "completed";
       activity_visibility: "organization" | "tribe" | "invite";
       approval_status: "pending" | "approved" | "rejected";
-      conversation_kind: "tribe" | "activity";
+      conversation_kind: "tribe" | "activity" | "organization";
       join_policy: "open" | "approval" | "invite";
       member_status: "pending" | "active" | "suspended";
       org_role: "owner" | "admin" | "moderator" | "member" | "guest";
@@ -1635,7 +1671,7 @@ export const Constants = {
       ],
       activity_visibility: ["organization", "tribe", "invite"],
       approval_status: ["pending", "approved", "rejected"],
-      conversation_kind: ["tribe", "activity"],
+      conversation_kind: ["tribe", "activity", "organization"],
       join_policy: ["open", "approval", "invite"],
       member_status: ["pending", "active", "suspended"],
       org_role: ["owner", "admin", "moderator", "member", "guest"],

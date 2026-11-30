@@ -13,16 +13,20 @@ import type { TribeInput } from '@/lib/tribes';
 export function TribeForm({
   initial,
   submitLabel,
+  submitIcon,
   onSubmit,
   loading,
   error,
   renderLayout,
+  renderSubmit,
 }: {
   initial?: TribeInput;
   submitLabel: string;
+  submitIcon?: ReactNode;
   onSubmit: (input: TribeInput) => void;
   loading?: boolean;
   error?: unknown;
+  renderSubmit?: (submit: () => void, disabled: boolean) => ReactNode;
   renderLayout?: (content: ReactNode, action: ReactNode, feedback: ReactNode) => ReactNode;
 }) {
   const { t } = useTranslation(['tribes', 'common', 'errors']);
@@ -38,8 +42,10 @@ export function TribeForm({
       {t(errorMessageKey(error))}
     </Text>
   ) : null;
-  const action = (
-    <Button disabled={!valid} loading={loading} onPress={() => onSubmit({ name, description, joinPolicy, isListed, cover })}>
+  const submit = () => onSubmit({ name, description, joinPolicy, isListed, cover });
+  const action = renderSubmit ? renderSubmit(submit, !valid) : (
+    <Button disabled={!valid} loading={loading} onPress={submit}>
+      {!loading ? submitIcon : null}
       <Text>{submitLabel}</Text>
     </Button>
   );

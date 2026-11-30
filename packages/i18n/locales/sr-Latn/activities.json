@@ -50,7 +50,7 @@
     "optionalEnd": "Završava se (opciono)",
     "endHint": "Ako ostaviš ovo polje prazno, aktivnost ostaje dok je neko ručno ne obriše.",
     "endBeforeStart": "Vreme završetka mora biti isto kao vreme početka ili kasnije.",
-    "title": "Nova aktivnost",
+    "title": "Objavi aktivnost",
     "chooseType": "Izaberi vrstu aktivnosti",
     "details": "Detalji",
     "when": "Kada",

@@ -7,7 +7,8 @@ import { ArrowLeft } from 'lucide-react-native';
 
 import { Button, cn, palette, Text } from '@organizer/ui';
 import { BottomNav } from '@/components/bottom-nav';
-import { ProfileLink } from '@/components/profile-link';
+import { FloatingAction } from '@/components/floating-action';
+import { HeaderAccountActions } from '@/components/profile-link';
 import { HeaderFrame, PageTitle, Screen } from '@/components/screen';
 import { useTheme } from '@/providers/theme-provider';
 
@@ -16,10 +17,11 @@ export function MainScreen({
   title,
   action,
   compactAction,
+  floatingAction,
   toolbar,
   footer,
-  showProfile = true,
   back = false,
+  showProfile = !back,
   children,
   refreshing,
   onRefresh,
@@ -27,6 +29,7 @@ export function MainScreen({
   title: string;
   action?: ReactNode;
   compactAction?: ReactNode;
+  floatingAction?: { href: Href; label: string };
   toolbar?: ReactNode;
   footer?: ReactNode;
   showProfile?: boolean;
@@ -37,6 +40,7 @@ export function MainScreen({
 }) {
   return (
     <Screen
+      className={floatingAction && !footer ? "pb-16" : undefined}
       refreshing={refreshing}
       onRefresh={onRefresh}
       header={
@@ -48,19 +52,24 @@ export function MainScreen({
               {action ? <View className="max-w-full items-start">{action}</View> : null}
             </View>
             {compactAction}
-            {!back && showProfile ? <ProfileLink /> : null}
+            {showProfile ? <HeaderAccountActions /> : null}
           </HeaderFrame>
           {toolbar}
         </>
       }
-      footer={footer ?? <BottomNav />}
+      footer={footer ?? (
+        <View className="relative z-10 shrink-0">
+          {floatingAction ? <FloatingAction {...floatingAction} /> : null}
+          <BottomNav />
+        </View>
+      )}
     >
       {children}
     </Screen>
   );
 }
 
-function BackButton({ fallback = '/' }: { fallback?: Href }) {
+function BackButton({ fallback = '/', onBack }: { fallback?: Href; onBack?: () => void }) {
   const { t } = useTranslation('common');
   const { scheme } = useTheme();
   return (
@@ -69,7 +78,7 @@ function BackButton({ fallback = '/' }: { fallback?: Href }) {
       size="icon"
       className="rounded-full bg-card"
       aria-label={t('actions.back')}
-      onPress={() => (router.canGoBack() ? router.back() : router.replace(fallback))}
+      onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace(fallback)))}
     >
       <ArrowLeft size={22} color={palette[scheme].foreground} />
     </Button>
@@ -83,29 +92,33 @@ export function SubHeader({
   titleAccessory,
   actions,
   fallback,
+  onBack,
   showProfile = true,
+  alignTop = false,
 }: {
   title?: string;
   subtitle?: string;
   titleAccessory?: ReactNode;
   actions?: ReactNode;
   fallback?: Href;
+  onBack?: () => void;
   showProfile?: boolean;
+  alignTop?: boolean;
 }) {
   return (
-    <HeaderFrame className="flex-row items-center justify-between">
-      <BackButton fallback={fallback} />
+    <HeaderFrame className={cn('flex-row justify-between', alignTop ? 'items-start' : 'items-center')}>
+      <BackButton fallback={fallback} onBack={onBack} />
       {title ? (
-        <View className="min-w-0 flex-1 flex-row items-center gap-3 sm:gap-4">
+        <View className={cn('min-w-0 flex-1 flex-row gap-3 sm:gap-4', alignTop ? 'items-start' : 'items-center')}>
           {titleAccessory}
-          <View className="min-w-0 flex-1 gap-1">
+          <View className={cn('min-w-0 flex-1 gap-1', alignTop && 'min-h-11 justify-center')}>
             <PageTitle>{title}</PageTitle>
             {subtitle ? <Text variant="muted" wrapLongWords>{subtitle}</Text> : null}
           </View>
         </View>
       ) : null}
-      {actions ? <View className="ml-auto flex-row items-center gap-3">{actions}</View> : null}
-      {showProfile ? <ProfileLink /> : null}
+      {actions ? <View className={cn('ml-auto flex-row items-center gap-3', alignTop && 'min-h-7')}>{actions}</View> : null}
+      {showProfile ? <HeaderAccountActions /> : null}
     </HeaderFrame>
   );
 }

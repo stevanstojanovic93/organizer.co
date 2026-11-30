@@ -24,7 +24,7 @@ export default function EditActivity() {
     <ActivityForm
       existing={query.data}
       renderLayout={(content, action, feedback) => (
-        <Screen header={header} footer={action ? <BottomActionBar feedback={feedback}>{action}</BottomActionBar> : undefined}>
+        <Screen header={header} footer={action ? <BottomActionBar center={action} feedback={feedback} /> : undefined}>
           {content}
         </Screen>
       )}

@@ -1,20 +1,20 @@
 import { useState } from 'react';
 import { Image, View } from 'react-native';
-import { CalendarDays, Users } from 'lucide-react-native';
+import { Building2, CalendarDays, Users } from 'lucide-react-native';
 
 import { cn, palette } from '@organizer/ui';
 import { useCoverUrl } from '@/lib/cover-images';
 import { useTheme } from '@/providers/theme-provider';
 
 export function SubjectThumbnail({ kind, coverPath, className }: {
-  kind: 'tribe' | 'activity';
+  kind: 'tribe' | 'activity' | 'organization';
   coverPath?: string | null;
   className?: string;
 }) {
   const { scheme } = useTheme();
   const { data: uri } = useCoverUrl(coverPath ?? null);
   const [failedUri, setFailedUri] = useState<string>();
-  const Icon = kind === 'tribe' ? Users : CalendarDays;
+  const Icon = kind === 'tribe' ? Users : kind === 'organization' ? Building2 : CalendarDays;
 
   return (
     <View className={cn('h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-feature', className)}>

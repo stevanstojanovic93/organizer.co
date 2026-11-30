@@ -1,14 +1,14 @@
-import type { Tables } from '@organizer/schemas';
+import type { Enums, Tables } from '@organizer/schemas';
 
 type Notification = Tables<'notifications'>;
 
-export type NotificationChat = { kind: 'tribe' | 'activity'; subjectId: string };
+export type NotificationChat = { kind: Enums<'conversation_kind'>; subjectId: string };
 
 export function notificationChat(notification: Notification): NotificationChat | undefined {
   const payload = notification.payload as Record<string, unknown> | null;
   const kind = payload?.kind;
   const subjectId = payload?.subject_id;
-  if (notification.type === 'chat_message' && (kind === 'tribe' || kind === 'activity') && typeof subjectId === 'string' && subjectId) {
+  if (notification.type === 'chat_message' && (kind === 'tribe' || kind === 'activity' || kind === 'organization') && typeof subjectId === 'string' && subjectId) {
     return { kind, subjectId };
   }
 }

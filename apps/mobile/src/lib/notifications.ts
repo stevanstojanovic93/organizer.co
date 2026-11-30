@@ -45,6 +45,11 @@ export function useNotificationsRealtime() {
           void qc.invalidateQueries({ queryKey: ['my-conversations', me] });
           return;
         }
+        if (event.eventType === 'INSERT' && ['organization_membership_approved', 'organization_ownership_transferred'].includes(event.new.type)) {
+          void qc.invalidateQueries({ queryKey: ['memberships', me] });
+          void qc.invalidateQueries({ queryKey: ['organizations'] });
+          void qc.invalidateQueries({ queryKey: ['my-conversations', me] });
+        }
         if (event.eventType === 'INSERT' && event.new.read_at === null) playSound();
         // A grouped join uses the same row and marks it unread again for each new arrival.
         if (event.eventType === 'UPDATE' && event.new.read_at === null &&
@@ -154,6 +159,7 @@ export function notificationTarget(n: Notification): { pathname: string; params:
       params: { id: payload.activity_id },
     };
   if (typeof payload.tribe_id === 'string') return { pathname: '/(app)/tribes/[id]', params: { id: payload.tribe_id } };
+  if (typeof payload.organization_id === 'string') return { pathname: '/(app)/organizations/[id]', params: { id: payload.organization_id } };
   return null;
 }
 

@@ -79,6 +79,7 @@
     "open": "Otvori",
     "reportedBy": "Prijavio/la {name}",
     "subject": {
+      "organization": "Organizacija",
       "activity": "Aktivnost",
       "tribe": "Grupa",
       "user": "Osoba",

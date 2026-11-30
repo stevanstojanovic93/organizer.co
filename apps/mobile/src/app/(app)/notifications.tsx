@@ -45,6 +45,7 @@ export default function Inbox() {
 
   return (
     <MainScreen
+      back
       title={selecting ? t('settings:inbox.selectedCount', { count: selected.length }) : t('settings:inbox.title')}
       showProfile={!selecting}
       refreshing={notifications.isRefetching}

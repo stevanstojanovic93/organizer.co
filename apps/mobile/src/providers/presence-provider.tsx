@@ -38,10 +38,17 @@ export function PresenceProvider({ userId, children }: { userId: string; childre
       });
     });
 
-    const listener = AppState.addEventListener('change', publish);
+    const heartbeat = () => {
+      if (!disposed && AppState.currentState === 'active') void supabase.rpc('touch_organization_presence');
+    };
+    heartbeat();
+    const timer = setInterval(heartbeat, 30_000);
+
+    const listener = AppState.addEventListener('change', (state) => { publish(state); heartbeat(); });
     return () => {
       disposed = true;
       listener?.remove();
+      clearInterval(timer);
       if (channel) leaving = supabase.removeChannel(channel).then(() => undefined);
     };
   }, [userId]);

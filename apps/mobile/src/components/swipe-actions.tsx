@@ -1,5 +1,6 @@
 import { createContext, useContext, useRef, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
+import { Trash2 } from 'lucide-react-native';
 import { remapProps } from 'nativewind';
 import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
@@ -41,13 +42,17 @@ export function SwipeActions({ children, actions, busy, direction = 'left', onOp
   const blockPress = () => { dragged.current = true; };
   const renderActions = (_: unknown, __: unknown, swipe: SwipeableMethods) => (
     <View className="flex-row items-center gap-1 px-1">
-      {actions.map(({ label, run, destructive }) => (
-        <Button key={label} variant={destructive ? 'destructiveOutline' : 'outline'} size="sm" disabled={busy}
-          onFocus={onOpen ? undefined : () => direction === 'left' ? swipe.openRight() : swipe.openLeft()}
-          onPress={() => { swipe.close(); run(); }}>
-          <Text>{label}</Text>
-        </Button>
-      ))}
+      {actions.map(({ label, run, destructive }) => {
+        const showTrash = direction === 'left' && destructive;
+        return (
+          <Button key={label} variant={destructive ? 'destructiveOutline' : 'outline'}
+            size={showTrash ? 'icon' : 'sm'} aria-label={label} disabled={busy}
+            onFocus={onOpen ? undefined : () => direction === 'left' ? swipe.openRight() : swipe.openLeft()}
+            onPress={() => { swipe.close(); run(); }}>
+            {showTrash ? <Trash2 size={18} color={palette[scheme].destructive} /> : <Text>{label}</Text>}
+          </Button>
+        );
+      })}
     </View>
   );
 

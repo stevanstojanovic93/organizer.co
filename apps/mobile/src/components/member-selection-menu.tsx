@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown } from 'lucide-react-native';
 
-import { Button, palette, Text } from '@organizer/ui';
+import { Button, cn, palette, Text } from '@organizer/ui';
 import { AnchoredMenu } from '@/components/anchored-menu';
 import { MemberPicker } from '@/components/member-picker';
 import { useOffices } from '@/lib/admin';
@@ -11,10 +11,11 @@ import { errorMessageKey } from '@/lib/errors';
 import { useOrgMembers } from '@/lib/org';
 import { useTheme } from '@/providers/theme-provider';
 
-export function MemberSelectionMenu({ orgId, label, submitLabel, exclude, pending, error, onSubmit }: {
+export function MemberSelectionMenu({ orgId, label, submitLabel, triggerClassName, exclude, pending, error, onSubmit }: {
   orgId: string;
   label: string;
   submitLabel?: string;
+  triggerClassName?: string;
   exclude: string[];
   pending: boolean;
   error: unknown;
@@ -35,7 +36,7 @@ export function MemberSelectionMenu({ orgId, label, submitLabel, exclude, pendin
       <AnchoredMenu
         maxHeight={400}
         renderTrigger={({ open, onPress }) => (
-          <Button variant="outline" className="justify-between" aria-expanded={open} disabled={pending} onPress={onPress}>
+          <Button variant="outline" className={cn('justify-between', triggerClassName)} aria-expanded={open} disabled={pending} onPress={onPress}>
             <Text>{label}</Text>
             <ChevronDown size={18} color={palette[scheme].foreground} />
           </Button>

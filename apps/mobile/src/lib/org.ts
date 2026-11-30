@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { Enums } from '@organizer/schemas';
@@ -16,6 +17,17 @@ export interface Membership extends MyOrg {
 }
 
 const ACTIVE_ORG_KEY = 'organizer.activeOrg';
+const selectionListeners = new Set<() => void>();
+
+function subscribeSelection(listener: () => void) {
+  selectionListeners.add(listener);
+  return () => { selectionListeners.delete(listener); };
+}
+
+function saveSelection(userId: string, orgId: string) {
+  preferences.set(`${ACTIVE_ORG_KEY}.${userId}`, orgId);
+  selectionListeners.forEach((listener) => listener());
+}
 
 /** All of the user's memberships (active, pending, suspended). */
 export function useMemberships() {
@@ -37,7 +49,11 @@ export function useMemberships() {
 export function useMyOrg() {
   const memberships = useMemberships();
   const active = (memberships.data ?? []).filter((m) => m.status === 'active');
-  const picked = preferences.get(ACTIVE_ORG_KEY);
+  const { session } = useAuth();
+  const userId = session?.user.id;
+  const picked = useSyncExternalStore(subscribeSelection, () => userId
+    ? preferences.get(`${ACTIVE_ORG_KEY}.${userId}`) ?? preferences.get(ACTIVE_ORG_KEY)
+    : null, () => null);
   const org = active.find((m) => m.id === picked) ?? active[0] ?? null;
   return {
     data: org ? { id: org.id, name: org.name, role: org.role } : null,
@@ -48,13 +64,16 @@ export function useMyOrg() {
 
 export function useSwitchOrg() {
   const qc = useQueryClient();
+  const { session } = useAuth();
   return (orgId: string) => {
-    preferences.set(ACTIVE_ORG_KEY, orgId);
+    if (!session) return;
+    saveSelection(session.user.id, orgId);
     void qc.invalidateQueries();
   };
 }
 
 export function useCreateOrganization() {
+  const { session } = useAuth();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ name }: { name: string }) => {
@@ -69,7 +88,7 @@ export function useCreateOrganization() {
           .slice(0, 50) || 'org';
       const { data, error } = await supabase.rpc('create_organization', { p_name: name.trim(), p_slug: `${slug}-${Math.random().toString(36).slice(2, 6)}` });
       if (error) throw error;
-      preferences.set(ACTIVE_ORG_KEY, data);
+      if (session) saveSelection(session.user.id, data);
       return data;
     },
     onSuccess: () => qc.invalidateQueries(),

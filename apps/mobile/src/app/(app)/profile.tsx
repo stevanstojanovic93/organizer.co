@@ -1,3 +1,5 @@
+import { SubjectThumbnail } from '@/components/subject-thumbnail';
+import { useOrganizations } from '@/lib/organizations';
 import { headerAvatarSize, UserAvatar } from '@/components/user-avatar';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
@@ -31,6 +33,7 @@ export default function Profile() {
   const memberships = useMemberships();
   const switchOrg = useSwitchOrg();
   const superowner = useSuperowner();
+  const directory = useOrganizations();
   const activeOrgs = (memberships.data ?? []).filter((m) => m.status === 'active');
 
   if (adding) return <EmailSignIn onClose={() => setAdding(false)} />;
@@ -65,16 +68,17 @@ export default function Profile() {
           role: t(`settings:profile.roles.${org.data.role}`),
         } : undefined}
       />
-      {activeOrgs.length > 1 && org.data ? (
+      {activeOrgs.length > 0 && org.data ? (
         <Card>
           <Text variant="label">{t('settings:profile.organization')}</Text>
-          <ChoiceDropdown
-            label={t('settings:profile.organization')}
-            options={activeOrgs.map((m) => ({ value: m.id, label: m.name }))}
-            value={org.data.id}
-            onChange={(id) => id && id !== org.data?.id && switchOrg(id)}
-            required
-          />
+          {activeOrgs.map((membership) => (
+            <Pressable key={membership.id} role="radio" accessibilityState={{ checked: membership.id === org.data?.id }}
+              onPress={() => switchOrg(membership.id)} className="min-h-touch flex-row items-center gap-3 rounded-lg border border-border py-2 pl-2 pr-5 active:bg-muted">
+              <SubjectThumbnail kind="organization" coverPath={directory.data?.find((item) => item.id === membership.id)?.logo_path} />
+              <Text className="flex-1">{membership.name}</Text>
+              <Text aria-hidden>{membership.id === org.data?.id ? '◉' : '○'}</Text>
+            </Pressable>
+          ))}
         </Card>
       ) : null}
       <NavigationCard>

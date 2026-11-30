@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { Enums, Tables } from '@organizer/schemas';
-import { profileNames } from '@/lib/org';
+import { profileNames, profileSummaries } from '@/lib/org';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 
@@ -145,6 +145,7 @@ export const useModeratorRemoveActivity = (orgId: string | undefined) =>
 // Members ------------------------------------------------------------------------------
 
 export interface AdminMember {
+  avatarPath: string | null;
   userId: string;
   displayName: string;
   role: OrgRole;
@@ -159,7 +160,7 @@ export function useAdminMembers(orgId: string | undefined) {
     enabled: !!orgId,
     queryFn: async (): Promise<AdminMember[]> => {
       const rows = await ok(supabase.from('organization_members').select('*').eq('organization_id', orgId!));
-      const names = await profileNames(rows.map((r) => r.user_id));
+      const profiles = await profileSummaries(rows.map((r) => r.user_id));
       const order: Record<OrgRole, number> = {
         owner: 0,
         admin: 1,
@@ -170,7 +171,8 @@ export function useAdminMembers(orgId: string | undefined) {
       return rows
         .map((r) => ({
           userId: r.user_id,
-          displayName: names.get(r.user_id) ?? '?',
+          displayName: profiles.get(r.user_id)?.display_name ?? '?',
+          avatarPath: profiles.get(r.user_id)?.avatar_path ?? null,
           role: r.role,
           status: r.status,
           department: r.department,

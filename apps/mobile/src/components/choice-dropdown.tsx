@@ -2,7 +2,7 @@ import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Check, ChevronDown } from 'lucide-react-native';
 
-import { Button, palette, Text } from '@organizer/ui';
+import { Button, cn, palette, Text } from '@organizer/ui';
 import { AnchoredMenu } from '@/components/anchored-menu';
 import { useTheme } from '@/providers/theme-provider';
 
@@ -15,13 +15,14 @@ type Selection<T> =
 export function ChoiceDropdown<T extends ChoiceValue>(props: Selection<T> & {
   label: string;
   fitContent?: boolean;
+  triggerClassName?: string;
   options: { value: T; label: string }[];
   emptyLabel?: string;
   placeholder?: string;
   loading?: boolean;
   errorMessage?: string;
 }) {
-  const { label, options, emptyLabel, placeholder, loading, errorMessage, fitContent } = props;
+  const { label, options, emptyLabel, placeholder, loading, errorMessage, fitContent, triggerClassName } = props;
   const { t } = useTranslation('common');
   const isSelected = (value: T) => props.multiple ? props.value.includes(value) : props.value === value;
   const summary = options.filter(({ value }) => isSelected(value)).map((option) => option.label).join(', ') || placeholder || label;
@@ -31,7 +32,7 @@ export function ChoiceDropdown<T extends ChoiceValue>(props: Selection<T> & {
     <AnchoredMenu fitContent={fitContent} renderTrigger={({ open, onPress }) => (
       <Button
         variant="outline"
-        className="h-auto min-h-11 justify-between py-2"
+        className={cn("h-auto min-h-11 justify-between py-2", triggerClassName)}
         aria-label={summary === label ? label : `${label}: ${summary}`}
         aria-expanded={open}
         onPress={onPress}

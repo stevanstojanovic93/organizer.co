@@ -50,7 +50,7 @@
     "optionalEnd": "Ends (optional)",
     "endHint": "Leave this blank to keep the activity until someone deletes it.",
     "endBeforeStart": "The end time must be at or after the start.",
-    "title": "New activity",
+    "title": "Publish activity",
     "chooseType": "Choose an activity type",
     "details": "Details",
     "when": "When",
