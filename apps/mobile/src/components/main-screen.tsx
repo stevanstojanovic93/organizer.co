@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { Keyboard, Platform, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
@@ -19,6 +19,8 @@ export function MainScreen({
   compactAction,
   floatingAction,
   toolbar,
+  searchToolbar = false,
+  customScroll = false,
   footer,
   back = false,
   showProfile = !back,
@@ -31,6 +33,8 @@ export function MainScreen({
   compactAction?: ReactNode;
   floatingAction?: { href: Href; label: string };
   toolbar?: ReactNode;
+  searchToolbar?: boolean;
+  customScroll?: boolean;
   footer?: ReactNode;
   showProfile?: boolean;
   back?: boolean;
@@ -38,22 +42,30 @@ export function MainScreen({
   refreshing?: boolean;
   onRefresh?: () => void;
 }) {
+  const nativeSearchToolbar = searchToolbar && Platform.OS !== 'web';
+  const header = (
+    <HeaderFrame className="flex-row items-center">
+      {back ? <BackButton /> : null}
+      <View className={cn('min-w-0 flex-1 flex-row flex-wrap content-center items-center gap-3', !back && 'pl-2')}>
+        <PageTitle className="grow shrink">{title}</PageTitle>
+        {action ? <View className="max-w-full items-start">{action}</View> : null}
+      </View>
+      {compactAction}
+      {showProfile ? <HeaderAccountActions /> : null}
+    </HeaderFrame>
+  );
+
   return (
     <Screen
+      customScroll={customScroll}
       className={floatingAction && !footer ? "pb-16" : undefined}
       refreshing={refreshing}
       onRefresh={onRefresh}
+      keyboardDismissMode={nativeSearchToolbar ? 'on-drag' : undefined}
+      keyboardShouldPersistTaps={nativeSearchToolbar ? 'always' : undefined}
       header={
         <>
-          <HeaderFrame className="flex-row items-center">
-            {back ? <BackButton /> : null}
-            <View className={cn('min-w-0 flex-1 flex-row flex-wrap content-center items-center gap-3', !back && 'pl-2')}>
-              <PageTitle className="grow shrink">{title}</PageTitle>
-              {action ? <View className="max-w-full items-start">{action}</View> : null}
-            </View>
-            {compactAction}
-            {showProfile ? <HeaderAccountActions /> : null}
-          </HeaderFrame>
+          {nativeSearchToolbar ? <View onTouchStart={Keyboard.dismiss}>{header}</View> : header}
           {toolbar}
         </>
       }

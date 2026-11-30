@@ -1,9 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
 
 import type { Enums, Tables } from '@organizer/schemas';
 import { coverPath, type CoverInput } from '@/lib/cover-images';
 import { profileSummaries } from '@/lib/org';
+import { containsPattern, directoryList, mergeDirectoryPages, type DirectoryQuery } from '@/lib/list-pagination';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 
@@ -28,22 +30,42 @@ async function ok<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<T> {
   return data;
 }
 
-export function useTribes(orgId: string | undefined, organizationOnly = false) {
+export function useTribes(
+  orgId: string | undefined,
+  organizationOnly = false,
+  options?: DirectoryQuery & { filter: 'all' | 'mine' | 'others' },
+) {
   const { session } = useAuth();
   const me = session?.user.id;
-  return useQuery({
-    queryKey: ['tribes', orgId, me, organizationOnly],
+  const query = useInfiniteQuery({
+    queryKey: ['tribes', orgId, me, organizationOnly, options],
     enabled: !!me && (!organizationOnly || !!orgId),
-    queryFn: async (): Promise<TribeListItem[]> => {
-      const query = supabase
+    initialPageParam: 0,
+    queryFn: async ({ pageParam: offset, signal }): Promise<{ items: TribeListItem[]; next?: number }> => {
+      const request = supabase
         .from('tribes')
-        .select('id, organization_id, name, description, cover_path, join_policy, is_listed, tribe_members (user_id, role, status)')
+        .select('id, organization_id, name, description, cover_path, join_policy, is_listed, tribe_members (user_id, role, status), active_members:tribe_members()')
         .eq('status', 'active')
-        .order('name');
-      const data = (await ok(orgId
-        ? organizationOnly ? query.eq('organization_id', orgId) : query.or(`organization_id.is.null,organization_id.eq.${orgId}`)
-        : query.is('organization_id', null))) ?? [];
-      return data.map((t) => {
+        .order('name', { ascending: options?.sort !== 'desc' })
+        .order('id');
+
+      if (!orgId) request.is('organization_id', null);
+      else if (organizationOnly) request.eq('organization_id', orgId);
+      else request.or(`organization_id.is.null,organization_id.eq.${orgId}`);
+
+      if (options) {
+        if (options.search) request.ilike('name', containsPattern(options.search));
+        if (options.filter !== 'all') {
+          request.eq('active_members.user_id', me!).eq('active_members.status', 'active');
+          if (options.filter === 'mine') request.not('active_members', 'is', null);
+          else request.is('active_members', null);
+        }
+        request.range(offset, offset + directoryList.pageSize);
+      }
+
+      const rows = (await ok(request.abortSignal(signal))) ?? [];
+      const hasMore = !!options && rows.length > directoryList.pageSize;
+      const items: TribeListItem[] = (hasMore ? rows.slice(0, directoryList.pageSize) : rows).map((t) => {
         const mine = t.tribe_members.find((m) => m.user_id === me);
         return {
           id: t.id,
@@ -59,8 +81,12 @@ export function useTribes(orgId: string | undefined, organizationOnly = false) {
           myStatus: mine?.status ?? null,
         };
       });
+      return { items, next: hasMore ? offset + directoryList.pageSize : undefined };
     },
+    getNextPageParam: (page) => page.next,
   });
+  const data = useMemo(() => query.data ? mergeDirectoryPages(query.data.pages) : undefined, [query.data]);
+  return { ...query, data };
 }
 
 export interface TribeMember {

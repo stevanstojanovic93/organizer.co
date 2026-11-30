@@ -1,5 +1,5 @@
 import type { ComponentRef, ReactNode, Ref } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { RefreshControl, ScrollView, View, type ScrollViewProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { cn, Text } from '@organizer/ui';
@@ -29,7 +29,10 @@ export function Screen({
   refreshing,
   onRefresh,
   scroll = true,
+  customScroll = false,
   scrollRef,
+  keyboardDismissMode,
+  keyboardShouldPersistTaps,
   className,
 }: {
   children: ReactNode;
@@ -38,6 +41,9 @@ export function Screen({
   refreshing?: boolean;
   onRefresh?: () => void;
   scroll?: boolean;
+  customScroll?: boolean;
+  keyboardDismissMode?: ScrollViewProps['keyboardDismissMode'];
+  keyboardShouldPersistTaps?: ScrollViewProps['keyboardShouldPersistTaps'];
   scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
   className?: string;
 }) {
@@ -49,9 +55,11 @@ export function Screen({
   return (
     <SafeAreaView edges={footer ? ['top', 'left', 'right'] : undefined} className="min-h-0 flex-1 bg-background web:overflow-hidden">
       {header ? <ScreenHeader>{header}</ScreenHeader> : null}
-      {scroll ? (
+      {customScroll ? children : scroll ? (
         <ScrollView
           ref={scrollRef}
+          keyboardDismissMode={keyboardDismissMode}
+          keyboardShouldPersistTaps={keyboardShouldPersistTaps}
           className="min-h-0 flex-1 web:overscroll-contain"
           contentContainerClassName="grow"
           refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} /> : undefined}

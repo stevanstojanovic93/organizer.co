@@ -83,3 +83,5 @@ export const activityCoreSchema = z
 export type ActivityCore = z.infer<typeof activityCoreSchema>;
 
 export type { Database, Json, Tables, TablesInsert, Enums } from './database.types';
+
+export { Constants as DatabaseConstants } from './database.types';

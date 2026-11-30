@@ -1,7 +1,7 @@
 begin;
 \ir helpers/fixtures.psql
 
-select plan(19);
+select plan(24);
 select tests.create_user('applicant@directory.test');
 
 select tests.login('applicant@directory.test');
@@ -14,7 +14,8 @@ select throws_ok(
 
 select tests.login('owner@acme.test');
 select public.organization_action('00000000-0000-7000-8000-00000000a001', 'edit',
-  p_name => 'Acme', p_description => 'Community organization', p_listed => true);
+  p_name => 'Acme', p_description => 'Community organization', p_listed => true,
+  p_category => 'community', p_update_category => true);
 select throws_ok(
   $$select public.organization_action('00000000-0000-7000-8000-00000000a001', 'report', p_reason => 'Owner report')$$,
   '42501', 'owners cannot report their own organization', 'the report RPC rejects reports by the owner');
@@ -102,6 +103,29 @@ select tests.login('applicant@directory.test');
 select ok(exists(select 1 from public.notifications where type = 'organization_ownership_transferred')
   and (select my_role = 'owner' from public.organization_directory('00000000-0000-7000-8000-00000000a001')),
   'ownership transfer assigns the new owner and notifies them');
+
+select is(
+  (select category::text from public.organization_directory('00000000-0000-7000-8000-00000000a001')),
+  'community', 'the directory returns the saved category');
+select public.organization_action('00000000-0000-7000-8000-00000000a001', 'edit',
+  p_name => 'Acme', p_listed => true);
+select is(
+  (select category::text from public.organization_directory('00000000-0000-7000-8000-00000000a001')),
+  'community', 'an edit that omits category preserves it');
+select public.organization_action('00000000-0000-7000-8000-00000000a001', 'edit',
+  p_name => 'Acme', p_listed => true, p_update_category => true);
+select is(
+  (select category::text from public.organization_directory('00000000-0000-7000-8000-00000000a001')),
+  null, 'the owner can clear an organization category');
+
+select public.create_organization('Sports test', 'sports-directory-test', 'sports');
+select public.create_organization('Uncategorized test', 'uncategorized-directory-test');
+select is(
+  (select category::text from public.organization_directory() where name = 'Sports test'),
+  'sports', 'creation stores the selected category');
+select is(
+  (select category::text from public.organization_directory() where name = 'Uncategorized test'),
+  null, 'creation also accepts an omitted category');
 
 select * from finish();
 rollback;

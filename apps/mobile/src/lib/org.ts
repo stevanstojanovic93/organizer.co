@@ -76,7 +76,7 @@ export function useCreateOrganization() {
   const { session } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ name }: { name: string }) => {
+    mutationFn: async ({ name, category }: { name: string; category?: Enums<'organization_category'> }) => {
       const slug =
         name
           .normalize('NFD')
@@ -86,7 +86,7 @@ export function useCreateOrganization() {
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/^-+|-+$/g, '')
           .slice(0, 50) || 'org';
-      const { data, error } = await supabase.rpc('create_organization', { p_name: name.trim(), p_slug: `${slug}-${Math.random().toString(36).slice(2, 6)}` });
+      const { data, error } = await supabase.rpc('create_organization', { p_name: name.trim(), p_category: category, p_slug: `${slug}-${Math.random().toString(36).slice(2, 6)}` });
       if (error) throw error;
       if (session) saveSelection(session.user.id, data);
       return data;

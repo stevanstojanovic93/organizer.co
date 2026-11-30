@@ -1,18 +1,19 @@
+import { useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { platformActivityTypes } from '@organizer/schemas';
 import { Badge, Button, Card, CardDescription, CardHeader, CardTitle, Text } from '@organizer/ui';
 import { ActivityCard } from '@/components/activity-card';
+import { ListControls, type SortDirection } from '@/components/list-controls';
+import { DirectoryList } from '@/components/directory-list';
 import { LoadingScreen } from '@/components/loading-screen';
 import { MainScreen } from '@/components/main-screen';
-import { useFeed, type FeedItem } from '@/lib/activities';
+import { useFeed, type ActivitySection, type FeedItem } from '@/lib/activities';
 import { errorMessageKey } from '@/lib/errors';
 import { useMyOrg } from '@/lib/org';
 
-type SectionKey = 'happeningNow' | 'today' | 'thisWeek' | 'later' | 'noDate';
-
-function sectionOf(item: FeedItem, now: Date): SectionKey {
+function sectionOf(item: FeedItem, now: Date): ActivitySection {
   if (!item.startsAt) return 'noDate';
   const start = new Date(item.startsAt);
   if (start <= now) return 'happeningNow';
@@ -23,7 +24,10 @@ function sectionOf(item: FeedItem, now: Date): SectionKey {
   return 'later';
 }
 
-const sectionTitle: Record<SectionKey, string> = {
+const datedSections: ActivitySection[] = ['happeningNow', 'today', 'thisWeek', 'later'];
+const sectionOrder: ActivitySection[] = [...datedSections, 'noDate'];
+
+const sectionTitle: Record<ActivitySection, string> = {
   happeningNow: 'home:happeningNow',
   today: 'home:today',
   thisWeek: 'home:thisWeek',
@@ -33,63 +37,79 @@ const sectionTitle: Record<SectionKey, string> = {
 
 export default function Home() {
   const { t } = useTranslation(['home', 'activities', 'activityTypes', 'settings', 'common', 'errors']);
+  const [filter, setFilter] = useState<ActivitySection | 'all'>('all');
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState<SortDirection>('asc');
   const org = useMyOrg();
-  const feed = useFeed(org.data?.id);
+  const feed = useFeed(org.data?.id, { search, filter, sort });
 
-  if (org.isLoading || (feed.isLoading && !!org.data)) return <LoadingScreen />;
+  if (org.isLoading) return <LoadingScreen />;
 
   const now = new Date(feed.now);
-  const sections = new Map<SectionKey, FeedItem[]>();
+  const sections = new Map<ActivitySection, FeedItem[]>();
   for (const item of feed.data ?? []) {
-    const key = sectionOf(item, now);
-    sections.set(key, [...(sections.get(key) ?? []), item]);
+    const key = filter === 'all' ? sectionOf(item, now) : filter;
+    const items = sections.get(key);
+    if (items) items.push(item);
+    else sections.set(key, [item]);
   }
-  const order: SectionKey[] = ['happeningNow', 'today', 'thisWeek', 'later', 'noDate'];
+  const order = sort === 'asc' ? sectionOrder : [...datedSections].reverse().concat('noDate');
+
+  const canCreate = !!org.data;
+  const loadMore = feed.hasNextPage && !feed.isFetching
+    ? () => void feed.fetchNextPage({ cancelRefetch: false })
+    : undefined;
 
   return (
     <MainScreen
       title={t('home:title')}
-      refreshing={feed.isRefetching}
-      onRefresh={() => void feed.refetch()}
-      floatingAction={org.data ? { href: '/(app)/activities/new', label: t('common:actions.addActivity') } : undefined}
+      customScroll
+      searchToolbar
+      toolbar={<ListControls search={search} onSearch={setSearch} filter={filter} onFilter={setFilter} sort={sort} onSort={setSort} filters={[
+        { value: 'all', label: t('common:listControls.all') },
+        ...sectionOrder.map((value) => ({ value, label: t(sectionTitle[value]) })),
+      ]} />}
+      floatingAction={canCreate ? { href: '/(app)/activities/new', label: t('common:actions.addActivity') } : undefined}
     >
-          {feed.error ? (
-            <Card>
-              <Text role="alert">{t(errorMessageKey(feed.error))}</Text>
-              <Button variant="outline" onPress={() => void feed.refetch()}>
-                <Text>{t('common:actions.retry')}</Text>
-              </Button>
-            </Card>
-          ) : null}
-
-          {(feed.data?.length ?? 0) === 0 && !feed.error ? (
-            <Card>
-              <CardHeader>
-                <CardTitle>{t('home:emptyTitle')}</CardTitle>
-                <CardDescription>{org.data ? t('home:emptyBody') : t('home:noOrganization')}</CardDescription>
-              </CardHeader>
-              <View className="flex-row flex-wrap gap-2">
-                {platformActivityTypes.map((type) => (
-                  <Badge key={type.key} variant="outline">
-                    <Text>{t(`activityTypes:${type.key}.name`)}</Text>
-                  </Badge>
-                ))}
-              </View>
-            </Card>
-          ) : null}
-
-          {order.map((key) => {
-            const items = sections.get(key);
-            if (!items?.length) return null;
-            return (
-              <View key={key} className="gap-4">
-                <Text variant="h3" className="text-lg tracking-tight">{t(sectionTitle[key])}</Text>
-                {items.map((item) => (
-                  <ActivityCard key={item.id} item={item} now={feed.now} />
-                ))}
-              </View>
-            );
-          })}
+      <DirectoryList
+        stickySectionHeaders
+        key={JSON.stringify([org.data?.id, filter, sort, search])}
+        sections={order.flatMap((key) => {
+          const items = sections.get(key);
+          return items?.length ? [{ key, data: items, title: t(sectionTitle[key]) }] : [];
+        })}
+        renderItem={(item) => <ActivityCard item={item} now={feed.now} />}
+        refreshing={feed.isRefetching}
+        onRefresh={canCreate ? () => void feed.refetch() : undefined}
+        onLoadMore={loadMore}
+        loadingMore={feed.isFetchingNextPage}
+        loadMoreFailed={feed.isFetchNextPageError}
+        hasFloatingAction={canCreate}
+        empty={feed.isLoading ? <LoadingScreen /> : feed.error ? (
+          <Card>
+            <Text role="alert">{t(errorMessageKey(feed.error))}</Text>
+            <Button variant="outline" onPress={() => void feed.refetch()}>
+              <Text>{t('common:actions.retry')}</Text>
+            </Button>
+          </Card>
+        ) : search || filter !== 'all' ? (
+          <Card><Text variant="muted">{t('common:listControls.noResults')}</Text></Card>
+        ) : (
+          <Card>
+            <CardHeader>
+              <CardTitle>{t('home:emptyTitle')}</CardTitle>
+              <CardDescription>{org.data ? t('home:emptyBody') : t('home:noOrganization')}</CardDescription>
+            </CardHeader>
+            <View className="flex-row flex-wrap gap-2">
+              {platformActivityTypes.map((type) => (
+                <Badge key={type.key} variant="outline">
+                  <Text>{t(`activityTypes:${type.key}.name`)}</Text>
+                </Badge>
+              ))}
+            </View>
+          </Card>
+        )}
+      />
     </MainScreen>
   );
 }

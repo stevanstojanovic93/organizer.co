@@ -1,0 +1,96 @@
+import { useEffect, useState } from 'react';
+import { ArrowDown, ArrowUp, Filter, Search } from 'lucide-react-native';
+import { View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+
+import { cn, Input, palette } from '@organizer/ui';
+import { useTheme } from '@/providers/theme-provider';
+import { ChoiceDropdown, type ChoiceGroup } from '@/components/choice-dropdown';
+
+export type SortDirection = 'asc' | 'desc';
+
+export function matchesListSearch(value: string, query: string) {
+  return value.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
+}
+
+const searchDebounceMs = 250;
+const controlHeight = '!h-9 !min-h-9 !max-h-9';
+const compactButton = cn(controlHeight, 'w-9 shrink-0 rounded-full border-foreground/35 p-0');
+
+export function ListControls<T extends string, Extra extends string = never>({ filter, filters, onFilter, sort, onSort, search, onSearch, extraFilter, filterGroupLabel }: {
+  search: string;
+  onSearch: (value: string) => void;
+  filter: T;
+  extraFilter?: ChoiceGroup<Extra>;
+  filterGroupLabel?: string;
+  filters: { value: T; label: string }[];
+  onFilter: (value: T) => void;
+  sort: SortDirection;
+  onSort: (value: SortDirection) => void;
+}) {
+  const [searchInput, setSearchInput] = useState(search);
+  const query = searchInput.trim();
+
+  useEffect(() => {
+    if (query === search) return;
+    if (!query) {
+      onSearch('');
+      return;
+    }
+    const timeout = setTimeout(() => onSearch(query), searchDebounceMs);
+    return () => clearTimeout(timeout);
+  }, [query, search, onSearch]);
+
+  const { t } = useTranslation('common');
+  const { scheme } = useTheme();
+  const colors = palette[scheme];
+  const SortIcon = sort === 'asc' ? ArrowUp : ArrowDown;
+
+  return (
+    <View className="flex-row items-center gap-2">
+      <View className="min-w-0 flex-1 justify-center">
+        <Input
+          className={cn(controlHeight, 'rounded-full pl-9 pr-3 text-sm')}
+          aria-label={t('search')}
+          placeholder={t('search')}
+          value={searchInput}
+          onChangeText={setSearchInput}
+          returnKeyType="search"
+          submitBehavior="submit"
+        />
+        <View pointerEvents="none" className="absolute left-3">
+          <Search size={16} color={colors.foreground} />
+        </View>
+      </View>
+      <ChoiceDropdown<SortDirection>
+        label={t('listControls.sort')}
+        triggerIcon={<SortIcon size={16} color={colors.foreground} />}
+        menuWidth={240}
+        size="sm"
+        triggerClassName={compactButton}
+        hitSlop={4}
+        required
+        value={sort}
+        options={[
+          { value: 'asc', label: t('listControls.ascending') },
+          { value: 'desc', label: t('listControls.descending') },
+        ]}
+        onChange={(value) => { if (value) onSort(value); }}
+      />
+      <ChoiceDropdown<T, Extra>
+        extraGroup={extraFilter}
+        groupLabel={filterGroupLabel}
+        label={t('listControls.filter')}
+        triggerIcon={<Filter size={16} color={colors.foreground} />}
+        menuWidth={240}
+        size="sm"
+        triggerClassName={cn(compactButton, (filter !== 'all' || (extraFilter && extraFilter.value !== 'all')) && 'border-foreground/60 bg-muted')}
+        hitSlop={4}
+        required
+        value={filter}
+        options={filters}
+        onChange={(value) => { if (value) onFilter(value); }}
+      />
+    </View>
+  );
+}

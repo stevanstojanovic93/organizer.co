@@ -917,6 +917,7 @@ export type Database = {
       };
       organizations: {
         Row: {
+          category: Database["public"]["Enums"]["organization_category"] | null;
           created_at: string;
           created_by: string | null;
           deleted_at: string | null;
@@ -931,6 +932,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          category?: Database["public"]["Enums"]["organization_category"] | null;
           created_at?: string;
           created_by?: string | null;
           deleted_at?: string | null;
@@ -944,6 +946,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          category?: Database["public"]["Enums"]["organization_category"] | null;
           created_at?: string;
           created_by?: string | null;
           deleted_at?: string | null;
@@ -1325,7 +1328,7 @@ export type Database = {
         Returns: string;
       };
       create_organization: {
-        Args: { p_name: string; p_slug: string };
+        Args: { p_category?: Database["public"]["Enums"]["organization_category"]; p_name: string; p_slug: string };
         Returns: string;
       };
       decide_activity_type: {
@@ -1403,6 +1406,8 @@ export type Database = {
         Args: {
           p_org: string;
           p_action: string;
+          p_category?: Database["public"]["Enums"]["organization_category"];
+          p_update_category?: boolean;
           p_successor?: string;
           p_name?: string;
           p_description?: string;
@@ -1415,6 +1420,7 @@ export type Database = {
       organization_directory: {
         Args: { p_org?: string };
         Returns: {
+          category: Database["public"]["Enums"]["organization_category"];
           id: string;
           name: string;
           description: string | null;
@@ -1524,6 +1530,18 @@ export type Database = {
       conversation_kind: "tribe" | "activity" | "organization";
       join_policy: "open" | "approval" | "invite";
       member_status: "pending" | "active" | "suspended";
+      organization_category:
+        | "sports"
+        | "food"
+        | "technology"
+        | "business"
+        | "education"
+        | "arts"
+        | "games"
+        | "wellness"
+        | "outdoors"
+        | "community"
+        | "other";
       org_role: "owner" | "admin" | "moderator" | "member" | "guest";
       participation_status:
         "requested" | "going" | "waitlisted" | "declined" | "left";
@@ -1674,6 +1692,19 @@ export const Constants = {
       conversation_kind: ["tribe", "activity", "organization"],
       join_policy: ["open", "approval", "invite"],
       member_status: ["pending", "active", "suspended"],
+      organization_category: [
+        "sports",
+        "food",
+        "technology",
+        "business",
+        "education",
+        "arts",
+        "games",
+        "wellness",
+        "outdoors",
+        "community",
+        "other",
+      ],
       org_role: ["owner", "admin", "moderator", "member", "guest"],
       participation_status: [
         "requested",

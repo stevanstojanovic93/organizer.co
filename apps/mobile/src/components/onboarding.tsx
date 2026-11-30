@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Card, Input, Text } from '@organizer/ui';
+import { OrganizationCategoryField, type OrganizationCategory } from '@/components/organization-category';
 import { HeaderFrame, PageTitle, Screen } from '@/components/screen';
 import { errorMessageKey } from '@/lib/errors';
 import { useCreateOrganization, useMemberships, type Membership } from '@/lib/org';
@@ -38,6 +39,7 @@ export function CreateOrganizationCard() {
   const memberships = useMemberships();
   const create = useCreateOrganization();
   const [name, setName] = useState('');
+  const [category, setCategory] = useState<OrganizationCategory>();
 
   if (!memberships.isSuccess || memberships.data.some((m) => m.status === 'active')) return null;
   if (memberships.data.length > 0) {
@@ -58,12 +60,13 @@ export function CreateOrganizationCard() {
       <Text variant="h3">{t('settings:onboarding.createTitle')}</Text>
       <Text variant="muted">{t('settings:onboarding.createHint')}</Text>
       <Input value={name} onChangeText={changeName} placeholder={t('settings:onboarding.orgName')} aria-label={t('settings:onboarding.orgName')} maxLength={120} />
+      <OrganizationCategoryField value={category} onChange={setCategory} />
       {create.error ? (
         <Text role="alert" className="text-destructive">
           {t(errorMessageKey(create.error))}
         </Text>
       ) : null}
-      <Button disabled={create.isPending || name.trim().length < 2} loading={create.isPending} onPress={() => create.mutate({ name }, { onSuccess: () => setName('') })}>
+      <Button disabled={create.isPending || name.trim().length < 2} loading={create.isPending} onPress={() => create.mutate({ name, category }, { onSuccess: () => { setName(''); setCategory(undefined); } })}>
         <Text>{t('settings:onboarding.create')}</Text>
       </Button>
     </Card>

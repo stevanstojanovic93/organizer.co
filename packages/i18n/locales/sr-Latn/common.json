@@ -1,4 +1,31 @@
 {
+  "organizationCategories": {
+    "label": "Kategorija",
+    "none": "Bez kategorije",
+    "all": "Sve kategorije",
+    "membership": "Članstvo",
+    "sports": "Sport i rekreacija",
+    "food": "Hrana i piće",
+    "technology": "Tehnologija i IT",
+    "business": "Biznis i finansije",
+    "education": "Obrazovanje i nauka",
+    "arts": "Kultura i umetnost",
+    "games": "Igre i hobiji",
+    "wellness": "Zdravlje i dobrobit",
+    "outdoors": "Priroda i aktivnosti na otvorenom",
+    "community": "Zajednica i volontiranje",
+    "other": "Ostalo"
+  },
+  "listControls": {
+    "sort": "Sortiraj",
+    "filter": "Filter",
+    "all": "Sve",
+    "ascending": "Rastuće",
+    "descending": "Opadajuće",
+    "noResults": "Nema odgovarajućih rezultata.",
+    "myOrganizations": "Moje organizacije",
+    "otherOrganizations": "Ostale organizacije"
+  },
   "selectedMembers": "Izabrane osobe",
   "noOptions": "Nema dostupnih opcija",
   "presence": {

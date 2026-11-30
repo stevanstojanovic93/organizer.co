@@ -7,6 +7,7 @@ import { Badge, Button, Card, CardRows, Input, palette, Text } from '@organizer/
 import { BottomActionBar } from '@/components/bottom-action-bar';
 import { ConfirmButton } from '@/components/confirm-button';
 import { Dialog } from '@/components/dialog';
+import { OrganizationCategoryField, type OrganizationCategory } from '@/components/organization-category';
 import { ChoiceDropdown } from '@/components/choice-dropdown';
 import { coverPath, type CoverInput } from '@/lib/cover-images';
 import { CoverImage, CoverPicker } from '@/components/cover-image';
@@ -51,6 +52,7 @@ export default function OrganizationDetail() {
   const [successor, setSuccessor] = useState<string>();
   const [successorSearch, setSuccessorSearch] = useState('');
   const [name, setName] = useState('');
+  const [category, setCategory] = useState<OrganizationCategory>();
   const [description, setDescription] = useState('');
   const [listed, setListed] = useState(false);
   const [logo, setLogo] = useState<CoverInput>(null);
@@ -72,6 +74,7 @@ export default function OrganizationDetail() {
     setSuccessor(undefined);
     setSuccessorSearch('');
     setName(org?.name ?? '');
+    setCategory(org?.category ?? undefined);
     setDescription(org?.description ?? '');
     setListed(org?.is_listed ?? false);
     setReason('');
@@ -100,6 +103,8 @@ export default function OrganizationDetail() {
       p_successor: successor,
       p_name: name,
       p_description: description,
+      p_category: dialog === 'edit' ? category : undefined,
+      p_update_category: dialog === 'edit' || undefined,
       p_listed: listed,
       p_reason: reason,
       p_logo_path: logoPath,
@@ -157,6 +162,7 @@ export default function OrganizationDetail() {
               className={`${textarea} ${fieldFocus}`} multiline textAlignVertical="top"
               value={description} maxLength={1000} onChangeText={setDescription} />
           </View>
+          <OrganizationCategoryField value={category} onChange={setCategory} />
           <View className="gap-2">
             <Text variant="label">{t('common:orgs.visibility')}</Text>
             <ChoiceDropdown label={t('common:orgs.visibility')} triggerClassName={fieldFocus} required value={listed ? 'listed' : 'hidden'}

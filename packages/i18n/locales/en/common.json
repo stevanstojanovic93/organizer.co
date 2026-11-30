@@ -1,4 +1,31 @@
 {
+  "organizationCategories": {
+    "label": "Category",
+    "none": "No category",
+    "all": "All categories",
+    "membership": "Membership",
+    "sports": "Sports & recreation",
+    "food": "Food & drink",
+    "technology": "Technology & IT",
+    "business": "Business & finance",
+    "education": "Education & science",
+    "arts": "Culture & arts",
+    "games": "Games & hobbies",
+    "wellness": "Health & wellbeing",
+    "outdoors": "Nature & outdoors",
+    "community": "Community & volunteering",
+    "other": "Other"
+  },
+  "listControls": {
+    "sort": "Sort",
+    "filter": "Filter",
+    "all": "All",
+    "ascending": "Ascending",
+    "descending": "Descending",
+    "noResults": "No matching results.",
+    "myOrganizations": "My organizations",
+    "otherOrganizations": "Other organizations"
+  },
   "selectedMembers": "Selected people",
   "noOptions": "No options available",
   "presence": {

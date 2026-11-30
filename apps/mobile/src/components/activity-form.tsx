@@ -89,9 +89,12 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
 
   const chooseType = (id: string | undefined) => {
     setTypeId(id);
-    setDetails({});
+    const selectedType = types.data?.find((item) => item.id === id);
+    setDetails(selectedType?.key === 'pikado' && !selectedType.isCustom
+      ? { format: 'doubles', gameMode: 'cricket' }
+      : {});
     setErrors({});
-    const def = types.data?.find((x) => x.id === id)?.definition;
+    const def = selectedType?.definition;
     if (def) {
       setMax(def.defaults.max_participants ? String(def.defaults.max_participants) : '');
     }

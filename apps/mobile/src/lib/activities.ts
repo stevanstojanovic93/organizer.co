@@ -1,9 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { coverPath, type CoverInput } from '@/lib/cover-images';
 
 import { platformActivityTypes, savedActivityTypeDefinitions, type ActivityTypeDefinition, type Enums, type Json, type Tables } from '@organizer/schemas';
 import { profileSummaries } from '@/lib/org';
 import { supabase } from '@/lib/supabase';
+import { containsPattern, directoryList, mergeDirectoryPages, type DirectoryQuery } from '@/lib/list-pagination';
 import { useActivityClock } from '@/lib/activity-clock';
 import { useAuth } from '@/providers/auth-provider';
 
@@ -124,15 +126,20 @@ export interface FeedItem {
   coverPath: string | null;
 }
 
+export type ActivitySection = 'happeningNow' | 'today' | 'thisWeek' | 'later' | 'noDate';
+
 /** Upcoming and ongoing activities the user can see (RLS decides visibility). */
-export function useFeed(orgId: string | undefined) {
+export function useFeed(orgId: string | undefined, options?: DirectoryQuery & { filter: ActivitySection | 'all' }) {
   const { session } = useAuth();
   const me = session?.user.id;
-  const query = useQuery({
-    queryKey: ['feed', orgId],
+  const query = useInfiniteQuery({
+    queryKey: ['feed', orgId, me, options],
     enabled: !!orgId && !!me,
-    queryFn: async (): Promise<FeedItem[]> => {
-      const { data, error } = await supabase
+    initialPageParam: { offset: 0, snapshot: '' },
+    queryFn: async ({ pageParam, signal }): Promise<{ items: FeedItem[]; next?: { offset: number; snapshot: string } }> => {
+      const { offset } = pageParam;
+      const snapshot = pageParam.snapshot || new Date().toISOString();
+      const request = supabase
         .from('activities')
         .select(
           'id, title, status, visibility, starts_at, ends_at, location, max_participants, host_id, tribe_id, cover_path, type:activity_types (key, ui_schema, organization_id), participations (user_id, status)',
@@ -140,11 +147,31 @@ export function useFeed(orgId: string | undefined) {
         .eq('organization_id', orgId!)
         .in('status', ['draft', 'published', 'confirmed', 'full'])
         .is('deleted_at', null)
-        .order('starts_at', { ascending: true, nullsFirst: false });
+        .or(`status.neq.draft,host_id.eq.${me}`)
+        .order('starts_at', { ascending: options?.sort !== 'desc', nullsFirst: false })
+        .order('id');
+
+      if (options) {
+        request.or(`ends_at.is.null,ends_at.gt.${snapshot}`);
+        const endOfToday = new Date(snapshot);
+        endOfToday.setHours(23, 59, 59, 999);
+        const week = new Date(Date.parse(snapshot) + 7 * 24 * 3600_000).toISOString();
+
+        switch (options.filter) {
+          case 'happeningNow': request.lte('starts_at', snapshot); break;
+          case 'today': request.gt('starts_at', snapshot).lte('starts_at', endOfToday.toISOString()); break;
+          case 'thisWeek': request.gt('starts_at', endOfToday.toISOString()).lte('starts_at', week); break;
+          case 'later': request.gt('starts_at', week); break;
+          case 'noDate': request.is('starts_at', null); break;
+        }
+        if (options.search) request.ilike('title', containsPattern(options.search));
+        request.range(offset, offset + directoryList.pageSize);
+      }
+
+      const { data, error } = await request.abortSignal(signal);
       if (error) throw error;
-      return data
-        .filter((a) => a.status !== 'draft' || a.host_id === me)
-        .map((a) => ({
+      const hasMore = !!options && data.length > directoryList.pageSize;
+      const items: FeedItem[] = (hasMore ? data.slice(0, directoryList.pageSize) : data).map((a) => ({
           id: a.id,
           title: a.title,
           typeKey: a.type?.key ?? '',
@@ -161,14 +188,15 @@ export function useFeed(orgId: string | undefined) {
           tribeId: a.tribe_id,
           coverPath: a.cover_path,
         }));
+      return { items, next: hasMore ? { offset: offset + directoryList.pageSize, snapshot } : undefined };
     },
+    getNextPageParam: (page) => page.next,
   });
-  const now = useActivityClock(query.data?.flatMap(({ startsAt, endsAt }) => [startsAt, endsAt]));
-  return {
-    ...query,
-    data: query.data?.filter(({ endsAt }) => !endsAt || Date.parse(endsAt) > now),
-    now,
-  };
+  const items = useMemo(() => query.data ? mergeDirectoryPages(query.data.pages) : undefined, [query.data]);
+  const times = useMemo(() => items?.flatMap(({ startsAt, endsAt }) => [startsAt, endsAt]), [items]);
+  const now = useActivityClock(times);
+  const data = useMemo(() => items?.filter(({ endsAt }) => !endsAt || Date.parse(endsAt) > now), [items, now]);
+  return { ...query, data, now };
 }
 
 export interface Person {
