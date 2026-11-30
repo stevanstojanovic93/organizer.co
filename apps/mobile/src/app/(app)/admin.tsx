@@ -93,7 +93,7 @@ export default function Admin() {
     >
       {!section ? (
         <NavigationCard>
-          {sections.map((item) => (
+          {sections.filter((item) => item !== 'plan').map((item) => (
             <NavigationRow
               key={item}
               push

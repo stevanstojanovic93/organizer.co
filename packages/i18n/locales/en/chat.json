@@ -28,6 +28,7 @@
   "attachDocument": "Add document",
   "removeAttachment": "Remove attachment",
   "downloadAttachment": "Download {name}",
+  "sendingAttachment": "Sending…",
   "attachmentError": "Could not attach the file. Choose a photo or a PDF, Word, or text file up to 5 MB.",
   "send": "Send",
   "edited": "edited",

@@ -29,7 +29,10 @@ export function PresenceProvider({ userId, children }: { userId: string; childre
       });
       channel = current;
       current.on('presence', { event: 'sync' }, () => {
-        if (!disposed) setOnline(new Set(Object.keys(current.presenceState())));
+        if (disposed) return;
+        const users = Object.keys(current.presenceState());
+        setOnline((previous) => previous.size === users.length && users.every((id) => previous.has(id))
+          ? previous : new Set(users));
       }).subscribe((status) => {
         if (disposed) return;
         subscribed = status === 'SUBSCRIBED';
@@ -56,6 +59,10 @@ export function PresenceProvider({ userId, children }: { userId: string; childre
   return <PresenceContext.Provider value={online}>{children}</PresenceContext.Provider>;
 }
 
+export function useOnlineUsers() {
+  return useContext(PresenceContext);
+}
+
 export function useIsOnline(userId: string) {
-  return useContext(PresenceContext).has(userId);
+  return useOnlineUsers().has(userId);
 }

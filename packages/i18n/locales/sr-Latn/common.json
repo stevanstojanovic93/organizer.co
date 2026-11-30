@@ -88,6 +88,8 @@
     "chat": "Ćaskanje",
     "transfer": "Prenesi vlasništvo",
     "transferHelp": "Izaberi člana koji će preuzeti vlasništvo. Napustićeš organizaciju.",
+    "searchMembers": "Pretraži članove",
+    "noMatchingMembers": "Nema pronađenih članova.",
     "noSuccessor": "Za prenos vlasništva potreban je još jedan aktivan član.",
     "report": "Prijavi organizaciju",
     "reported": "Prijava je poslata",

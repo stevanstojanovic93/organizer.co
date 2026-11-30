@@ -6,7 +6,7 @@ import { Check, LogOut, MessageCircle, Pencil, Trash2 } from 'lucide-react-nativ
 import { Badge, Button, Card, CardRows, Input, palette, Text } from '@organizer/ui';
 import { BottomActionBar } from '@/components/bottom-action-bar';
 import { ConfirmButton } from '@/components/confirm-button';
-import { FloatingAction } from '@/components/floating-action';
+import { Dialog } from '@/components/dialog';
 import { ChoiceDropdown } from '@/components/choice-dropdown';
 import { coverPath, type CoverInput } from '@/lib/cover-images';
 import { CoverImage, CoverPicker } from '@/components/cover-image';
@@ -22,19 +22,21 @@ import { useOrganizations, useOrganizationAction } from '@/lib/organizations';
 import { supabase } from '@/lib/supabase';
 import { useTribes } from '@/lib/tribes';
 import { useAuth } from '@/providers/auth-provider';
+import { useOnlineUsers } from '@/providers/presence-provider';
 import { useTheme } from '@/providers/theme-provider';
 
 const fieldFocus = 'focus:border-primary web:focus:ring-2 web:focus:ring-inset web:focus:ring-ring';
 const textarea = 'h-28 py-3';
 
 const editableRoles = ['admin', 'moderator', 'member', 'guest'] as const;
-type Dialog = 'leave' | 'transfer' | 'edit' | 'report';
+type OrganizationDialog = 'leave' | 'transfer' | 'edit' | 'report';
 
 export default function OrganizationDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation(['common', 'settings', 'tribes', 'errors']);
   const { scheme } = useTheme();
   const { session } = useAuth();
+  const onlineUsers = useOnlineUsers();
   const organizations = useOrganizations();
   const org = organizations.data?.find((item) => item.id === id);
   const member = org?.my_status === 'active';
@@ -45,8 +47,9 @@ export default function OrganizationDetail() {
   const setRole = useSetMemberRole(id);
   const decide = useDecideMember(id);
   const action = useOrganizationAction(id);
-  const [dialog, setDialog] = useState<Dialog>();
+  const [dialog, setDialog] = useState<OrganizationDialog>();
   const [successor, setSuccessor] = useState<string>();
+  const [successorSearch, setSuccessorSearch] = useState('');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [listed, setListed] = useState(false);
@@ -60,11 +63,14 @@ export default function OrganizationDetail() {
   const error = action.error ?? members.error ?? groups.error ?? setRole.error ?? decide.error ?? chatError;
   const active = members.data?.filter((person) => person.status === 'active') ?? [];
   const candidates = active.filter((person) => person.userId !== session?.user.id);
-  const canCreate = member && org.my_role !== 'guest';
+  const search = successorSearch.trim().toLocaleLowerCase();
+  const filteredCandidates = candidates.filter((person) => person.displayName.toLocaleLowerCase().includes(search));
+  const onlineCount = member && members.data ? active.filter((person) => onlineUsers.has(person.userId)).length : org?.online_count;
 
-  const open = (next: Dialog) => {
+  const open = (next: OrganizationDialog) => {
     action.reset();
     setSuccessor(undefined);
+    setSuccessorSearch('');
     setName(org?.name ?? '');
     setDescription(org?.description ?? '');
     setListed(org?.is_listed ?? false);
@@ -164,7 +170,6 @@ export default function OrganizationDetail() {
 
   return (
     <Screen
-      className={canCreate ? 'pb-16' : undefined}
       header={
         <SubHeader
           title={org?.name ?? t('common:nav.organizations')}
@@ -180,7 +185,6 @@ export default function OrganizationDetail() {
       }}
       footer={member ? (
         <View className="relative z-10 shrink-0">
-          {canCreate ? <FloatingAction href={{ pathname: '/tribes/new', params: { organizationId: id } }} label={t('tribes:addTitle')} /> : null}
           <BottomActionBar center={
             <Button variant="default" size="icon" className="rounded-full" aria-label={t('common:orgs.chat')}
               loading={chatBusy} onPress={() => void openChat()}>
@@ -219,7 +223,7 @@ export default function OrganizationDetail() {
             </View>
             <View className="gap-1">
               <Text variant="muted">{t('common:presence.online')}</Text>
-              <Text>{org.online_count}</Text>
+              <Text>{onlineCount}</Text>
             </View>
             {member && org.my_role ? (
               <View className="gap-1">
@@ -251,18 +255,18 @@ export default function OrganizationDetail() {
             <Text variant="h3">{t('common:orgs.members')}</Text>
             {active.map((person) => (
               <View key={person.userId} className="flex-row flex-wrap items-center gap-2 border-t border-border pt-3">
-                <UserAvatar path={person.avatarPath} userId={person.userId} name={person.displayName} size={36} />
+                <UserAvatar path={person.avatarPath} userId={person.userId} name={person.displayName} size={36} presenceSize={8} />
                 <Text className="min-w-24 flex-1" wrapLongWords>{person.displayName}</Text>
-                <Badge variant="secondary"><Text>{t(`settings:profile.roles.${person.role}`)}</Text></Badge>
-                {owner && person.role !== 'owner' ? <View className="min-w-32">
-                  <ChoiceDropdown label={t('common:orgs.changeRole')} value={person.role} required
+                {owner && person.role !== 'owner' ? <View className="ml-auto w-32">
+                  <ChoiceDropdown size="sm" triggerClassName="py-1" label={t('common:orgs.changeRole')} value={person.role} required
                     options={editableRoles.map((role) => ({ value: role, label: t(`settings:profile.roles.${role}`) }))}
                     onChange={(role) => { if (role && role !== person.role) setRole.mutate({ userId: person.userId, role: role as OrgRole }); }} />
-                </View> : null}
+                </View> : <Text variant="muted" className="ml-auto">{t(`settings:profile.roles.${person.role}`)}</Text>}
               </View>
             ))}
             {canApprove ? members.data?.filter((person) => person.status === 'pending').map((person) => (
               <View key={person.userId} className="flex-row flex-wrap items-center gap-2 border-t border-border pt-3">
+                <UserAvatar path={person.avatarPath} userId={person.userId} name={person.displayName} size={32} presenceSize={8} />
                 <Text className="flex-1">{person.displayName === '?' ? t('common:orgs.pending') : person.displayName}</Text>
                 <Button size="sm" variant="outline" disabled={decide.isPending} onPress={() => decide.mutate({ userId: person.userId, approve: false })}><Text>{t('common:orgs.reject')}</Text></Button>
                 <Button size="sm" disabled={decide.isPending} onPress={() => decide.mutate({ userId: person.userId, approve: true })}><Text>{t('common:orgs.approve')}</Text></Button>
@@ -278,28 +282,59 @@ export default function OrganizationDetail() {
         ) : null}
       </>}
       {!!error && !dialog ? <Text role="alert" className="text-destructive">{t(errorMessageKey(error))}</Text> : null}
-      {dialog && dialog !== 'edit' ? (
+      {dialog === 'transfer' ? (
+        <Dialog
+          title={t('common:orgs.transfer')}
+          closeLabel={t('common:actions.cancel')}
+          onClose={() => { if (!action.isPending) setDialog(undefined); }}
+          contentClassName="gap-3 p-4"
+          footer={<>
+            <Button variant="outline" disabled={action.isPending} onPress={() => setDialog(undefined)}><Text>{t('common:actions.cancel')}</Text></Button>
+            <Button variant="destructiveOutline" disabled={!candidates.some((person) => person.userId === successor)}
+              loading={action.isPending} onPress={() => void submit()}><Text>{t('common:actions.confirm')}</Text></Button>
+          </>}
+        >
+          <Text variant="muted">{t(candidates.length ? 'common:orgs.transferHelp' : 'common:orgs.noSuccessor')}</Text>
+          <View className="gap-2">
+            <Text variant="label" nativeID="successor-search-label">{t('common:orgs.searchMembers')}</Text>
+            <Input aria-labelledby="successor-search-label" accessibilityLabel={t('common:orgs.searchMembers')}
+              autoCapitalize="none" className={fieldFocus} value={successorSearch} onChangeText={setSuccessorSearch} />
+          </View>
+          <View className="overflow-hidden rounded-lg border border-border">
+            <ScrollView nestedScrollEnabled className="h-60" keyboardShouldPersistTaps="handled">
+              <View role="radiogroup" aria-label={t('common:orgs.transfer')}>
+                {filteredCandidates.map((person) => {
+                  const selected = successor === person.userId;
+                  return (
+                    <Pressable key={person.userId} role="radio" accessibilityState={{ checked: selected }}
+                      disabled={action.isPending} onPress={() => setSuccessor(person.userId)}
+                      className={`h-12 flex-row items-center gap-3 pl-3 pr-5 active:bg-muted web:hover:bg-muted web:focus-visible:ring-2 web:focus-visible:ring-inset web:focus-visible:ring-ring ${selected ? 'bg-feature' : ''}`}>
+                      <UserAvatar path={person.avatarPath} userId={person.userId} name={person.displayName} size={32} presenceSize={8} />
+                      <Text numberOfLines={1} className="min-w-0 flex-1">{person.displayName}</Text>
+                      <View aria-hidden className={`h-5 w-5 items-center justify-center rounded-full border ${selected ? 'border-primary' : 'border-muted-foreground'}`}>
+                        {selected ? <View className="h-2.5 w-2.5 rounded-full bg-primary" /> : null}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+                {!filteredCandidates.length ? <Text variant="muted" className="px-3 py-2">{t('common:orgs.noMatchingMembers')}</Text> : null}
+              </View>
+            </ScrollView>
+          </View>
+          {action.error ? <Text role="alert" className="text-destructive">{t(errorMessageKey(action.error))}</Text> : null}
+        </Dialog>
+      ) : dialog && dialog !== 'edit' ? (
         <Modal transparent visible onRequestClose={() => setDialog(undefined)}>
           <View className="flex-1 justify-center bg-black/50 p-5" accessibilityViewIsModal>
             <Card className="max-h-[85%] w-full max-w-md self-center">
               <Text variant="h3">{t(`common:orgs.${dialog}`)}</Text>
               <ScrollView className="shrink" contentContainerClassName="gap-3" keyboardShouldPersistTaps="handled">
-                {dialog === 'transfer' ? <>
-                  <Text variant="muted">{t(candidates.length ? 'common:orgs.transferHelp' : 'common:orgs.noSuccessor')}</Text>
-                  {candidates.map((person) => (
-                    <Pressable key={person.userId} role="radio" accessibilityState={{ checked: successor === person.userId }}
-                      onPress={() => setSuccessor(person.userId)} className="min-h-touch flex-row items-center gap-3 rounded-lg border border-border px-3">
-                      <Text className="flex-1">{person.displayName}</Text>
-                      <Text aria-hidden>{successor === person.userId ? '◉' : '○'}</Text>
-                    </Pressable>
-                  ))}
-                </> : null}
                 {dialog === 'report' ? <Input aria-label={t('common:orgs.reason')} placeholder={t('common:orgs.reason')} value={reason} multiline maxLength={500} onChangeText={setReason} /> : null}
                 {action.error || logoError ? <Text role="alert" className="text-destructive">{t(errorMessageKey(action.error ?? logoError))}</Text> : null}
               </ScrollView>
               <View className="flex-row justify-end gap-2">
                 <Button variant="outline" disabled={action.isPending || savingLogo} onPress={() => setDialog(undefined)}><Text>{t('common:orgs.cancel')}</Text></Button>
-                <Button loading={action.isPending || savingLogo} disabled={(dialog === 'transfer' && !successor) || (dialog === 'report' && !reason.trim())} onPress={() => void submit()}><Text>{t('common:orgs.confirm')}</Text></Button>
+                <Button loading={action.isPending || savingLogo} disabled={dialog === 'report' && !reason.trim()} onPress={() => void submit()}><Text>{t('common:orgs.confirm')}</Text></Button>
               </View>
             </Card>
           </View>

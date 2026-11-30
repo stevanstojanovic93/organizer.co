@@ -17,6 +17,7 @@ import { ReportForm, ReportablePerson } from '@/components/report-form';
 import { Screen } from '@/components/screen';
 import { CoverImage } from '@/components/cover-image';
 import { SubjectThumbnail } from '@/components/subject-thumbnail';
+import { UserAvatar } from '@/components/user-avatar';
 import { TribeForm } from '@/components/tribe-form';
 import { useFeed } from '@/lib/activities';
 import { useReport } from '@/lib/admin';
@@ -299,6 +300,7 @@ function Requests({ tribeId, requests }: { tribeId: string; requests: TribeMembe
         {requests.map((r) => (
           <View key={r.userId} className="gap-1">
             <View className="flex-row items-center gap-2">
+              <UserAvatar userId={r.userId} path={r.avatarPath} name={r.displayName} size={32} presenceSize={8} />
               <Text wrapLongWords className="flex-1">{r.displayName}</Text>
               <Button size="sm" onPress={() => decide.mutate({ userId: r.userId, accept: true })}>
                 <Text>{t('tribes:accept')}</Text>
@@ -370,6 +372,7 @@ function Members({
                   <ReportablePerson
                     userId={m.userId}
                     displayName={m.displayName}
+                    avatarPath={m.avatarPath}
                     {...reportPerson}
                     nameAccessory={m.role !== 'member' ? (
                       <Badge variant="secondary" className="self-center">

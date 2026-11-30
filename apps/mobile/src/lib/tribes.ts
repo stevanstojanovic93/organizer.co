@@ -3,7 +3,7 @@ import { randomUUID } from 'expo-crypto';
 
 import type { Enums, Tables } from '@organizer/schemas';
 import { coverPath, type CoverInput } from '@/lib/cover-images';
-import { profileNames } from '@/lib/org';
+import { profileSummaries } from '@/lib/org';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 
@@ -66,6 +66,7 @@ export function useTribes(orgId: string | undefined, organizationOnly = false) {
 export interface TribeMember {
   userId: string;
   displayName: string;
+  avatarPath: string | null;
   role: TribeRole;
   status: TribeMemberStatus;
   message: string | null;
@@ -95,7 +96,7 @@ export function useTribe(id: string | undefined) {
         ok(supabase.from('tribe_members').select('user_id, role, status, message').eq('tribe_id', id!)).then((r) => r ?? []),
         ok(supabase.from('conversations').select('id').eq('kind', 'tribe').eq('subject_id', id!).maybeSingle()),
       ]);
-      const names = await profileNames(members.map((m) => m.user_id));
+      const profiles = await profileSummaries(members.map((m) => m.user_id));
       const order: Record<TribeRole, number> = {
         leader: 0,
         moderator: 1,
@@ -107,7 +108,8 @@ export function useTribe(id: string | undefined) {
           role: m.role,
           status: m.status,
           message: m.message,
-          displayName: names.get(m.user_id) ?? '?',
+          displayName: profiles.get(m.user_id)?.display_name ?? '?',
+          avatarPath: profiles.get(m.user_id)?.avatar_path ?? null,
         }))
         .sort((a, b) => order[a.role] - order[b.role] || a.displayName.localeCompare(b.displayName));
       const mine = list.find((m) => m.userId === me);

@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
-import { File } from 'expo-file-system';
 import type { ImagePickerAsset } from 'expo-image-picker';
 
 import { supabase } from '@/lib/supabase';
+import { pickedImageSource, prepareUploadImage } from '@/lib/upload-image';
 import { useAuth } from '@/providers/auth-provider';
 
 async function ok<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<T> {
@@ -59,20 +59,7 @@ export function useUpdateProfile(orgId: string | undefined) {
   });
 }
 
-export const maxImageBytes = 2 * 1024 * 1024;
 const avatarUrlLifetime = 60 * 60;
-
-export function imageFormat(buffer: ArrayBuffer) {
-  const header = new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 12));
-  if (header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff) return { extension: 'jpg', contentType: 'image/jpeg' };
-  if ([137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => header[index] === byte)) {
-    return { extension: 'png', contentType: 'image/png' };
-  }
-  if (String.fromCharCode(...header.slice(0, 4)) === 'RIFF' && String.fromCharCode(...header.slice(8)) === 'WEBP') {
-    return { extension: 'webp', contentType: 'image/webp' };
-  }
-  throw new Error('avatar_format');
-}
 
 export function useAvatarUrl(path: string | null) {
   const { session } = useAuth();
@@ -100,10 +87,7 @@ export function useUpdateAvatar() {
       const storage = supabase.storage.from('avatars');
       let newPath: string | null = null;
       if (asset) {
-        if ((asset.fileSize ?? asset.file?.size ?? 0) > maxImageBytes) throw new Error('avatar_size');
-        const bytes = await (asset.file ?? new File(asset.uri)).arrayBuffer();
-        if (bytes.byteLength > maxImageBytes) throw new Error('avatar_size');
-        const { extension, contentType } = imageFormat(bytes);
+        const { bytes, extension, contentType } = await prepareUploadImage(pickedImageSource(asset));
         newPath = `${me}/${randomUUID()}.${extension}`;
         await ok(storage.upload(newPath, bytes, { contentType }));
       }

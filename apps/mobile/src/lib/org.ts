@@ -98,6 +98,7 @@ export function useCreateOrganization() {
 export interface Member {
   userId: string;
   displayName: string;
+  avatarPath: string | null;
   department: string | null;
   officeId: string | null;
 }
@@ -114,9 +115,15 @@ export function useOrgMembers(orgId: string | undefined) {
         .eq('organization_id', orgId!)
         .eq('status', 'active');
       if (error) throw error;
-      const names = await profileNames(members.map((m) => m.user_id));
+      const profiles = await profileSummaries(members.map((m) => m.user_id));
       return members
-        .map((m) => ({ userId: m.user_id, department: m.department, officeId: m.office_id, displayName: names.get(m.user_id) ?? '?' }))
+        .map((m) => ({
+          userId: m.user_id,
+          department: m.department,
+          officeId: m.office_id,
+          displayName: profiles.get(m.user_id)?.display_name ?? '?',
+          avatarPath: profiles.get(m.user_id)?.avatar_path ?? null,
+        }))
         .sort((a, b) => a.displayName.localeCompare(b.displayName));
     },
   });

@@ -16,13 +16,14 @@ export function ChoiceDropdown<T extends ChoiceValue>(props: Selection<T> & {
   label: string;
   fitContent?: boolean;
   triggerClassName?: string;
+  size?: 'sm';
   options: { value: T; label: string }[];
   emptyLabel?: string;
   placeholder?: string;
   loading?: boolean;
   errorMessage?: string;
 }) {
-  const { label, options, emptyLabel, placeholder, loading, errorMessage, fitContent, triggerClassName } = props;
+  const { label, options, emptyLabel, placeholder, loading, errorMessage, fitContent, triggerClassName, size } = props;
   const { t } = useTranslation('common');
   const isSelected = (value: T) => props.multiple ? props.value.includes(value) : props.value === value;
   const summary = options.filter(({ value }) => isSelected(value)).map((option) => option.label).join(', ') || placeholder || label;
@@ -32,6 +33,7 @@ export function ChoiceDropdown<T extends ChoiceValue>(props: Selection<T> & {
     <AnchoredMenu fitContent={fitContent} renderTrigger={({ open, onPress }) => (
       <Button
         variant="outline"
+        size={size}
         className={cn("h-auto min-h-11 justify-between py-2", triggerClassName)}
         aria-label={summary === label ? label : `${label}: ${summary}`}
         aria-expanded={open}

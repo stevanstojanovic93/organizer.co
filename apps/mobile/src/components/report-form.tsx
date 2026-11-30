@@ -3,11 +3,13 @@ import { KeyboardAvoidingView, Modal, Platform, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Button, cn, Input, Text } from '@organizer/ui';
+import { UserAvatar } from '@/components/user-avatar';
 import { errorMessageKey } from '@/lib/errors';
 
 export function ReportablePerson({
   userId,
   displayName,
+  avatarPath = null,
   nameAccessory,
   currentUserId,
   selectedUserId,
@@ -20,6 +22,7 @@ export function ReportablePerson({
 }: {
   userId: string;
   displayName: string;
+  avatarPath?: string | null;
   nameAccessory?: ReactNode;
   currentUserId?: string;
   selectedUserId?: string | null;
@@ -36,7 +39,10 @@ export function ReportablePerson({
   return (
     <View className="flex-1 gap-1">
       <View className="min-h-touch flex-row flex-wrap content-center items-center gap-2">
-        <Text wrapLongWords className={cn('min-w-0 grow', nameAccessory ? 'basis-14' : 'basis-32')}>{displayName}</Text>
+        <View className={cn('min-w-0 grow flex-row items-center gap-2', nameAccessory ? 'basis-24' : 'basis-36')}>
+          <UserAvatar userId={userId} path={avatarPath} name={displayName} size={32} presenceSize={8} />
+          <Text wrapLongWords className="min-w-0 flex-1">{displayName}</Text>
+        </View>
         {nameAccessory}
         {reportable && selectedUserId !== userId ? (
           <Button size="sm" variant="ghost" onPress={() => onSelect(userId)}>

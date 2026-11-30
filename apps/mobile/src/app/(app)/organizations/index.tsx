@@ -7,12 +7,13 @@ import { MainScreen } from '@/components/main-screen';
 import { CoverImage } from '@/components/cover-image';
 import { SubjectThumbnail } from '@/components/subject-thumbnail';
 import { CreateOrganizationCard } from '@/components/onboarding';
-import { useOrganizations } from '@/lib/organizations';
+import { useOrganizationOnlineCounts, useOrganizations } from '@/lib/organizations';
 import { errorMessageKey } from '@/lib/errors';
 
 export default function Organizations() {
   const { t } = useTranslation(['common', 'errors']);
   const organizations = useOrganizations();
+  const onlineCounts = useOrganizationOnlineCounts(organizations.data);
 
   return (
     <MainScreen title={t('common:nav.organizations')} refreshing={organizations.isFetching} onRefresh={() => void organizations.refetch()}>
@@ -23,7 +24,8 @@ export default function Organizations() {
       {organizations.data?.map((org) => {
         const groups = t('common:orgs.groups', { count: org.group_count });
         const members = t('common:orgs.people', { count: org.member_count });
-        const online = t('common:orgs.online', { count: org.online_count });
+        const onlineCount = onlineCounts.get(org.id) ?? org.online_count;
+        const online = t('common:orgs.online', { count: onlineCount });
 
         return (
           <Link key={org.id} href={{ pathname: '/organizations/[id]', params: { id: org.id } }} asChild>
@@ -41,7 +43,7 @@ export default function Organizations() {
                   <Text variant="small">{groups}</Text>
                   <Text variant="small">{members}</Text>
                   <View className="flex-row items-center gap-1.5">
-                    <View aria-hidden className={`h-2 w-2 rounded-full ${org.online_count > 0 ? 'bg-green-500' : 'bg-muted-foreground'}`} />
+                    <View aria-hidden className={`h-2 w-2 rounded-full ${onlineCount > 0 ? 'bg-green-500' : 'bg-muted-foreground'}`} />
                     <Text variant="small">{online}</Text>
                   </View>
                 </View>

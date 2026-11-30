@@ -143,6 +143,27 @@ export function useConversation(kind: ConversationKind, subjectId: string | unde
   });
 }
 
+export function useChatSubject(kind: ConversationKind, id: string | undefined) {
+  return useQuery({
+    queryKey: ['chat-subject', kind, id],
+    enabled: !!id,
+    staleTime: 30_000,
+    queryFn: async () => {
+      if (!id) return null;
+      if (kind === 'organization') {
+        const row = await ok(supabase.from('organizations').select('name, logo_path').eq('id', id).maybeSingle());
+        return row ? { title: row.name, coverPath: row.logo_path, groupName: undefined } : null;
+      }
+      if (kind === 'tribe') {
+        const row = await ok(supabase.from('tribes').select('name, cover_path').eq('id', id).maybeSingle());
+        return row ? { title: row.name, coverPath: row.cover_path, groupName: undefined } : null;
+      }
+      const row = await ok(supabase.from('activities').select('title, cover_path, tribes(name)').eq('id', id).maybeSingle());
+      return row ? { title: row.title, coverPath: row.cover_path, groupName: row.tribes?.name } : null;
+    },
+  });
+}
+
 /** The latest 200 messages, oldest first, kept live with Realtime. */
 export function useMessages(conversationId: string | undefined) {
   const qc = useQueryClient();
@@ -151,6 +172,21 @@ export function useMessages(conversationId: string | undefined) {
 
   useFocusEffect(useCallback(() => {
     if (!conversationId) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let messagesChanged = false;
+    let receiptsChanged = false;
+    const refresh = (messages: boolean, receipts: boolean) => {
+      messagesChanged ||= messages;
+      receiptsChanged ||= receipts;
+      if (timer !== undefined) return;
+      timer = setTimeout(() => {
+        timer = undefined;
+        if (messagesChanged) void qc.invalidateQueries({ queryKey: ['messages', conversationId] });
+        if (receiptsChanged) void qc.invalidateQueries({ queryKey: ['chat-read-receipts', conversationId] });
+        messagesChanged = false;
+        receiptsChanged = false;
+      }, 120);
+    };
     const channel = supabase
       .channel(`messages:${conversationId}:${randomUUID()}`)
       .on(
@@ -161,21 +197,19 @@ export function useMessages(conversationId: string | undefined) {
           table: 'messages',
           filter: `conversation_id=eq.${conversationId}`,
         },
-        () => {
-          void qc.invalidateQueries({ queryKey: ['messages', conversationId] });
-        },
+        () => refresh(true, false),
       )
       .on(
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'conversation_members', filter: `conversation_id=eq.${conversationId}` },
-        () => void qc.invalidateQueries({ queryKey: ['chat-read-receipts', conversationId] }),
+        () => refresh(false, true),
       )
       .subscribe((status) => {
         if (status !== 'SUBSCRIBED') return;
-        void qc.invalidateQueries({ queryKey: ['messages', conversationId] });
-        void qc.invalidateQueries({ queryKey: ['chat-read-receipts', conversationId] });
+        refresh(true, true);
       });
     return () => {
+      clearTimeout(timer);
       void supabase.removeChannel(channel);
     };
   }, [conversationId, qc]));
@@ -190,10 +224,15 @@ export function useMessages(conversationId: string | undefined) {
             .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(200),
         )) ?? [];
       const latest = rows[0];
-      const [profiles] = await Promise.all([
-        profileSummaries(rows.map((r) => r.author_id)),
-        acknowledgeDelivery(latest ? [latest.id] : []),
-      ]);
+      const authorIds = [...new Set(rows.map((row) => row.author_id))].sort();
+      const profiles = await qc.fetchQuery({
+        queryKey: ['chat-author-profiles', session?.user.id, authorIds],
+        staleTime: 60_000,
+        queryFn: () => profileSummaries(authorIds),
+      });
+      if (latest) void acknowledgeDelivery([latest.id]).catch(() => {
+        // A delivery receipt can be retried on the next message fetch.
+      });
       return rows.reverse().map(({ hidden_deleted_messages: hidden, ...message }) => ({
         ...message,
         authorName: profiles.get(message.author_id)?.display_name ?? '?',
@@ -284,16 +323,16 @@ function useChatMutation<TVars>(conversationId: string | undefined, fn: (vars: T
 
 export function useSendMessage(conversationId: string | undefined) {
   const { session } = useAuth();
-  return useChatMutation(conversationId, async ({ body, replyTo, attachment }: {
+  return useChatMutation(conversationId, async ({ id, body, replyTo, attachment }: {
+    id: string;
     body: string;
     replyTo?: string;
     attachment?: ChatAttachment | null;
   }) => {
     const authorId = session!.user.id;
-    const id = randomUUID();
     const path = attachmentPath(authorId, conversationId!, id);
     const bucket = supabase.storage.from(chatAttachmentBucket);
-    const linkPreview = await fetchChatLinkPreview(body);
+    const messageBody = body.trim() || attachment?.name || '';
     if (attachment) {
       await ok(bucket.upload(path, attachment.bytes, { contentType: attachment.type, cacheControl: '0' }));
     }
@@ -301,20 +340,29 @@ export function useSendMessage(conversationId: string | undefined) {
       id,
       conversation_id: conversationId!,
       author_id: authorId,
-      body: body.trim() || attachment?.name || '',
+      body: messageBody,
       reply_to_id: replyTo ?? null,
       attachment_name: attachment?.name ?? null,
       attachment_type: attachment?.type ?? null,
-      link_preview: linkPreview,
     });
     if (error) {
-      if (attachment) {
-        const existing = await supabase.from('messages').select('id').eq('id', id).maybeSingle();
-        if (existing.data) return;
+      if (!attachment) throw error;
+      const existing = await supabase.from('messages').select('id').eq('id', id).maybeSingle();
+      if (!existing.data) {
         if (!existing.error) await bucket.remove([path]);
+        throw error;
       }
-      throw error;
     }
+
+    // A preview may arrive after the message, but must never replace an edited preview.
+    void fetchChatLinkPreview(body).then(async (preview) => {
+      if (!preview) return;
+      await supabase.from('messages').update({ link_preview: preview })
+        .eq('id', id).eq('author_id', authorId).eq('body', messageBody)
+        .is('deleted_at', null).is('edited_at', null).is('link_preview', null);
+    }).catch(() => {
+      // The message is already published. Preview enrichment is optional.
+    });
   });
 }
 

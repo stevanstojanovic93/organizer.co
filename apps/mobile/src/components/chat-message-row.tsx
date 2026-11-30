@@ -1,5 +1,5 @@
 import { memo, type ReactNode } from 'react';
-import { View, type ViewProps } from 'react-native';
+import { View } from 'react-native';
 import type { TFunction } from 'i18next';
 import { Check, CheckCheck } from 'lucide-react-native';
 
@@ -24,7 +24,6 @@ type MessageRowProps = {
   onReply: (message: ChatMessage) => void;
   onDelete: (id: string) => void;
   onHide: (id: string) => void;
-  onLayout?: ViewProps['onLayout'];
   children?: ReactNode;
 };
 
@@ -42,7 +41,6 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   onReply,
   onDelete,
   onHide,
-  onLayout,
   children,
 }: MessageRowProps) {
   const deleted = !!message.deleted_at;
@@ -97,7 +95,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
           </Text>
         </View>
       ) : null}
-      <View onLayout={onLayout} className={cn('w-full min-w-0 gap-1', mine ? 'items-end' : 'items-start')}>
+      <View className={cn('w-full min-w-0 gap-1', mine ? 'items-end' : 'items-start')}>
         <View className="max-w-full flex-row items-center gap-1.5">
           <UserAvatar userId={message.author_id} path={message.authorAvatarPath} size={28} presenceSize={7} label={message.authorName} />
           {!mine ? <Text variant="muted" className="min-w-0 shrink text-xs" wrapLongWords>{message.authorName}</Text> : null}

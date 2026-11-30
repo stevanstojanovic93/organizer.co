@@ -9,8 +9,8 @@ export function BottomActionBar({ children, feedback, leading, center }: { child
   const actions = Children.toArray(children);
 
   return (
-    <View className="shrink-0 bg-background px-5 pt-3 web:bg-gradient-to-t web:from-accent web:to-background sm:px-8" style={{ paddingBottom: bottom + 16 }}>
-      <GlassSurface className="w-full max-w-[38rem] self-center gap-3 p-3">
+    <View className="shrink-0 bg-background px-5 pt-3 web:bg-gradient-to-t web:from-accent web:to-background web:dark:from-zinc-950/80 sm:px-8" style={{ paddingBottom: bottom + 16 }}>
+      <GlassSurface className="w-full max-w-[38rem] self-center gap-3 p-3 dark:bg-zinc-900 web:dark:bg-zinc-900/95">
         {feedback}
         {center ? (
           <View className="flex-row items-center gap-2">

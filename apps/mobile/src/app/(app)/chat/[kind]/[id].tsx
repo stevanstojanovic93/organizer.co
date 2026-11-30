@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, type ViewProps } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, type ListRenderItem, type ViewProps } from 'react-native';
+import { randomUUID } from 'expo-crypto';
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,13 +14,12 @@ import { LoadingScreen } from '@/components/loading-screen';
 import { PushChatOffer } from '@/components/push-settings';
 import { SubHeader } from '@/components/main-screen';
 import { ScreenHeader } from '@/components/screen';
-import { useOrganizations } from '@/lib/organizations';
 import { SubjectThumbnail } from '@/components/subject-thumbnail';
 import { ReportForm } from '@/components/report-form';
 import { pickChatDocument, pickChatPhoto, type ChatAttachment } from '@/lib/chat-attachments';
-import { useActivity } from '@/lib/activities';
 import {
   useConversation,
+  useChatSubject,
   useChatView,
   useDeleteMessage,
   useEditMessage,
@@ -33,7 +33,6 @@ import {
 } from '@/lib/chat';
 import { errorMessageKey } from '@/lib/errors';
 import { localCalendarDay } from '@/lib/format';
-import { useTribe } from '@/lib/tribes';
 import { useReport } from '@/lib/admin';
 import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
@@ -65,6 +64,16 @@ function resizeWebComposer(textarea: HTMLTextAreaElement) {
   textarea.style.overflowY = height > composerMaxHeight ? 'auto' : 'hidden';
 }
 
+type ChatRow = {
+  message: ChatMessage;
+  parent?: ChatMessage;
+  createdAt: number;
+  dayStart?: Date;
+};
+
+const messageKey = (row: ChatRow) => row.message.id;
+const messageSpacing = () => <View className="h-5" />;
+
 export default function ChatScreen() {
   const { kind, id } = useLocalSearchParams<{ kind: ConversationKind; id: string }>();
   const { t } = useTranslation(['chat', 'common', 'errors']);
@@ -72,7 +81,7 @@ export default function ChatScreen() {
   const { session } = useAuth();
   const me = session?.user.id;
   const conversation = useConversation(kind, id);
-  const organizations = useOrganizations();
+  const subject = useChatSubject(kind, id);
   const conversationId = conversation.data?.id;
   const organizationId = conversation.data?.organization_id;
   const messages = useMessages(conversationId);
@@ -85,9 +94,6 @@ export default function ChatScreen() {
   const hide = useHideDeletedMessage(conversationId);
   const report = useReportMessage();
   const userReport = useReport();
-  const activity = useActivity(kind === 'activity' ? id : undefined);
-  const groupId = activity.data?.activity.tribe_id;
-  const tribe = useTribe(kind === 'tribe' ? id : groupId ?? undefined);
   useChatView(conversationId, messages.data?.at(-1)?.id);
 
   const [text, setText] = useState('');
@@ -104,7 +110,8 @@ export default function ChatScreen() {
   const [reporting, setReporting] = useState<ChatMessage | null>(null);
   const [reportingMessageId, setReportingMessageId] = useState<string | null>(null);
   const [reason, setReason] = useState('');
-  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scroll = useRef<FlatList<ChatRow>>(null);
+  const nearLatest = useRef(true);
   const composer = useRef<ComponentRef<typeof TextInput>>(null);
 
   useLayoutEffect(() => {
@@ -142,7 +149,7 @@ export default function ChatScreen() {
   const { rows, byId } = useMemo(() => {
     const all = messages.data ?? [];
     const byId = new Map(all.map((message) => [message.id, message]));
-    const rows = [];
+    const rows: ChatRow[] = [];
     let previousDay: number | undefined;
 
     for (const message of all) {
@@ -159,24 +166,28 @@ export default function ChatScreen() {
       });
     }
 
-    return { rows, byId };
+    return { rows: rows.reverse(), byId };
   }, [messages.data]);
   const today = localCalendarDay(new Date());
-  const latestVisibleMessageId = rows.at(-1)?.message.id;
+  const latestVisibleMessageId = rows[0]?.message.id;
   const scrollToLatest = useCallback(() => {
-    scroll.current?.scrollToEnd({ animated: false });
+    nearLatest.current = true;
+    scroll.current?.scrollToOffset({ offset: 0, animated: false });
   }, []);
 
   useEffect(() => {
-    if (!latestVisibleMessageId) return;
-    const frame = requestAnimationFrame(scrollToLatest);
+    nearLatest.current = true;
+  }, [conversationId]);
+
+  useEffect(() => {
+    if (!latestVisibleMessageId || !nearLatest.current) return;
+    const frame = requestAnimationFrame(() => {
+      if (nearLatest.current) scrollToLatest();
+    });
     return () => cancelAnimationFrame(frame);
   }, [latestVisibleMessageId, scrollToLatest]);
 
-  const groupName = tribe.data?.tribe.name;
-  const org = organizations.data?.find((row) => row.id === id);
-  const title = kind === 'organization' ? org?.name : kind === 'tribe' ? groupName : activity.data?.activity.title;
-  const coverPath = kind === 'organization' ? org?.logo_path : kind === 'tribe' ? tribe.data?.tribe.cover_path : activity.data?.activity.cover_path;
+  const { title, coverPath, groupName } = subject.data ?? {};
   const subtitle = kind === 'activity' && groupName
     ? t('chat:activityInGroup', { group: groupName })
     : undefined;
@@ -184,6 +195,8 @@ export default function ChatScreen() {
   const deliveredThrough = receipts.data?.delivered ? Date.parse(receipts.data.delivered) : -Infinity;
 
   const isSubmitting = send.isPending || edit.isPending;
+  const sending = send.isPending ? send.variables : undefined;
+  const pendingAttachment = sending?.attachment && !byId.has(sending.id) ? sending : undefined;
   const canSubmit = !!text.trim() || (!editing && !!attachment);
   const chooseAttachment = async (pick: () => Promise<ChatAttachment | null>) => {
     setComposerPanel(null);
@@ -207,13 +220,14 @@ export default function ChatScreen() {
       setText((draft) => draft === originalText ? '' : draft);
       setEditing(null);
       setReplyTo(null);
-      setAttachment(null);
+      setAttachment((current) => current === attachment ? null : current);
       setAttachmentError(false);
     };
     if (editing) {
       edit.mutate({ id: editing.id, body }, { onSuccess: clear });
     } else {
-      send.mutate({ body, replyTo: replyTo?.id, attachment }, { onSuccess: clear });
+      if (attachment) scrollToLatest();
+      send.mutate({ id: randomUUID(), body, replyTo: replyTo?.id, attachment }, { onSuccess: () => { clear(); scrollToLatest(); } });
     }
     setComposerPanel(null);
   };
@@ -247,6 +261,67 @@ export default function ChatScreen() {
 
   const selectedMessage = messageMenuId ? byId.get(messageMenuId) : undefined;
   const messageMenu = selectedMessage?.deleted_at ? undefined : selectedMessage;
+  const renderMessage = useCallback<ListRenderItem<ChatRow>>(({ item: { message, parent, createdAt, dayStart } }) => {
+    const mine = message.author_id === me;
+    const status = mine && createdAt <= seenThrough ? 'read'
+      : mine && createdAt <= deliveredThrough ? 'delivered' : 'sent';
+
+    return (
+      <ChatMessageRow
+        message={message}
+        parent={parent}
+        dayStart={dayStart}
+        today={today}
+        mine={mine}
+        scheme={scheme}
+        t={t}
+        status={status}
+        busy={message.deleted_at ? hide.isPending : mine && del.isPending}
+        onOpenMenu={openMessageMenu}
+        onReply={replyToMessage}
+        onDelete={deleteFromChat}
+        onHide={hide.mutate}
+      >
+        {reporting?.id === message.id ? (
+          report.isSuccess ? (
+            <Text variant="muted">{t('common:report.sent')}</Text>
+          ) : (
+            <View className="w-72 gap-2">
+              <Input value={reason} onChangeText={setReason} placeholder={t('chat:reportReason')} aria-label={t('chat:reportReason')} maxLength={500} />
+              <View className="flex-row gap-2">
+                <Button size="sm" className="flex-1" disabled={!reason.trim()} loading={report.isPending} onPress={() => report.mutate({ message, reason })}>
+                  <Text>{t('common:report.send')}</Text>
+                </Button>
+                <Button size="sm" variant="outline" className="flex-1" onPress={() => setReporting(null)}>
+                  <Text>{t('common:actions.cancel')}</Text>
+                </Button>
+              </View>
+            </View>
+          )
+        ) : reportingMessageId === message.id && organizationId ? (
+          <ReportForm
+            label={t('common:report.person')}
+            loading={userReport.isPending}
+            error={userReport.error}
+            done={userReport.isSuccess}
+            onCancel={() => setReportingMessageId(null)}
+            onSubmit={(reason) =>
+              userReport.mutate({
+                orgId: organizationId,
+                subjectType: 'user',
+                subjectId: message.author_id,
+                reason,
+              })
+            }
+          />
+        ) : null}
+      </ChatMessageRow>
+    );
+  }, [me, seenThrough, deliveredThrough, today, scheme, t, hide.isPending, hide.mutate,
+    del.isPending, openMessageMenu, replyToMessage, deleteFromChat, reporting, report.isSuccess,
+    report.isPending, report.mutate, reason, reportingMessageId, organizationId,
+    userReport.isPending, userReport.error, userReport.isSuccess, userReport.mutate]);
+
   return (
     <SafeAreaView className="min-h-0 flex-1 bg-background web:overflow-hidden">
       <ScreenHeader className="pb-5">
@@ -267,79 +342,41 @@ export default function ChatScreen() {
           <>
             <PushChatOffer />
             <View className="relative z-10 min-h-0 flex-1 overflow-hidden">
-              <ScrollView
+              <FlatList
+                key={conversationId}
                 ref={scroll}
+                inverted
+                data={rows}
+                renderItem={renderMessage}
+                keyExtractor={messageKey}
+                ItemSeparatorComponent={messageSpacing}
+                initialNumToRender={16}
+                maxToRenderPerBatch={12}
+                windowSize={7}
+                maintainVisibleContentPosition={isWeb ? undefined : { minIndexForVisible: 0 }}
                 className="min-h-0 flex-1 web:overscroll-none"
+                contentContainerClassName="w-full max-w-2xl self-center px-5 py-5 sm:px-8"
                 keyboardShouldPersistTaps="always"
                 keyboardDismissMode="none"
                 onTouchStart={composerPanel ? () => setComposerPanel(null) : undefined}
                 onPointerDown={isWeb && composerPanel ? () => setComposerPanel(null) : undefined}
-                onLayout={scrollToLatest}
-                contentContainerClassName="w-full max-w-2xl self-center gap-5 px-5 py-5 sm:px-8"
-              >
-                {messages.error ? (
+                onScroll={({ nativeEvent }) => { nearLatest.current = nativeEvent.contentOffset.y <= 80; }}
+                scrollEventThrottle={16}
+                ListHeaderComponent={pendingAttachment ? (
+                  <View accessibilityLiveRegion="polite" className="mb-5 max-w-[85%] self-end gap-1 rounded-xl border border-border bg-card px-3 py-2">
+                    {pendingAttachment.body ? <Text wrapLongWords>{pendingAttachment.body}</Text> : null}
+                    <View className="flex-row items-center gap-2">
+                      <Paperclip size={18} color={palette[scheme].foreground} />
+                      <Text className="min-w-0 shrink" wrapLongWords>{pendingAttachment.attachment?.name}</Text>
+                    </View>
+                    <Text variant="muted">{t('chat:sendingAttachment')}</Text>
+                  </View>
+                ) : undefined}
+                ListEmptyComponent={!messages.error && !pendingAttachment ? <Text variant="muted">{t('chat:empty')}</Text> : undefined}
+                ListFooterComponent={messages.error ? (
                   <Text role="alert" className="text-destructive">{t(errorMessageKey(messages.error))}</Text>
-                ) : rows.length === 0 ? <Text variant="muted">{t('chat:empty')}</Text> : null}
-                {rows.map(({ message, parent, createdAt, dayStart }) => {
-                  const mine = message.author_id === me;
-                  const status = mine && createdAt <= seenThrough ? 'read'
-                    : mine && createdAt <= deliveredThrough ? 'delivered' : 'sent';
-
-                  return (
-                    <ChatMessageRow
-                      key={message.id}
-                      message={message}
-                      parent={parent}
-                      dayStart={dayStart}
-                      today={today}
-                      mine={mine}
-                      scheme={scheme}
-                      t={t}
-                      status={status}
-                      busy={message.deleted_at ? hide.isPending : mine && del.isPending}
-                      onOpenMenu={openMessageMenu}
-                      onReply={replyToMessage}
-                      onDelete={deleteFromChat}
-                      onHide={hide.mutate}
-                      onLayout={message.id === latestVisibleMessageId ? scrollToLatest : undefined}
-                    >
-                      {reporting?.id === message.id ? (
-                        report.isSuccess ? (
-                          <Text variant="muted">{t('common:report.sent')}</Text>
-                        ) : (
-                          <View className="w-72 gap-2">
-                            <Input value={reason} onChangeText={setReason} placeholder={t('chat:reportReason')} aria-label={t('chat:reportReason')} maxLength={500} />
-                            <View className="flex-row gap-2">
-                              <Button size="sm" className="flex-1" disabled={!reason.trim()} loading={report.isPending} onPress={() => report.mutate({ message, reason })}>
-                                <Text>{t('common:report.send')}</Text>
-                              </Button>
-                              <Button size="sm" variant="outline" className="flex-1" onPress={() => setReporting(null)}>
-                                <Text>{t('common:actions.cancel')}</Text>
-                              </Button>
-                            </View>
-                          </View>
-                        )
-                      ) : reportingMessageId === message.id && organizationId ? (
-                        <ReportForm
-                          label={t('common:report.person')}
-                          loading={userReport.isPending}
-                          error={userReport.error}
-                          done={userReport.isSuccess}
-                          onCancel={() => setReportingMessageId(null)}
-                          onSubmit={(reason) =>
-                            userReport.mutate({
-                              orgId: organizationId,
-                              subjectType: 'user',
-                              subjectId: message.author_id,
-                              reason,
-                            })
-                          }
-                        />
-                      ) : null}
-                    </ChatMessageRow>
-                  );
-                })}
-              </ScrollView>
+                ) : undefined}
+              />
               {messageMenu ? (
                 <View className="absolute inset-0 z-20 items-center justify-center px-5">
                   <Pressable className="absolute inset-0 bg-black/20" accessible={false}
@@ -518,7 +555,7 @@ export default function ChatScreen() {
                     </Button>
                   </View>
                 ) : null}
-                {attachment && !editing ? (
+                {attachment && !editing && sending?.attachment !== attachment ? (
                   <View className="flex-row items-center gap-2">
                     <Text className="min-w-0 flex-1" numberOfLines={1}>{attachment.name}</Text>
                     <Button size="icon" variant="ghost" aria-label={t('chat:removeAttachment')} disabled={isSubmitting || picking}
@@ -555,14 +592,10 @@ export default function ChatScreen() {
                       setComposerHeight(Math.max(composerMinHeight, Math.min(nativeEvent.contentSize.height, composerMaxHeight)));
                     }}
                     value={text}
-                    onChangeText={(draft) => {
-                      setText(draft);
-                      scrollToLatest();
-                    }}
+                    onChangeText={setText}
                     onPressIn={() => setComposerPanel(null)}
                     onFocus={() => {
                       setComposerFocused(true);
-                      scrollToLatest();
                     }}
                     onBlur={() => setComposerFocused(false)}
                     placeholder={t('chat:placeholder')}

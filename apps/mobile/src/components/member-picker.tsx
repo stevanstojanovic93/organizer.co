@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Check } from 'lucide-react-native';
 
 import { cn, Input, palette, Text } from '@organizer/ui';
+import { UserAvatar } from '@/components/user-avatar';
 import type { Member } from '@/lib/org';
 import { useTheme } from '@/providers/theme-provider';
 
@@ -66,6 +67,7 @@ export function MemberPicker({
                 >
                   {checked ? <Check size={14} color={palette[scheme].primaryForeground} /> : null}
                 </View>
+                <UserAvatar userId={m.userId} path={m.avatarPath} name={m.displayName} size={32} presenceSize={8} />
                 <View className="min-w-0 flex-1">
                   <Text wrapLongWords>{m.displayName}</Text>
                   {secondary ? <Text variant="muted" wrapLongWords>{secondary}</Text> : null}

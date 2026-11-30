@@ -36,7 +36,7 @@ export function CoverPicker({ value, onChange, disabled }: {
     setSelecting(true);
     setError(false);
     try {
-      const result = await launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+      const result = await launchImageLibraryAsync({ mediaTypes: ['images'] });
       if (!result.canceled && result.assets[0]) onChange(result.assets[0]);
     } catch {
       setError(true);

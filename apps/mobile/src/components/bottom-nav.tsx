@@ -26,8 +26,8 @@ export function BottomNav() {
   const insets = useSafeAreaInsets();
 
   return (
-    <View className="w-full shrink-0 items-center bg-background px-4 pt-3 web:bg-gradient-to-t web:from-accent web:to-background" style={{ paddingBottom: insets.bottom + 16 }}>
-      <GlassSurface role="navigation" className="w-full max-w-lg flex-row gap-1 rounded-full px-1.5 py-2">
+    <View className="w-full shrink-0 items-center bg-background px-4 pt-3 web:bg-gradient-to-t web:from-accent web:to-background web:dark:from-zinc-950/80" style={{ paddingBottom: insets.bottom + 16 }}>
+      <GlassSurface role="navigation" className="w-full max-w-lg flex-row gap-1 rounded-full px-1.5 py-2 dark:bg-zinc-900 web:dark:bg-zinc-900/95">
         {items.map((item) => {
           const active = item.match(pathname);
           const color = active ? palette[scheme].featureForeground : palette[scheme].mutedForeground;
@@ -43,7 +43,8 @@ export function BottomNav() {
               aria-label={unread > 0 ? `${label} (${badge})` : label}
               onPress={() => router.navigate(item.href)}
               className={cn(
-                "min-h-touch min-w-0 flex-1 items-center justify-center gap-0.5 rounded-full py-2 active:bg-muted web:focus-visible:ring-2 web:focus-visible:ring-ring",
+                "min-h-touch min-w-0 items-center justify-center gap-0.5 rounded-full px-1 py-2 active:bg-muted web:focus-visible:ring-2 web:focus-visible:ring-ring",
+                item.href === '/organizations' ? 'flex-[1.35]' : 'flex-1',
                 active && "bg-feature",
               )}
             >
@@ -57,7 +58,7 @@ export function BottomNav() {
               </View>
               <Text
                 numberOfLines={1}
-                className={cn('max-w-full text-center text-[11px] font-semibold sm:text-xs', active ? 'font-bold text-feature-foreground' : 'text-muted-foreground')}
+                className={cn('w-full min-w-0 text-center text-[11px] font-semibold sm:text-xs', active ? 'font-bold text-feature-foreground' : 'text-muted-foreground')}
               >
                 {label}
               </Text>

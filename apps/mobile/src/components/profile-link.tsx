@@ -24,7 +24,7 @@ export function HeaderAccountActions() {
 
   return (
     <View className="flex-row items-center gap-2">
-      <Button size="icon" variant={pathname === '/notifications' ? 'secondary' : 'ghost'} className="relative overflow-visible rounded-full"
+      {pathname !== '/notifications' ? <Button size="icon" variant="ghost" className="relative overflow-visible rounded-full"
         aria-label={unread ? `${t('nav.inbox')} (${unread})` : t('nav.inbox')}
         onPress={() => router.navigate('/notifications')}>
         <Bell size={21} color={palette[scheme].foreground} />
@@ -37,7 +37,7 @@ export function HeaderAccountActions() {
             </Text>
           </View>
         ) : null}
-      </Button>
+      </Button> : null}
       <ProfileMenu />
     </View>
   );
@@ -87,12 +87,12 @@ function ProfileMenu() {
           <UserAvatar userId={userId} path={profile.data?.profile?.avatar_path ?? null} name={profile.data?.profile?.display_name || session?.user.email} size={headerAvatarSize} presenceSize={10} />
         </Pressable>
       )}>
-        {(close) => <>
+        {(close) => <View className="gap-2 px-1 pb-2 pt-3">
           <Button variant="ghost" className="justify-start" onPress={() => { close(); router.push('/profile'); }}>
             <Text>{t('orgs.goToProfile')}</Text>
           </Button>
           {current ? <>
-            <Text variant="label" className="px-3 pb-1 pt-2 text-muted-foreground">{t('orgs.current')}</Text>
+            <View className="mx-2 border-t border-border" />
             {canSwitch ? <Pressable
               role="button"
               aria-haspopup="dialog"
@@ -103,16 +103,19 @@ function ProfileMenu() {
               <SubjectThumbnail kind="organization" coverPath={logos.get(current.id)} />
               <View className="min-w-0 flex-1 gap-0.5">
                 <Text className="font-semibold" wrapLongWords>{current.name}</Text>
-                <Text variant="muted" className="text-xs">{t('orgs.switchOrganization')}</Text>
+                <Text variant="muted" className="text-xs">{t('orgs.current')}</Text>
               </View>
             </Pressable> : (
               <View className="flex-row items-center gap-2 rounded-lg px-3 py-2">
                 <SubjectThumbnail kind="organization" coverPath={logos.get(current.id)} />
-                <Text className="min-w-0 flex-1 font-semibold" wrapLongWords>{current.name}</Text>
+                <View className="min-w-0 flex-1 gap-0.5">
+                  <Text className="font-semibold" wrapLongWords>{current.name}</Text>
+                  <Text variant="muted" className="text-xs">{t('orgs.current')}</Text>
+                </View>
               </View>
             )}
           </> : null}
-        </>}
+        </View>}
       </AnchoredMenu>
       {showOrganizations ? (
         <Dialog

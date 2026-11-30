@@ -16,6 +16,7 @@ import { SubHeader } from '@/components/main-screen';
 import { MemberSelectionMenu } from '@/components/member-selection-menu';
 import { ReportForm, ReportablePerson } from '@/components/report-form';
 import { Screen } from '@/components/screen';
+import { UserAvatar } from '@/components/user-avatar';
 import { SubjectThumbnail } from '@/components/subject-thumbnail';
 import {
   useActivity,
@@ -232,6 +233,7 @@ export default function ActivityScreen() {
             <CardRows>
               {requested.map((p) => (
                 <View key={p.userId} className="flex-row flex-wrap items-center gap-2">
+                  <UserAvatar userId={p.userId} path={p.avatarPath} name={p.displayName} size={32} presenceSize={8} />
                   <Text wrapLongWords className="min-w-0 grow basis-32">{p.displayName}</Text>
                   <Button size="sm" onPress={() => decide.mutate({ userId: p.userId, accept: true })}>
                     <Text>{t('activities:detail.accept')}</Text>
@@ -282,7 +284,7 @@ function PeopleList({
   reportPerson,
 }: {
   title?: string;
-  people: { userId: string; displayName: string }[];
+  people: { userId: string; displayName: string; avatarPath: string | null }[];
   reportPerson?: Omit<Parameters<typeof ReportablePerson>[0], 'userId' | 'displayName'>;
 }) {
   return (
@@ -290,7 +292,7 @@ function PeopleList({
       {title ? <Text variant="label">{title}</Text> : null}
       <CardRows>
         {people.length
-          ? people.map((p) => <ReportablePerson key={p.userId} userId={p.userId} displayName={p.displayName} {...reportPerson} />)
+          ? people.map((p) => <ReportablePerson key={p.userId} userId={p.userId} displayName={p.displayName} avatarPath={p.avatarPath} {...reportPerson} />)
           : <Text variant="muted">-</Text>}
       </CardRows>
     </View>
@@ -360,6 +362,7 @@ function Invitations({ data, canInvite }: { data: ActivityDetail; canInvite: boo
           <CardRows>
             {data.invited.map((person) => (
               <View key={person.userId} className="flex-row items-center gap-2">
+                <UserAvatar userId={person.userId} path={person.avatarPath} name={person.displayName} size={32} presenceSize={8} />
                 <Text wrapLongWords className="min-w-0 flex-1">{person.displayName}</Text>
                 {canInvite && (data.me.isHost || person.invitedBy === data.me.userId) ? (
                   <ConfirmButton
@@ -494,6 +497,7 @@ function CoHosts({ data }: { data: ActivityDetail }) {
       <CardRows>
         {data.hosts.map((host) => (
           <View key={host.userId} className="flex-row flex-wrap items-center gap-2">
+            <UserAvatar userId={host.userId} path={host.avatarPath} name={host.displayName} size={32} presenceSize={8} />
             <View className="min-w-0 grow basis-32">
               <Text wrapLongWords>{host.displayName}</Text>
               {host.role === 'host' ? <Text variant="muted">{t('activities:edit.mainOrganizer')}</Text> : null}

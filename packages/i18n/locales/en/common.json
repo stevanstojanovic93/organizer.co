@@ -88,6 +88,8 @@
     "chat": "Chat",
     "transfer": "Transfer ownership",
     "transferHelp": "Choose a member to take ownership. You will leave the organization.",
+    "searchMembers": "Search members",
+    "noMatchingMembers": "No members found.",
     "noSuccessor": "Another active member is needed to transfer ownership.",
     "report": "Report organization",
     "reported": "Report submitted",

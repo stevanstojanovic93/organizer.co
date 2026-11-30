@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { coverPath, type CoverInput } from '@/lib/cover-images';
 
 import { platformActivityTypes, savedActivityTypeDefinitions, type ActivityTypeDefinition, type Enums, type Json, type Tables } from '@organizer/schemas';
-import { profileNames } from '@/lib/org';
+import { profileSummaries } from '@/lib/org';
 import { supabase } from '@/lib/supabase';
 import { useActivityClock } from '@/lib/activity-clock';
 import { useAuth } from '@/providers/auth-provider';
@@ -174,6 +174,7 @@ export function useFeed(orgId: string | undefined) {
 export interface Person {
   userId: string;
   displayName: string;
+  avatarPath: string | null;
 }
 
 export interface ActivityDetail {
@@ -219,13 +220,17 @@ export function useActivity(id: string | undefined) {
       ]);
       for (const r of [hosts, participations, invites, orders, privateDetails]) if (r.error) throw r.error;
 
-      const names = await profileNames([
+      const profiles = await profileSummaries([
         ...(hosts.data ?? []).map((h) => h.user_id),
         ...(participations.data ?? []).map((p) => p.user_id),
         ...(invites.data ?? []).map((i) => i.user_id),
         ...(orders.data ?? []).map((o) => o.user_id),
       ]);
-      const name = (uid: string) => names.get(uid) ?? '?';
+      const person = (userId: string): Person => ({
+        userId,
+        displayName: profiles.get(userId)?.display_name ?? '?',
+        avatarPath: profiles.get(userId)?.avatar_path ?? null,
+      });
       const { type, ...row } = activity;
       const myParticipation = participations.data?.find((p) => p.user_id === me);
       const myHost = hosts.data?.find((h) => h.user_id === me);
@@ -235,10 +240,10 @@ export function useActivity(id: string | undefined) {
         typeKey: type?.key ?? '',
         typeName: type?.organization_id ? ((type.ui_schema as CustomUiSchema)?.name ?? type.key) : undefined,
         typeModules: type?.modules ?? [],
-        hosts: (hosts.data ?? []).map((h) => ({ userId: h.user_id, role: h.role, displayName: name(h.user_id) })),
-        participants: (participations.data ?? []).map((p) => ({ userId: p.user_id, status: p.status, displayName: name(p.user_id) })),
-        invited: (invites.data ?? []).map((i) => ({ userId: i.user_id, invitedBy: i.invited_by, displayName: name(i.user_id) })),
-        orders: (orders.data ?? []).map((o) => ({ ...o, displayName: name(o.user_id) })),
+        hosts: (hosts.data ?? []).map((h) => ({ ...person(h.user_id), role: h.role })),
+        participants: (participations.data ?? []).map((p) => ({ ...person(p.user_id), status: p.status })),
+        invited: (invites.data ?? []).map((i) => ({ ...person(i.user_id), invitedBy: i.invited_by })),
+        orders: (orders.data ?? []).map((o) => ({ ...o, displayName: person(o.user_id).displayName })),
         privateDetails: (privateDetails.data?.details as Record<string, Json> | undefined) ?? null,
         me: {
           userId: me!,
