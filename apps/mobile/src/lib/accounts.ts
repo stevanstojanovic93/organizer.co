@@ -100,3 +100,29 @@ export async function signOut() {
   const { error } = await withWebPushSuspended(() => withNativePushDisabled(() => supabase.auth.signOut()));
   if (error) throw error;
 }
+
+export async function deleteCurrentAccount(accountId: string) {
+  const { data, error } = await supabase.functions.invoke<{
+    deleted: boolean;
+    reason?: 'requires_owner' | 'retry';
+  }>('delete-account', { body: { accountId } });
+  if (error || !data) throw error ?? new Error('Missing account deletion result');
+  if (!data.deleted) return data.reason ?? 'retry';
+
+  const signOutDeletedAccount = () => supabase.auth.signOut({ scope: 'local' });
+  try {
+    await forgetAccount(accountId);
+  } finally {
+    const { data: current } = await supabase.auth.getSession();
+    if (current.session?.user.id === accountId) {
+      try {
+        await withWebPushSuspended(() => withNativePushDisabled(signOutDeletedAccount));
+      } finally {
+        // Push cleanup can fail after the server has already removed the account.
+        const { data: remaining } = await supabase.auth.getSession();
+        if (remaining.session?.user.id === accountId) await signOutDeletedAccount();
+      }
+    }
+  }
+  return 'deleted';
+}

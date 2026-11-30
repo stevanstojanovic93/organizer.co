@@ -140,7 +140,7 @@ Expo uses the native fingerprint as its OTA runtime version. When the fingerprin
 | `EXPO_TOKEN`, `EXPO_PUSH_ACCESS_TOKEN` | secret | EAS builds and push sending |
 | `SENTRY_AUTH_TOKEN` | secret | Source map upload |
 | `TF_STATE_ACCESS_KEY_ID`, `TF_STATE_SECRET_ACCESS_KEY` | secret | Terraform state bucket |
-| `GOOGLE_CLIENT_ID/SECRET`, `AZURE_CLIENT_ID/SECRET` | secret | Optional; enables Google and Microsoft sign-in |
+| `GOOGLE_CLIENT_ID/SECRET`, `AZURE_CLIENT_ID/SECRET` | secret | Optional OAuth provider credentials |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | variable | Public values used in app builds |
 | `SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT`, `EAS_PROJECT_ID` | variable | |
 | `TF_STATE_BUCKET`, `TF_STATE_REGION`, `TF_STATE_ENDPOINT` | variable | |
@@ -148,6 +148,18 @@ Expo uses the native fingerprint as its OTA runtime version. When the fingerprin
 4. Replace the placeholder web domains (`organizer.co`, `dev.organizer.co`, `stg.organizer.co`) in `infra/terraform/envs/*.tfvars` once the domain is registered.
 
 The first `deploy-dev` run creates the dev Supabase project; copy its session pooler URL into `DATABASE_URL` and re-run.
+
+### Google sign-in
+
+Configure Google for the target Supabase project before testing sign-in. Use the provider callback URL shown in Supabase Auth, typically `https://<project-ref>.supabase.co/auth/v1/callback`. The app's return URLs are managed in `infra/terraform/envs/*.tfvars`.
+
+- **Google** — Create a Web application OAuth client in Google Auth Platform, register the Supabase callback as an authorized redirect URI, and set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the target GitHub Environment. [Supabase Google setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)
+
+Run the environment's regular deployment to apply the settings. Verify Google sign-in on web, iOS, and Android, including cancellation, retry, and return from an invite link. Also verify email code and magic-link sign-in.
+
+### Account deletion
+
+The deployment applies the account deletion migration and deploys the `delete-account` Edge Function. Test with a disposable account in **Settings → Delete account**, including a profile photo and a signed-in second device. Verify the active session is cleared, the other device cannot refresh its session, and the user and upload are gone from Supabase. Keep the organization's backup retention and manual erasure process documented alongside the privacy policy.
 
 ## Security model
 

@@ -17,16 +17,37 @@ function fragmentTokens(url: string | null) {
 }
 
 // Target of every sign-in link. Two kinds:
-// - PKCE (?code=...): magic links requested in the app; the code is exchanged for a session.
+// - PKCE (?code=...): OAuth and magic links requested in the app; the code is exchanged for a session.
 // - Fragment tokens (#access_token=...): links sent by the server, e.g. invitation emails.
 // Then continues to ?next=... (an in-app path) or the home screen.
 export default function AuthCallback() {
-  const { code, next } = useLocalSearchParams<{ code?: string; next?: string }>();
+  const { code, next, oauth } = useLocalSearchParams<{ code?: string; next?: string; oauth?: string }>();
   const url = Linking.useLinkingURL();
+  const invitationUrl = oauth === '1' ? null : url;
 
   useEffect(() => {
     const go = () => router.replace(safeNext(next) as never);
-    const tokens = fragmentTokens(url);
+    if (oauth === '1') {
+      const finish = async () => {
+        if (typeof code === 'string' && code) {
+          // The web client exchanges the PKCE code during initialization.
+          const { data } = Platform.OS === 'web'
+            ? await supabase.auth.getSession()
+            : await supabase.auth.exchangeCodeForSession(code);
+          if (data.session) {
+            go();
+            return;
+          }
+        }
+        router.replace({
+          pathname: '/(auth)/sign-in',
+          params: { next: safeNext(next), oauthError: '1' },
+        });
+      };
+      void finish();
+      return;
+    }
+    const tokens = fragmentTokens(invitationUrl);
     if (tokens) {
       void supabase.auth.setSession(tokens).finally(go);
       return;
@@ -38,7 +59,7 @@ export default function AuthCallback() {
       return;
     }
     void supabase.auth.getSession().then(({ data }) => (data.session ? go() : router.replace('/(auth)/sign-in')));
-  }, [code, next, url]);
+  }, [code, next, oauth, invitationUrl]);
 
   return <LoadingScreen />;
 }

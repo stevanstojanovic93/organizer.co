@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import * as Linking from 'expo-linking';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 
 import { Button, Card, CardContent, Input, Text } from '@organizer/ui';
 import { BrandLogo } from '@/components/brand-logo';
@@ -12,6 +13,7 @@ import { HeaderFrame, PageTitle, Screen } from '@/components/screen';
 import { supabase } from '@/lib/supabase';
 import { addAccount, requestAccountCode } from '@/lib/accounts';
 import { errorMessageKey } from '@/lib/errors';
+import { safeNext } from '@/lib/next-path';
 
 const schema = z.object({ email: z.email() });
 type FormValues = z.infer<typeof schema>;
@@ -19,14 +21,47 @@ type FormValues = z.infer<typeof schema>;
 export function EmailSignIn({ onClose }: { onClose?: () => void }) {
   const adding = !!onClose;
   const { t } = useTranslation(['auth', 'errors', 'common']);
-  const { next } = useLocalSearchParams<{ next?: string }>();
+  const { next, oauthError } = useLocalSearchParams<{ next?: string; oauthError?: string }>();
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [verifying, setVerifying] = useState(false);
-  const [errorKey, setErrorKey] = useState<string | null>(null);
+  const [errorKey, setErrorKey] = useState<string | null>(oauthError === '1' ? 'auth:oauthError' : null);
+  const [signingInWithGoogle, setSigningInWithGoogle] = useState(false);
   const { control, handleSubmit, formState } = useForm<FormValues>({ defaultValues: { email: '' } });
 
+  const signInWithGoogle = async () => {
+    if (signingInWithGoogle || formState.isSubmitting) return;
+    setErrorKey(null);
+    setSigningInWithGoogle(true);
+    try {
+      const queryParams = { oauth: '1', next: safeNext(next) };
+      const redirectTo = Linking.createURL('auth-callback', { queryParams });
+      const native = Platform.OS !== 'web';
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo, skipBrowserRedirect: native },
+      });
+      if (error || !data.url) throw error ?? new Error('Missing OAuth URL');
+      if (!native) return;
+
+      const result = await WebBrowser.openAuthSessionAsync(data.url, Linking.createURL('auth-callback'));
+      // Android routes the deep link directly. iOS returns it to the browser session.
+      if (result.type === 'success' && Platform.OS === 'ios') {
+        const code = Linking.parse(result.url).queryParams?.code;
+        router.replace({
+          pathname: '/auth-callback',
+          params: { ...queryParams, ...(typeof code === 'string' ? { code } : {}) },
+        });
+      }
+    } catch {
+      setErrorKey('auth:oauthError');
+    } finally {
+      setSigningInWithGoogle(false);
+    }
+  };
+
   const onSubmit = handleSubmit(async (values) => {
+    if (signingInWithGoogle) return;
     setErrorKey(null);
     const parsed = schema.safeParse({ email: values.email.trim().toLowerCase() });
     if (!parsed.success) {
@@ -147,9 +182,19 @@ export function EmailSignIn({ onClose }: { onClose?: () => void }) {
                   {t(errorKey)}
                 </Text>
               ) : null}
-              <Button onPress={() => void onSubmit()} loading={formState.isSubmitting}>
+              <Button onPress={() => void onSubmit()} loading={formState.isSubmitting} disabled={signingInWithGoogle}>
                 <Text>{t('auth:sendCode')}</Text>
               </Button>
+              {!adding && (
+                <Button
+                  variant="outline"
+                  disabled={formState.isSubmitting || signingInWithGoogle}
+                  loading={signingInWithGoogle}
+                  onPress={() => void signInWithGoogle()}
+                >
+                  <Text>{t('auth:continueWithGoogle')}</Text>
+                </Button>
+              )}
             </>
           )}
         </CardContent>

@@ -1,4 +1,9 @@
 {
+  "deleteAccount": "Delete account",
+  "deleteAccountHint": "Permanently delete your Organizer account and its data.",
+  "deleteAccountConfirm": "Delete your account, messages, uploads, and activities you host? This cannot be undone.",
+  "deleteAccountError": "Could not finish deleting the account. Try again.",
+  "deleteAccountRequiresOwner": "Assign another active owner to each shared organization you own before deleting your account.",
   "push": {
     "enable": "Enable push notifications",
     "disable": "Disable push notifications",

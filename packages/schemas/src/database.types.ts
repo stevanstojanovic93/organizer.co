@@ -1283,6 +1283,10 @@ export type Database = {
     Functions: {
       acknowledge_chat_delivery: { Args: { p_messages: string[] }; Returns: undefined };
       accept_invitation: { Args: { p_token: string }; Returns: string };
+      account_deletion_objects: {
+        Args: { p_user: string };
+        Returns: { bucket_id: string; name: string }[];
+      };
       add_co_host: {
         Args: { p_activity: string; p_user: string };
         Returns: undefined;

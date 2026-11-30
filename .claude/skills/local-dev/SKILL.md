@@ -61,6 +61,7 @@ pnpm seed local                      # restore demo Auth users
 
 - Local: `apps/mobile/.env.local` (as above).
 - Remote dev uses the dev Supabase URL and public key in `apps/mobile/.env.local`. Restart `pnpm dev` after changing them because Expo inlines the public values at bundle time.
+- Google sign-in requires OAuth credentials. For local Supabase, register `http://127.0.0.1:54321/auth/v1/callback` in the Google web client, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the ignored `supabase/.env`, and enable `[auth.external.google]` before starting Supabase. See [provider setup](../../../README.md#google-sign-in).
 - Hosted sign-in emails go to real inboxes. Links need the redirect URL in the hosted Supabase allow-list. See the environment's Terraform configuration.
 
 ## Everyday checks

@@ -1,4 +1,9 @@
 {
+  "deleteAccount": "Obriši nalog",
+  "deleteAccountHint": "Trajno obriši svoj Organizer nalog i pripadajuće podatke.",
+  "deleteAccountConfirm": "Želiš li da obrišeš nalog, poruke, otpremljene datoteke i aktivnosti koje organizuješ? Brisanje je trajno.",
+  "deleteAccountError": "Brisanje naloga nije završeno. Pokušaj ponovo.",
+  "deleteAccountRequiresOwner": "Pre brisanja naloga dodeli ulogu vlasnika drugom aktivnom članu svake organizacije u kojoj si jedini vlasnik.",
   "push": {
     "enable": "Uključi push obaveštenja",
     "disable": "Isključi push obaveštenja",
