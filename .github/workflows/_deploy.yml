@@ -120,7 +120,11 @@ jobs:
 
       - name: Apply migrations
         if: '!inputs.reset_dev_database'
-        run: supabase db push --remote="$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --include-all --yes
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          : "${DATABASE_URL:?Missing DATABASE_URL session pooler connection string}"
+          supabase db push --remote="$DATABASE_URL" --include-all --yes
 
       - name: Deploy Edge Functions
         run: supabase functions deploy --remote="$PROJECT_REF" --yes
