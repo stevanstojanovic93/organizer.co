@@ -126,5 +126,13 @@
   "organization_ownership_transferred": {
     "title": "Vlasništvo nad organizacijom je preneto",
     "body": "Sada si vlasnik organizacije {subject_name}."
+  },
+  "studio_upcoming": {
+    "title": "SLAWKA",
+    "body": "Uskoro počinje trening za {client_name}."
+  },
+  "studio_renewal": {
+    "title": "SLAWKA",
+    "body": "Vreme je za obnovu paketa za {client_name}."
   }
 }

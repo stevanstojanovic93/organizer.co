@@ -1,3 +1,5 @@
+import StudioScreen from './studio';
+import { useStudio } from '@/lib/studio';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -41,10 +43,12 @@ export default function Home() {
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortDirection>('asc');
   const org = useMyOrg();
+  const studio = useStudio(org.data?.id);
   const feed = useFeed(org.data?.id, { search, filter, sort });
 
   if (org.isLoading) return <LoadingScreen />;
 
+  if (studio.data) return <StudioScreen/>;
   const now = new Date(feed.now);
   const sections = new Map<ActivitySection | 'created' | 'joined', FeedItem[]>();
   for (const item of feed.data ?? []) {

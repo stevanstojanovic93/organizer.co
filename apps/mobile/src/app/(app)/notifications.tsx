@@ -105,6 +105,7 @@ export default function Inbox() {
             defaultValue: '',
             subject_name: typeof payload.subject_name === 'string' ? payload.subject_name : '',
             actor_name: typeof payload.actor_name === 'string' ? payload.actor_name : '',
+            client_name: typeof payload.client_name === 'string' ? payload.client_name : '',
             activity_title: typeof payload.activity_title === 'string' ? payload.activity_title : '',
             minutes: typeof payload.minutes === 'number' ? payload.minutes : 5,
           });
