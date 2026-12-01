@@ -137,9 +137,9 @@ Full members can publish activities directly and join according to each activity
 | Capacity | Minimum of one, with defaults from the chosen type. An optional maximum must be at least the minimum |
 | Join policy | Open accepts eligible participants immediately when there is room. Approval sends a request to the hosts. A private post with open joining uses invite-only joining |
 | Waitlist | Controls direct joins at capacity. It defaults to on |
-| Repeat | Daily, weekly, monthly, or on selected weekdays. Repeating requires a start time and creates 2–52 separate activities |
+| Repeat | Daily, weekly, monthly, or on selected weekdays. Repeating requires a start time and creates four separate activities, including the first |
 
-**Repeat or copy.** A repeat publishes the chosen occurrences, including any invitations, in one transaction. Each occurrence has its own participants and chat. Use **Copy activity** on an activity you host to open a new, prefilled form. Editing affects the selected occurrence. [Occurrence tests](../supabase/tests/013_activity_occurrences_and_covers.test.sql)
+**Repeat or copy.** A repeat publishes four occurrences, including any invitations, in one transaction. Each occurrence has its own participants and chat. Use **Copy activity** on an activity you host to open a new, prefilled form. Editing affects the selected occurrence. [Occurrence tests](../supabase/tests/013_activity_occurrences_and_covers.test.sql)
 
 **Join an activity.** The checks run in this order and the first failing one wins:
 
@@ -171,11 +171,11 @@ stateDiagram-v2
 
 Hosts and people **going** have access to activity chat and private details.
 
-Hosts are notified when someone joins or requests a spot. The database locks the activity during a join so simultaneous requests cannot claim the same spot.
+Hosts are notified when someone joins or requests a spot. A new request after a decline triggers another push and reappears in the activity’s Requests list. Hosts use the check and cross icons to decide. While the request is pending, the applicant sees the request status without a bottom action bar. The database locks the activity during a join so simultaneous requests cannot claim the same spot.
 
 **Activity status updates itself** after every join, leave or decision: going ≥ max → `full`; going ≥ min → `confirmed`; otherwise `published`. An explicit end time removes the activity and its private details. An activity with no end time remains open until a host or moderation action closes it. Scheduled activities show a clock until they start and a green dot while active. Hosts and people going receive a reminder about five minutes before the start. Delivery to a device requires push to be enabled.
 
-**Leave an activity.** Select Leave and confirm in the dialog. Going, waitlisted or requested → `left`. The earliest waitlisted people are promoted to going until the spots are full again, and each is notified. Leaving also removes them from the activity chat. The main host can't leave.
+**Leave an activity.** If you are going or on the waitlist, select Leave and confirm in the dialog to move to `left`. The earliest waitlisted people are promoted to going until the spots are full again, and each is notified. Leaving also removes them from the activity chat. The main host can't leave.
 
 **Re-joining.** Someone who left or was declined can join again; the same checks apply and they go to the back of any waitlist.
 
@@ -187,18 +187,23 @@ Hosts are notified when someone joins or requests a spot. The database locks the
 
 ### Browsing and refreshing
 
+- Role chips appear beside names in group and organization member lists, the confirmed activity participants list, and the activity organizer team. Authorized organization owners can open the role picker from the chip.
+- Group covers, activity covers, and organization logos reserve their space with a placeholder while the image loads. Uploads share a 2 MB size limit. Larger images are resized and compressed before upload.
+- Loading indicators use the current theme’s foreground color or the contrasting text color on a filled button.
+- Touch browsers use 16 px text in editing fields to avoid Safari zoom on focus. Scrollable forms keep the focused field above the on-screen keyboard. The chat composer stays below the message list, within the visible screen.
+
 - The **Created by me** filter on Activities, Groups, and Organizations shows items the signed-in user created. In **All**, separate titled sections distinguish creations from joined items. Other activities retain their schedule sections. An organization remains attributed to its creator after ownership is transferred.
 - Pull down from the top of the scrollable content to refresh the current list or activity or group details. Native apps use the platform refresh control. Mobile web uses a 64 CSS pixel downward pull.
 
 ## Chat and Inbox
 
-- **Chats.** Browse account-wide conversations, or open a chat from its group or activity. Membership follows active group membership, activity hosting, or going status.
+- **Chats.** Browse account-wide conversations, or open a chat from its group or activity. Membership follows active group membership, activity hosting, or going status. Tap the conversation title to open its group, activity, or organization.
 - **Messages.** Send text and supported attachments, reply to messages, and edit or delete your own messages. Tapping Send returns focus to the composer so you can keep typing. Chat renders previews for supported links. Deleted messages leave placeholders that you can hide for yourself. Use the message menu to report a message or, in an organization chat, its author. The server allows up to 4,000 characters and 20 sends per minute.
 - **Receipts.** Outgoing delivery and seen indicators reflect other members’ delivery and read positions. A chat open in the foreground marks messages and corresponding notifications read through the latest loaded message.
 - **Dismiss a chat.** Dismissal hides it from your list and clears its chat notifications through the dismissal point. A later message can bring the conversation back.
-- **Inbox.** Open or mark notifications read and delete individual or selected entries. Chat notifications drive the Chats badge. Other notifications appear in Inbox. Opening an entry follows its destination when available.
+- **Inbox.** Open or mark notifications read and delete individual or selected entries. Chat notifications drive the Chats badge. Other notifications appear in Inbox. Opening an entry follows its destination when available. When marking a selection as read or deleting it, the loading indicator stays inside the existing button so the actions keep their positions.
 
-**Push notifications.** The `send-notification` Edge Function sends native (Expo) and browser pushes when a new notification row is inserted and the recipient has push enabled for that event. Grouped membership events send a push on the initial insert. Later events that update the same row refresh the in-app inbox.
+**Push notifications.** The `send-notification` Edge Function sends native (Expo) and browser pushes when a new notification row is inserted and the recipient has push enabled for that event. Grouped membership events send a push on the initial insert. Later events that update the same row refresh the in-app inbox. A returning activity applicant also triggers another push.
 
 | Events that send a push | Information in the push |
 | --- | --- |

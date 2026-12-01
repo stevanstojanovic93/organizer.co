@@ -357,11 +357,11 @@ function Members({
                     userId={m.userId}
                     displayName={m.displayName}
                     avatarPath={m.avatarPath}
-                    nameAccessory={m.role !== 'member' ? (
+                    nameAccessory={(
                       <Badge variant="secondary" className="self-center">
                         <Text>{t(`tribes:roles.${m.role}`)}</Text>
                       </Badge>
-                    ) : null}
+                    )}
                   />
                   {canManage ? (
                     <AnchoredMenu

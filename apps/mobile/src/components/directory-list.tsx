@@ -1,11 +1,12 @@
 import type { ReactElement } from 'react';
-import { ActivityIndicator, Platform, SectionList, View } from 'react-native';
+import { ActivityIndicator, Platform, RefreshControl, SectionList, View } from 'react-native';
 import { remapProps } from 'nativewind';
 import { useTranslation } from 'react-i18next';
 
-import { Button, cn, Text } from '@organizer/ui';
+import { Button, cn, palette, Text } from '@organizer/ui';
 import { directoryList } from '@/lib/list-pagination';
 import { useWebPullToRefresh } from '@/lib/web-pull-to-refresh';
+import { useTheme } from '@/providers/theme-provider';
 
 remapProps(SectionList, {
   className: 'style',
@@ -29,6 +30,8 @@ export function DirectoryList<T extends { id: string }>({
   stickySectionHeaders?: boolean;
 }) {
   const { t } = useTranslation('common');
+  const { scheme } = useTheme();
+  const { foreground, card } = palette[scheme];
   const webPull = useWebPullToRefresh(onRefresh, refreshing);
   const isWeb = Platform.OS === 'web';
 
@@ -55,12 +58,12 @@ export function DirectoryList<T extends { id: string }>({
       SectionSeparatorComponent={() => <View className="h-4" />}
       ListHeaderComponent={isWeb && onRefresh && refreshing ? (
         <View>
-          <ActivityIndicator className="py-3" />
+          <ActivityIndicator color={foreground} className="py-3" />
           {header}
         </View>
       ) : header}
       ListEmptyComponent={empty}
-      ListFooterComponent={loadingMore ? <ActivityIndicator className="py-4" /> : loadMoreFailed ? (
+      ListFooterComponent={loadingMore ? <ActivityIndicator color={foreground} className="py-4" /> : loadMoreFailed ? (
         <Button variant="outline" onPress={onLoadMore}><Text>{t('actions.retry')}</Text></Button>
       ) : undefined}
       keyExtractor={(item) => item.id}
@@ -71,8 +74,9 @@ export function DirectoryList<T extends { id: string }>({
       onEndReachedThreshold={directoryList.loadMoreThreshold}
       keyboardShouldPersistTaps="always"
       keyboardDismissMode={Platform.OS === 'web' ? 'none' : 'on-drag'}
-      refreshing={refreshing}
-      onRefresh={isWeb ? undefined : onRefresh}
+      refreshControl={!isWeb && onRefresh ? (
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={foreground} colors={[foreground]} progressBackgroundColor={card} />
+      ) : undefined}
       {...webPull}
     />
   );

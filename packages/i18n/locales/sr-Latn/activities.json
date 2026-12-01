@@ -102,6 +102,7 @@
     "invited": "Pozvani",
     "accept": "Prihvati",
     "decline": "Odbij",
+    "participant": "Učesnik",
     "participantsTitle": "Učesnici",
     "revokeInvite": "Povuci poziv za {name}",
     "confirmRevokeInvite": "Želiš li da povučeš poziv za {name}?",
@@ -136,6 +137,7 @@
     "saved": "Izmene sačuvane",
     "delete": "Obriši aktivnost",
     "coHosts": "Tim organizatora",
+    "coHost": "Suorganizator",
     "mainOrganizer": "Glavni organizator",
     "addCoHost": "Dodaj organizatore",
     "removeCoHost": "Ukloni osobu {name} iz tima organizatora"
@@ -169,8 +171,6 @@
     "weekly": "Nedeljno",
     "monthly": "Mesečno",
     "weekdays": "Izabranim danima",
-    "count": "Broj termina, uključujući prvi",
-    "invalidCount": "Unesi broj od 2 do {max}.",
     "startRequired": "Izaberi datum i vreme prvog termina.",
     "invalidWeekdays": "Izaberi dane u nedelji, uključujući dan prvog termina.",
     "days": {

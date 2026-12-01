@@ -1,7 +1,9 @@
 import { ActivityIndicator, Pressable, type PressableProps, View } from 'react-native';
 import { cva, type VariantProps } from 'class-variance-authority';
+import { useColorScheme } from 'nativewind';
 
 import { cn } from '../lib/cn';
+import { palette } from '../tokens';
 import { TextClassContext } from './text';
 
 export const buttonVariants = cva(
@@ -45,28 +47,36 @@ export const buttonTextVariants = cva('text-base font-semibold', {
 export type ButtonProps = PressableProps &
   VariantProps<typeof buttonVariants> & {
     className?: string;
+    contentClassName?: string;
     loading?: boolean;
   };
 
-export function Button({ className, variant, size, loading, disabled, children, ...props }: ButtonProps) {
+export function Button({ className, contentClassName, variant, size, loading, disabled, children, ...props }: ButtonProps) {
   const isDisabled = disabled || loading;
+  const { colorScheme } = useColorScheme();
+  const colors = palette[colorScheme === 'dark' ? 'dark' : 'light'];
+  const spinnerColor = variant === 'destructive' ? colors.destructiveForeground
+    : variant === undefined || variant === 'default' ? colors.primaryForeground
+    : colors.foreground;
   return (
     <TextClassContext.Provider value={buttonTextVariants({ variant, size })}>
       <Pressable
         role="button"
         accessibilityState={{ disabled: !!isDisabled, busy: !!loading }}
         disabled={isDisabled}
-        className={cn(buttonVariants({ variant, size }), isDisabled && 'opacity-50', className)}
+        className={cn(buttonVariants({ variant, size }), isDisabled && !loading && 'opacity-50', className)}
         {...props}
       >
         {(state) => (
           <>
+            <View className={cn('min-w-0 shrink flex-row items-center gap-2', contentClassName, loading && 'opacity-0')}>
+              {typeof children === 'function' ? children(state) : children}
+            </View>
             {loading ? (
-              <View>
-                <ActivityIndicator size="small" />
+              <View pointerEvents="none" className="absolute inset-0 items-center justify-center">
+                <ActivityIndicator size="small" color={spinnerColor} />
               </View>
             ) : null}
-            {typeof children === 'function' ? children(state) : children}
           </>
         )}
       </Pressable>

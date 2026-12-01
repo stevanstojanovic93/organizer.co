@@ -37,6 +37,12 @@ import { useReport } from '@/lib/admin';
 import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
 
+const chatSubjectRoutes = {
+  tribe: '/(app)/tribes/[id]',
+  activity: '/(app)/activities/[id]',
+  organization: '/(app)/organizations/[id]',
+} as const satisfies Record<ConversationKind, string>;
+
 const composerEmojis = {
   faces: '😀 😃 😄 😁 😆 😅 😂 🤣 🙂 🙃 😉 😊 😇 🥰 😍 🤩 😘 😋 😛 😜 🤪 🤔 🤭 🫢 🤫 🤨 😐 😏 😬 🙄 😴 😎 🤓 🥳 😮 😱 😳 🥹 😢 😭 😤 😡 🤯 🤗 🫠'.split(' '),
   gestures: '👍 👎 👏 🙌 👐 🤝 🙏 ✌️ 🤞 🤟 👌 🤌 🤏 👊 ✊ 💪 👋 ✋ 🖐️ 🫶 👈 👉 👆 👇 🫡 👀'.split(' '),
@@ -329,6 +335,7 @@ export default function ChatScreen() {
       <ScreenHeader className="pb-5">
         <SubHeader
           title={title ?? t('chat:title')}
+          titleHref={title && id && chatSubjectRoutes[kind] ? { pathname: chatSubjectRoutes[kind], params: { id } } : undefined}
           subtitle={subtitle}
           titleAccessory={<SubjectThumbnail kind={kind} coverPath={coverPath} />}
           fallback="/chats"

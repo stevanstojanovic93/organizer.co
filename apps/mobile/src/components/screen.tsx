@@ -2,9 +2,10 @@ import type { ComponentRef, ReactNode, Ref } from 'react';
 import { ActivityIndicator, Platform, RefreshControl, ScrollView, View, type ScrollViewProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { cn, Text } from '@organizer/ui';
+import { cn, palette, Text } from '@organizer/ui';
 import { GlassSurface } from '@/components/glass-surface';
 import { useWebPullToRefresh } from '@/lib/web-pull-to-refresh';
+import { useTheme } from '@/providers/theme-provider';
 
 export function ScreenHeader({ children, className }: { children: ReactNode; className?: string }) {
   return (
@@ -48,6 +49,8 @@ export function Screen({
   scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
   className?: string;
 }) {
+  const { scheme } = useTheme();
+  const { foreground, card } = palette[scheme];
   const webPull = useWebPullToRefresh(onRefresh, refreshing);
   const isWeb = Platform.OS === 'web';
   const content = (
@@ -61,14 +64,15 @@ export function Screen({
       {customScroll ? children : scroll ? (
         <ScrollView
           ref={scrollRef}
+          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
           keyboardDismissMode={keyboardDismissMode}
           keyboardShouldPersistTaps={keyboardShouldPersistTaps}
           className="min-h-0 flex-1 web:overscroll-contain"
           contentContainerClassName="grow"
           {...webPull}
-          refreshControl={!isWeb && onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} /> : undefined}
+          refreshControl={!isWeb && onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={foreground} colors={[foreground]} progressBackgroundColor={card} /> : undefined}
         >
-          {isWeb && onRefresh && refreshing ? <ActivityIndicator className="pt-3" /> : null}
+          {isWeb && onRefresh && refreshing ? <ActivityIndicator color={foreground} className="pt-3" /> : null}
           {content}
         </ScrollView>
       ) : content}

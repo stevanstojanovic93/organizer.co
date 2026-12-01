@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { Keyboard, Platform, View } from 'react-native';
-import { router, type Href } from 'expo-router';
+import { Keyboard, Platform, Pressable, View } from 'react-native';
+import { Link, router, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { ArrowLeft } from 'lucide-react-native';
@@ -100,6 +100,7 @@ function BackButton({ fallback = '/', onBack }: { fallback?: Href; onBack?: () =
 /** A secondary screen with an accessible back arrow and profile shortcut. */
 export function SubHeader({
   title,
+  titleHref,
   subtitle,
   titleAccessory,
   actions,
@@ -109,6 +110,7 @@ export function SubHeader({
   alignTop = false,
 }: {
   title?: string;
+  titleHref?: Href;
   subtitle?: string;
   titleAccessory?: ReactNode;
   actions?: ReactNode;
@@ -117,18 +119,27 @@ export function SubHeader({
   showProfile?: boolean;
   alignTop?: boolean;
 }) {
+  const titleClass = cn('min-w-0 flex-1 flex-row gap-3 sm:gap-4', alignTop ? 'items-start' : 'items-center');
+  const titleContent = title ? (
+    <>
+      {titleAccessory}
+      <View className={cn('min-w-0 flex-1 gap-1', alignTop && 'min-h-11 justify-center')}>
+        <PageTitle>{title}</PageTitle>
+        {subtitle ? <Text variant="muted" wrapLongWords>{subtitle}</Text> : null}
+      </View>
+    </>
+  ) : null;
+
   return (
     <HeaderFrame className={cn('flex-row justify-between', alignTop ? 'items-start' : 'items-center')}>
       <BackButton fallback={fallback} onBack={onBack} />
-      {title ? (
-        <View className={cn('min-w-0 flex-1 flex-row gap-3 sm:gap-4', alignTop ? 'items-start' : 'items-center')}>
-          {titleAccessory}
-          <View className={cn('min-w-0 flex-1 gap-1', alignTop && 'min-h-11 justify-center')}>
-            <PageTitle>{title}</PageTitle>
-            {subtitle ? <Text variant="muted" wrapLongWords>{subtitle}</Text> : null}
-          </View>
-        </View>
-      ) : null}
+      {titleContent && (titleHref ? (
+        <Link href={titleHref} asChild>
+          <Pressable role="link" className={cn(titleClass, 'min-h-touch rounded-md active:opacity-75 web:focus-visible:ring-2 web:focus-visible:ring-ring')}>
+            {titleContent}
+          </Pressable>
+        </Link>
+      ) : <View className={titleClass}>{titleContent}</View>)}
       {actions ? <View className={cn('ml-auto flex-row items-center gap-3', alignTop && 'min-h-7')}>{actions}</View> : null}
       {showProfile ? <HeaderAccountActions /> : null}
     </HeaderFrame>

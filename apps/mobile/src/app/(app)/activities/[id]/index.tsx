@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Copy, LogOut, MessageCircle, Pencil, Trash2 } from 'lucide-react-native';
+import { Check, Copy, LogOut, MessageCircle, Pencil, Trash2, X } from 'lucide-react-native';
 
 import { savedActivityTypeDefinitions, type Json } from '@organizer/schemas';
 import { Badge, Button, Card, CardHeader, CardRows, CardTitle, Input, palette, Text } from '@organizer/ui';
@@ -21,6 +21,7 @@ import { UserAvatar } from '@/components/user-avatar';
 import { SubjectThumbnail } from '@/components/subject-thumbnail';
 import {
   useActivity,
+  useActivityParticipationRealtime,
   useAddCoHost,
   useAddOrder,
   useDecideParticipation,
@@ -47,6 +48,7 @@ export default function ActivityScreen() {
   const { t } = useTranslation(['activities', 'activityTypes', 'common', 'errors']);
   const { scheme } = useTheme();
   const query = useActivity(id);
+  useActivityParticipationRealtime(id);
   const join = useJoinActivity(id);
   const respondToInvite = useRespondToActivityInvite(id);
   const leave = useLeaveActivity(id);
@@ -81,7 +83,8 @@ export default function ActivityScreen() {
   const active = me.status === 'going' || me.status === 'waitlisted' || me.status === 'requested';
   const location = a.location as { kind?: string; name?: string } | null;
   const where = location?.name || (location?.kind ? t(`activities:create.locationKind.${location.kind}`, { defaultValue: '' }) : '');
-  const canLeave = !closed && !me.isMainHost && active;
+  const canLeave = !closed && !me.isMainHost && (me.status === 'going' || me.status === 'waitlisted');
+  const awaitingApproval = !closed && me.status === 'requested';
   const canRespondToInvite = !closed && a.status !== 'draft' && !me.isHost && me.isInvited
     && me.invitationAccepted === null && me.status !== 'going' && me.status !== 'waitlisted';
   const declinedPrivateInvite = me.invitationAccepted === false && (a.visibility === 'invite' || a.join_policy === 'invite');
@@ -193,7 +196,7 @@ export default function ActivityScreen() {
         </CardRows>
       </Card>
 
-      {canRespondToInvite || canJoin || me.invitationAccepted === false || (canLeave && me.status !== 'going') || (!closed && mutationError) ? (
+      {canRespondToInvite || canJoin || awaitingApproval || me.invitationAccepted === false || (canLeave && me.status !== 'going') || (!closed && mutationError) ? (
         <View className="gap-2">
           {canRespondToInvite ? (
             <View className="flex-row flex-wrap gap-2">
@@ -221,7 +224,7 @@ export default function ActivityScreen() {
             </Button>
           ) : null}
           {canLeave && me.status === 'waitlisted' ? <Text>{t('activities:waitlisted')}</Text> : null}
-          {canLeave && me.status === 'requested' ? <Text>{t('activities:requestSent')}</Text> : null}
+          {awaitingApproval ? <Text>{t('activities:requestSent')}</Text> : null}
           {mutationError ? (
             <Text role="alert" className="text-destructive">
               {t(errorMessageKey(mutationError))}
@@ -239,7 +242,7 @@ export default function ActivityScreen() {
             {t('activities:detail.going')} ({going.length}{a.max_participants ? `/${a.max_participants}` : ''})
           </Text>
         </CardHeader>
-        <PeopleList people={going} />
+        <PeopleList people={going} hosts={data.hosts} />
         {waitlisted.length ? <PeopleList title={`${t('activities:detail.waitlist')} (${waitlisted.length})`} people={waitlisted} /> : null}
         {me.isHost && requested.length ? (
           <View className="gap-2">
@@ -251,11 +254,24 @@ export default function ActivityScreen() {
                 <View key={p.userId} className="flex-row flex-wrap items-center gap-2">
                   <UserAvatar userId={p.userId} path={p.avatarPath} name={p.displayName} size={32} presenceSize={8} />
                   <Text wrapLongWords className="min-w-0 grow basis-32">{p.displayName}</Text>
-                  <Button size="sm" onPress={() => decide.mutate({ userId: p.userId, accept: true })}>
-                    <Text>{t('activities:detail.accept')}</Text>
+                  <Button
+                    size="icon"
+                    aria-label={t('activities:detail.accept')}
+                    disabled={decide.isPending}
+                    loading={decide.isPending && decide.variables?.userId === p.userId && decide.variables.accept}
+                    onPress={() => decide.mutate({ userId: p.userId, accept: true })}
+                  >
+                    <Check size={18} color={palette[scheme].primaryForeground} />
                   </Button>
-                  <Button size="sm" variant="outline" onPress={() => decide.mutate({ userId: p.userId, accept: false })}>
-                    <Text>{t('activities:detail.decline')}</Text>
+                  <Button
+                    size="icon"
+                    variant="outline"
+                    aria-label={t('activities:detail.decline')}
+                    disabled={decide.isPending}
+                    loading={decide.isPending && decide.variables?.userId === p.userId && !decide.variables.accept}
+                    onPress={() => decide.mutate({ userId: p.userId, accept: false })}
+                  >
+                    <X size={18} color={palette[scheme].foreground} />
                   </Button>
                 </View>
               ))}
@@ -297,17 +313,32 @@ function ActivityField({ label, children }: { label: string; children: ReactNode
 function PeopleList({
   title,
   people,
+  hosts,
 }: {
   title?: string;
   people: { userId: string; displayName: string; avatarPath: string | null }[];
+  hosts?: ActivityDetail['hosts'];
 }) {
+  const { t } = useTranslation('activities');
+  const hostRoles = new Map(hosts?.map(({ userId, role }) => [userId, role]));
+
   return (
     <View className="gap-1">
       {title ? <Text variant="label">{title}</Text> : null}
       <CardRows>
-        {people.length
-          ? people.map((p) => <PersonRow key={p.userId} userId={p.userId} displayName={p.displayName} avatarPath={p.avatarPath} />)
-          : <Text variant="muted">-</Text>}
+        {people.length ? people.map((p) => {
+          const role = hostRoles.get(p.userId);
+          const roleKey = role === 'host' ? 'edit.mainOrganizer' : role === 'co_host' ? 'edit.coHost' : 'detail.participant';
+          return (
+            <PersonRow
+              key={p.userId}
+              {...p}
+              nameAccessory={hosts ? (
+                <Badge variant="secondary" className="self-center"><Text>{t(roleKey)}</Text></Badge>
+              ) : null}
+            />
+          );
+        }) : <Text variant="muted">-</Text>}
       </CardRows>
     </View>
   );
@@ -512,10 +543,10 @@ function CoHosts({ data }: { data: ActivityDetail }) {
         {data.hosts.map((host) => (
           <View key={host.userId} className="flex-row flex-wrap items-center gap-2">
             <UserAvatar userId={host.userId} path={host.avatarPath} name={host.displayName} size={32} presenceSize={8} />
-            <View className="min-w-0 grow basis-32">
-              <Text wrapLongWords>{host.displayName}</Text>
-              {host.role === 'host' ? <Text variant="muted">{t('activities:edit.mainOrganizer')}</Text> : null}
-            </View>
+            <Text wrapLongWords className="min-w-0 grow basis-32">{host.displayName}</Text>
+            <Badge variant="secondary" className="self-center">
+              <Text>{t(host.role === 'host' ? 'activities:edit.mainOrganizer' : 'activities:edit.coHost')}</Text>
+            </Badge>
             {host.role === 'co_host' ? (
               <Button
                 size="icon"

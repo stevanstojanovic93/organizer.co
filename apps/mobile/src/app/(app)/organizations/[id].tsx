@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Check, LogOut, MessageCircle, Pencil, Trash2 } from 'lucide-react-native';
+import { Check, ChevronDown, LogOut, MessageCircle, Pencil, Trash2 } from 'lucide-react-native';
 import { Badge, Button, Card, CardRows, Input, palette, Text } from '@organizer/ui';
 import { BottomActionBar } from '@/components/bottom-action-bar';
 import { ConfirmButton } from '@/components/confirm-button';
@@ -259,17 +259,25 @@ export default function OrganizationDetail() {
         {member ? <>
           <Card>
             <Text variant="h3">{t('common:orgs.members')}</Text>
-            {active.map((person) => (
-              <View key={person.userId} className="flex-row flex-wrap items-center gap-2 border-t border-border pt-3">
-                <UserAvatar path={person.avatarPath} userId={person.userId} name={person.displayName} size={36} presenceSize={8} />
-                <Text className="min-w-24 flex-1" wrapLongWords>{person.displayName}</Text>
-                {owner && person.role !== 'owner' ? <View className="ml-auto w-32">
-                  <ChoiceDropdown size="sm" triggerClassName="py-1" label={t('common:orgs.changeRole')} value={person.role} required
-                    options={editableRoles.map((role) => ({ value: role, label: t(`settings:profile.roles.${role}`) }))}
-                    onChange={(role) => { if (role && role !== person.role) setRole.mutate({ userId: person.userId, role: role as OrgRole }); }} />
-                </View> : <Text variant="muted" className="ml-auto">{t(`settings:profile.roles.${person.role}`)}</Text>}
-              </View>
-            ))}
+            {active.map((person) => {
+              const role = t(`settings:profile.roles.${person.role}`);
+              const roleChip = <Badge variant="secondary" className="self-center"><Text>{role}</Text></Badge>;
+              return (
+                <View key={person.userId} className="flex-row flex-wrap items-center gap-2 border-t border-border pt-3">
+                  <UserAvatar path={person.avatarPath} userId={person.userId} name={person.displayName} size={36} presenceSize={8} />
+                  <Text className="min-w-24 flex-1" wrapLongWords>{person.displayName}</Text>
+                  {owner && person.role !== 'owner' ? (
+                    <View className="ml-auto">
+                      <ChoiceDropdown size="sm" triggerClassName="border-transparent bg-transparent px-0"
+                        label={t('common:orgs.changeRole')} value={person.role} required
+                        triggerIcon={<>{roleChip}<ChevronDown size={16} color={palette[scheme].foreground} /></>}
+                        options={editableRoles.map((role) => ({ value: role, label: t(`settings:profile.roles.${role}`) }))}
+                        onChange={(role) => { if (role && role !== person.role) setRole.mutate({ userId: person.userId, role: role as OrgRole }); }} />
+                    </View>
+                  ) : roleChip}
+                </View>
+              );
+            })}
             {canApprove ? members.data?.filter((person) => person.status === 'pending').map((person) => (
               <View key={person.userId} className="flex-row flex-wrap items-center gap-2 border-t border-border pt-3">
                 <UserAvatar path={person.avatarPath} userId={person.userId} name={person.displayName} size={32} presenceSize={8} />

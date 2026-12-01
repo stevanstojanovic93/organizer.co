@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { detailsSchemaToZod, type Json } from '@organizer/schemas';
 import { Button, Card, CardHeader, CardTitle, Input, palette, Text } from '@organizer/ui';
 import { CoverPicker } from '@/components/cover-image';
-import { maximumOccurrences, occurrenceDates, recurrenceModes, type RecurrenceMode } from '@/lib/activity-recurrence';
+import { occurrenceDates, recurrenceModes, type RecurrenceMode } from '@/lib/activity-recurrence';
 import type { CoverInput } from '@/lib/cover-images';
 import { ChoiceDropdown } from '@/components/choice-dropdown';
 import { DateTimeField } from '@/components/date-time-field';
@@ -28,6 +28,8 @@ import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
 
 type LocationKind = 'office' | 'venue' | 'online' | 'tbd';
+
+const defaultSeriesSize = 4;
 
 /**
  * Create or edit an activity. Creating: pick a type, optionally private with invites, or
@@ -55,7 +57,6 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
 
   const [cover, setCover] = useState<CoverInput>(a?.cover_path ?? null);
   const [recurrence, setRecurrence] = useState<RecurrenceMode>('none');
-  const [count, setCount] = useState('4');
   const [weekdays, setWeekdays] = useState<number[]>([]);
   const [typeId, setTypeId] = useState<string | undefined>(a?.type_id);
   const [title, setTitle] = useState(a?.title ?? '');
@@ -111,12 +112,8 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
     if (!endsValid) next.endsAt = t('activities:create.invalidDate');
     if (endsAt && startsAt && endsAt < startsAt) next.endsAt = t('activities:create.endBeforeStart');
     const repeats = !existing && recurrence !== 'none';
-    const countN = Number(count);
     if (repeats) {
       if (!startsAt && startsValid) next.startsAt = t('activities:recurrence.startRequired');
-      if (!Number.isInteger(countN) || countN < 2 || countN > maximumOccurrences) {
-        next.count = t('activities:recurrence.invalidCount', { max: maximumOccurrences });
-      }
       if (recurrence === 'weekdays' && (!weekdays.length || (startsAt && !weekdays.includes(startsAt.getDay())))) {
         next.weekdays = t('activities:recurrence.invalidWeekdays');
       }
@@ -172,7 +169,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
         ...common,
         organizationId,
         typeId,
-        occurrences: startsAt ? occurrenceDates(startsAt, recurrence, countN, weekdays) : [],
+        occurrences: startsAt ? occurrenceDates(startsAt, recurrence, defaultSeriesSize, weekdays) : [],
         visibility: tribeId ? 'tribe' : isPrivate ? 'invite' : 'organization',
         joinPolicy: isPrivate && joinPolicy === 'open' ? 'invite' : joinPolicy,
         invitees: isPrivate && !tribeId ? invitees : [],
@@ -338,20 +335,6 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
                   />
                 ) : null}
                 {recurrence === 'weekdays' ? fieldError('weekdays') : null}
-                {recurrence !== 'none' ? (
-                  <View className="gap-2">
-                    <Text variant="label">{t('activities:recurrence.count')}</Text>
-                    <Input
-                      aria-label={t('activities:recurrence.count')}
-                      value={count}
-                      onChangeText={setCount}
-                      keyboardType="number-pad"
-                      maxLength={2}
-                      invalid={!!errors.count}
-                    />
-                    {fieldError('count')}
-                  </View>
-                ) : null}
               </View>
             ) : null}
           </Card>

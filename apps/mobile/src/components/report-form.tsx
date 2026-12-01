@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Input, Text } from '@organizer/ui';
@@ -52,13 +52,13 @@ export function ReportForm({
           role="dialog"
           aria-label={label}
           accessibilityViewIsModal
-          className="w-full max-w-sm gap-3 rounded-xl border border-border bg-card p-5 shadow-lg"
+          className="max-h-full w-full max-w-sm shrink gap-3 rounded-xl border border-border bg-card p-5 shadow-lg"
         >
           <Text variant="h3">{label}</Text>
           {done ? (
             <Text accessibilityLiveRegion="polite">{t('common:report.sent')}</Text>
           ) : (
-            <>
+            <ScrollView className="shrink" contentContainerClassName="gap-3" keyboardShouldPersistTaps="handled">
               <Text variant="label">{t('common:report.reason')}</Text>
               <Input
                 value={reason}
@@ -75,7 +75,7 @@ export function ReportForm({
                   {t(errorMessageKey(error))}
                 </Text>
               ) : null}
-            </>
+            </ScrollView>
           )}
           <View className="flex-row flex-wrap justify-end gap-2">
             <Button variant="outline" disabled={loading} onPress={close}>

@@ -1,4 +1,6 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { randomUUID } from 'expo-crypto';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { coverPath, type CoverInput } from '@/lib/cover-images';
 
@@ -224,6 +226,21 @@ export interface ActivityDetail {
     isInvited: boolean;
     invitationAccepted: boolean | null;
   };
+}
+
+export function useActivityParticipationRealtime(id: string | undefined) {
+  const qc = useQueryClient();
+  useFocusEffect(useCallback(() => {
+    if (!id) return;
+    const refresh = () => { void qc.invalidateQueries({ queryKey: ['activity', id] }); };
+    const channel = supabase
+      .channel(`activity-participations:${id}:${randomUUID()}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'participations', filter: `activity_id=eq.${id}` }, refresh)
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') refresh();
+      });
+    return () => { void supabase.removeChannel(channel); };
+  }, [id, qc]));
 }
 
 export function useActivity(id: string | undefined) {

@@ -64,3 +64,19 @@
     --glass-blur: 0px;
   }
 }
+
+/* Mobile Safari magnifies the page when focusing text rendered below 16px. */
+@media (any-pointer: coarse) {
+  input,
+  textarea,
+  [contenteditable="true"] {
+    font-size: 16px !important;
+  }
+}
+
+/* React Native Web mounts modal dialogs outside the app root. */
+body > div:not(#root) [role="dialog"][aria-modal="true"] {
+  top: var(--app-viewport-offset, 0px) !important;
+  bottom: auto !important;
+  height: var(--app-viewport-height, 100%) !important;
+}

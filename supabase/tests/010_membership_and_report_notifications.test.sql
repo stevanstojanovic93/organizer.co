@@ -1,7 +1,7 @@
 begin;
 \ir helpers/fixtures.psql
 
-select plan(10);
+select plan(14);
 
 insert into public.tribes (id, name, slug)
 values ('00000000-0000-7000-8000-0000000a1004', 'Standalone group', 'standalone-group');
@@ -74,6 +74,41 @@ select ok(exists (select 1 from public.notifications where type = 'activity_repo
   and payload ->> 'subject_name' = 'Open game' and payload ? 'report_id'), 'activity report names the activity for moderators');
 select ok(exists (select 1 from public.notifications where type = 'tribe_reported'
   and payload ->> 'subject_name' = 'Reportable group' and payload ? 'report_id'), 'group report names the group for moderators');
+
+reset role;
+create table tests.dispatched_join_requests (actor_id text);
+create or replace function private.dispatch_notification()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  if new.type = 'activity_join_request' then
+    insert into tests.dispatched_join_requests values (new.payload->>'actor_id');
+  end if;
+  return new;
+end;
+$$;
+
+select tests.login('mem1@acme.test');
+select is(public.decide_participation('00000000-0000-7000-8000-0000000a1002', tests.uid('mem2@acme.test'), false)::text,
+  'declined', 'the host can decline the initial request');
+
+select tests.login('mem2@acme.test');
+select is(public.join_activity('00000000-0000-7000-8000-0000000a1002')::text,
+  'requested', 'the same member can request again after being declined');
+
+select tests.login('mem1@acme.test');
+select is(
+  (select status::text from public.participations where activity_id = '00000000-0000-7000-8000-0000000a1002'
+    and user_id = tests.uid('mem2@acme.test')),
+  'requested', 'the renewed request is visible to the host'
+);
+
+reset role;
+select results_eq(
+  $$select actor_id from tests.dispatched_join_requests$$,
+  $$select tests.uid('mem2@acme.test')::text$$,
+  'the recurring applicant triggers a fresh push from the grouped notification'
+);
 
 select * from finish();
 rollback;
