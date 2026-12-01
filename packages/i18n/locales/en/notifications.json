@@ -126,5 +126,13 @@
   "organization_ownership_transferred": {
     "title": "Organization ownership transferred",
     "body": "You now own {subject_name}."
+  },
+  "studio_upcoming": {
+    "title": "SLAWKA",
+    "body": "Upcoming session with {client_name}."
+  },
+  "studio_renewal": {
+    "title": "SLAWKA",
+    "body": "Package renewal for {client_name}."
   }
 }

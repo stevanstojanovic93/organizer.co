@@ -1333,6 +1333,7 @@ export type Database = {
         };
         Returns: string;
       };
+      create_slawka: { Args: { owner_email: string }; Returns: string };
       create_tribe_with_members: {
         Args: { p_group: Json; p_members: string[] };
         Returns: string;
@@ -1448,6 +1449,8 @@ export type Database = {
           my_status: Database["public"]["Enums"]["member_status"] | null;
         }[];
       };
+      studio_change: { Args: { action: string; args: Json; p_org: string }; Returns: string };
+      studio_snapshot: { Args: { p_org: string }; Returns: Json };
       touch_organization_presence: { Args: never; Returns: undefined };
       my_memberships: {
         Args: Record<PropertyKey, never>;
