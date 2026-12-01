@@ -19,7 +19,7 @@
   "accept": "Accept",
   "decline": "Decline",
   "transferLeadership": "Hand over leadership",
-  "mine": "My groups",
+  "mine": "Groups I joined",
   "discover": "Groups you can join",
   "empty": "No groups to show yet.",
   "members": "{count, plural, one {# member} other {# members}}",

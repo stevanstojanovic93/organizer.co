@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Button, cn, Text } from '@organizer/ui';
 import { directoryList } from '@/lib/list-pagination';
+import { useWebPullToRefresh } from '@/lib/web-pull-to-refresh';
 
 remapProps(SectionList, {
   className: 'style',
@@ -28,6 +29,8 @@ export function DirectoryList<T extends { id: string }>({
   stickySectionHeaders?: boolean;
 }) {
   const { t } = useTranslation('common');
+  const webPull = useWebPullToRefresh(onRefresh, refreshing);
+  const isWeb = Platform.OS === 'web';
 
   return (
     <SectionList
@@ -39,14 +42,23 @@ export function DirectoryList<T extends { id: string }>({
       sections={sections}
       renderItem={({ item }) => renderItem(item)}
       renderSectionHeader={({ section }) => (
-        <View className={cn('gap-2 py-4', stickySectionHeaders && 'bg-background')}>
+        <View className={cn(
+          'gap-2 pb-4',
+          section.key !== sections[0]?.key ? 'pt-4' : header && 'pt-2',
+          stickySectionHeaders && 'bg-background',
+        )}>
           <Text variant="h3" numberOfLines={stickySectionHeaders ? 1 : undefined}>{section.title}</Text>
           <View className="border-b border-border" />
         </View>
       )}
       ItemSeparatorComponent={() => <View className="h-4" />}
       SectionSeparatorComponent={() => <View className="h-4" />}
-      ListHeaderComponent={header}
+      ListHeaderComponent={isWeb && onRefresh && refreshing ? (
+        <View>
+          <ActivityIndicator className="py-3" />
+          {header}
+        </View>
+      ) : header}
       ListEmptyComponent={empty}
       ListFooterComponent={loadingMore ? <ActivityIndicator className="py-4" /> : loadMoreFailed ? (
         <Button variant="outline" onPress={onLoadMore}><Text>{t('actions.retry')}</Text></Button>
@@ -60,7 +72,8 @@ export function DirectoryList<T extends { id: string }>({
       keyboardShouldPersistTaps="always"
       keyboardDismissMode={Platform.OS === 'web' ? 'none' : 'on-drag'}
       refreshing={refreshing}
-      onRefresh={onRefresh}
+      onRefresh={isWeb ? undefined : onRefresh}
+      {...webPull}
     />
   );
 }

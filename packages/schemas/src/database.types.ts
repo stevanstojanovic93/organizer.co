@@ -25,6 +25,7 @@ export type Database = {
           location: NonNullable<Json>;
           max_participants: number | null;
           min_participants: number;
+          notify_organization: boolean;
           office_id: string | null;
           organization_id: string;
           recurrence: string | null;
@@ -56,6 +57,7 @@ export type Database = {
           location?: NonNullable<Json>;
           max_participants?: number | null;
           min_participants?: number;
+          notify_organization?: boolean;
           office_id?: string | null;
           organization_id: string;
           recurrence?: string | null;
@@ -86,6 +88,7 @@ export type Database = {
           location?: NonNullable<Json>;
           max_participants?: number | null;
           min_participants?: number;
+          notify_organization?: boolean;
           office_id?: string | null;
           organization_id?: string;
           recurrence?: string | null;
@@ -164,6 +167,7 @@ export type Database = {
       };
       activity_invites: {
         Row: {
+          accepted: boolean | null;
           activity_id: string;
           created_at: string;
           invited_by: string | null;
@@ -171,12 +175,14 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          accepted?: boolean | null;
           activity_id: string;
           created_at?: string;
           invited_by?: string | null;
           user_id: string;
         };
         Update: {
+          accepted?: boolean | null;
           activity_id?: string;
           created_at?: string;
           invited_by?: string | null;
@@ -1327,6 +1333,10 @@ export type Database = {
         };
         Returns: string;
       };
+      create_tribe_with_members: {
+        Args: { p_group: Json; p_members: string[] };
+        Returns: string;
+      };
       create_organization: {
         Args: { p_category?: Database["public"]["Enums"]["organization_category"]; p_name: string; p_slug: string };
         Returns: string;
@@ -1391,6 +1401,10 @@ export type Database = {
       is_org_moderator: { Args: { org: string }; Returns: boolean };
       is_superowner: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_tribe_member: { Args: { tribe: string }; Returns: boolean };
+      respond_to_activity_invite: {
+        Args: { p_activity: string; p_accept: boolean };
+        Returns: undefined;
+      };
       join_activity: {
         Args: { p_activity: string; p_note?: string };
         Returns: Database["public"]["Enums"]["participation_status"];
@@ -1421,6 +1435,7 @@ export type Database = {
         Args: { p_org?: string };
         Returns: {
           category: Database["public"]["Enums"]["organization_category"];
+          created_by_me: boolean;
           id: string;
           name: string;
           description: string | null;

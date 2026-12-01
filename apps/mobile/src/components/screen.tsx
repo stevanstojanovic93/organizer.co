@@ -1,9 +1,10 @@
 import type { ComponentRef, ReactNode, Ref } from 'react';
-import { RefreshControl, ScrollView, View, type ScrollViewProps } from 'react-native';
+import { ActivityIndicator, Platform, RefreshControl, ScrollView, View, type ScrollViewProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { cn, Text } from '@organizer/ui';
 import { GlassSurface } from '@/components/glass-surface';
+import { useWebPullToRefresh } from '@/lib/web-pull-to-refresh';
 
 export function ScreenHeader({ children, className }: { children: ReactNode; className?: string }) {
   return (
@@ -47,6 +48,8 @@ export function Screen({
   scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
   className?: string;
 }) {
+  const webPull = useWebPullToRefresh(onRefresh, refreshing);
+  const isWeb = Platform.OS === 'web';
   const content = (
     <View className={cn('w-full max-w-2xl self-center gap-8 px-5 pb-10 sm:px-8', header ? 'pt-7' : 'pt-6 sm:pt-8', className)}>
       {children}
@@ -62,8 +65,10 @@ export function Screen({
           keyboardShouldPersistTaps={keyboardShouldPersistTaps}
           className="min-h-0 flex-1 web:overscroll-contain"
           contentContainerClassName="grow"
-          refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} /> : undefined}
+          {...webPull}
+          refreshControl={!isWeb && onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} /> : undefined}
         >
+          {isWeb && onRefresh && refreshing ? <ActivityIndicator className="pt-3" /> : null}
           {content}
         </ScrollView>
       ) : content}

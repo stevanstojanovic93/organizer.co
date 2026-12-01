@@ -1,7 +1,7 @@
 begin;
 \ir helpers/fixtures.psql
 
-select plan(24);
+select plan(26);
 select tests.create_user('applicant@directory.test');
 
 select tests.login('applicant@directory.test');
@@ -120,6 +120,12 @@ select is(
 
 select public.create_organization('Sports test', 'sports-directory-test', 'sports');
 select public.create_organization('Uncategorized test', 'uncategorized-directory-test');
+select is(
+  (select created_by_me from public.organization_directory() where name = 'Sports test'),
+  true, 'the directory identifies an organization created by the caller');
+select is(
+  (select created_by_me from public.organization_directory('00000000-0000-7000-8000-00000000a001')),
+  false, 'transferring ownership does not make the new owner the creator');
 select is(
   (select category::text from public.organization_directory() where name = 'Sports test'),
   'sports', 'creation stores the selected category');

@@ -226,6 +226,8 @@ export default function ChatScreen() {
     if (editing) {
       edit.mutate({ id: editing.id, body }, { onSuccess: clear });
     } else {
+      // Mobile browsers need focus to be restored during the Send gesture.
+      composer.current?.focus();
       if (attachment) scrollToLatest();
       send.mutate({ id: randomUUID(), body, replyTo: replyTo?.id, attachment }, { onSuccess: () => { clear(); scrollToLatest(); } });
     }

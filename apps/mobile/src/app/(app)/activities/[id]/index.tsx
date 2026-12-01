@@ -14,7 +14,8 @@ import { nsKey } from '@/components/details-fields';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SubHeader } from '@/components/main-screen';
 import { MemberSelectionMenu } from '@/components/member-selection-menu';
-import { ReportForm, ReportablePerson } from '@/components/report-form';
+import { PersonRow } from '@/components/person-row';
+import { ReportForm } from '@/components/report-form';
 import { Screen } from '@/components/screen';
 import { UserAvatar } from '@/components/user-avatar';
 import { SubjectThumbnail } from '@/components/subject-thumbnail';
@@ -26,6 +27,7 @@ import {
   useDeleteOrder,
   useInvite,
   useJoinActivity,
+  useRespondToActivityInvite,
   useLeaveActivity,
   useRemoveActivity,
   useRemoveCoHost,
@@ -46,13 +48,12 @@ export default function ActivityScreen() {
   const { scheme } = useTheme();
   const query = useActivity(id);
   const join = useJoinActivity(id);
+  const respondToInvite = useRespondToActivityInvite(id);
   const leave = useLeaveActivity(id);
   const decide = useDecideParticipation(id);
   const remove = useRemoveActivity(id);
   const report = useReport();
-  const userReport = useReport();
   const org = useMyOrg();
-  const [reportingUserId, setReportingUserId] = useState<string | null>(null);
 
   if (query.isLoading) return <LoadingScreen />;
   const data = query.data;
@@ -81,28 +82,18 @@ export default function ActivityScreen() {
   const location = a.location as { kind?: string; name?: string } | null;
   const where = location?.name || (location?.kind ? t(`activities:create.locationKind.${location.kind}`, { defaultValue: '' }) : '');
   const canLeave = !closed && !me.isMainHost && active;
-  const canJoin = !closed && !me.isMainHost && !active;
+  const canRespondToInvite = !closed && a.status !== 'draft' && !me.isHost && me.isInvited
+    && me.invitationAccepted === null && me.status !== 'going' && me.status !== 'waitlisted';
+  const declinedPrivateInvite = me.invitationAccepted === false && (a.visibility === 'invite' || a.join_policy === 'invite');
+  const canJoin = !closed && !me.isMainHost && !active && !canRespondToInvite && !declinedPrivateInvite;
   const canDelete = a.host_id === me.userId;
-  const mutationError = join.error ?? decide.error;
+  const mutationError = respondToInvite.error ?? join.error ?? decide.error;
   const actionError = remove.error ?? leave.error;
-  const reportPerson = org.data
-    ? {
-        currentUserId: me.userId,
-        selectedUserId: reportingUserId,
-        onSelect: (userId: string) => {
-          userReport.reset();
-          setReportingUserId(userId);
-        },
-        onCancel: () => setReportingUserId(null),
-        onSubmit: (userId: string, reason: string) => userReport.mutate({ orgId: a.organization_id, subjectType: 'user', subjectId: userId, reason }),
-        loading: userReport.isPending,
-        error: userReport.error,
-        done: userReport.isSuccess,
-      }
-    : undefined;
 
   return (
     <Screen
+      refreshing={query.isRefetching}
+      onRefresh={() => void query.refetch()}
       header={
         <SubHeader
           title={title}
@@ -130,9 +121,14 @@ export default function ActivityScreen() {
               <Trash2 size={18} color={palette[scheme].destructive} />
             </ConfirmButton>
           ) : canLeave ? (
-            <Button variant="destructiveOutline" size="icon" aria-label={t('common:actions.leave')} onPress={() => leave.mutate(undefined)} loading={leave.isPending}>
+            <ConfirmButton
+              triggerIconLabel={t('common:actions.leave')}
+              message={t('activities:confirmLeave')}
+              onConfirm={() => leave.mutate(undefined)}
+              loading={leave.isPending}
+            >
               <LogOut size={18} color={palette[scheme].destructive} style={{ transform: [{ rotate: '180deg' }] }} />
-            </Button>
+            </ConfirmButton>
           ) : null}
           feedback={actionError ? (
             <Text role="alert" className="text-destructive">{t(errorMessageKey(actionError))}</Text>
@@ -197,11 +193,31 @@ export default function ActivityScreen() {
         </CardRows>
       </Card>
 
-      {canJoin || (canLeave && me.status !== 'going') || (!closed && mutationError) ? (
+      {canRespondToInvite || canJoin || me.invitationAccepted === false || (canLeave && me.status !== 'going') || (!closed && mutationError) ? (
         <View className="gap-2">
+          {canRespondToInvite ? (
+            <View className="flex-row flex-wrap gap-2">
+              <Button
+                onPress={() => respondToInvite.mutate(true)}
+                disabled={respondToInvite.isPending}
+                loading={respondToInvite.isPending && respondToInvite.variables === true}
+              >
+                <Text>{t('activities:acceptInvite')}</Text>
+              </Button>
+              <Button
+                variant="outline"
+                onPress={() => respondToInvite.mutate(false)}
+                disabled={respondToInvite.isPending}
+                loading={respondToInvite.isPending && respondToInvite.variables === false}
+              >
+                <Text>{t('activities:declineInvite')}</Text>
+              </Button>
+            </View>
+          ) : null}
+          {me.invitationAccepted === false ? <Text variant="muted">{t('activities:inviteDeclined')}</Text> : null}
           {canJoin ? (
             <Button onPress={() => join.mutate(undefined)} loading={join.isPending}>
-              <Text>{t('common:actions.join')}</Text>
+              <Text>{t(a.join_policy === 'approval' ? 'activities:requestToJoin' : 'common:actions.join')}</Text>
             </Button>
           ) : null}
           {canLeave && me.status === 'waitlisted' ? <Text>{t('activities:waitlisted')}</Text> : null}
@@ -223,8 +239,8 @@ export default function ActivityScreen() {
             {t('activities:detail.going')} ({going.length}{a.max_participants ? `/${a.max_participants}` : ''})
           </Text>
         </CardHeader>
-        <PeopleList people={going} reportPerson={reportPerson} />
-        {waitlisted.length ? <PeopleList title={`${t('activities:detail.waitlist')} (${waitlisted.length})`} people={waitlisted} reportPerson={reportPerson} /> : null}
+        <PeopleList people={going} />
+        {waitlisted.length ? <PeopleList title={`${t('activities:detail.waitlist')} (${waitlisted.length})`} people={waitlisted} /> : null}
         {me.isHost && requested.length ? (
           <View className="gap-2">
             <Text variant="label">
@@ -281,18 +297,16 @@ function ActivityField({ label, children }: { label: string; children: ReactNode
 function PeopleList({
   title,
   people,
-  reportPerson,
 }: {
   title?: string;
   people: { userId: string; displayName: string; avatarPath: string | null }[];
-  reportPerson?: Omit<Parameters<typeof ReportablePerson>[0], 'userId' | 'displayName'>;
 }) {
   return (
     <View className="gap-1">
       {title ? <Text variant="label">{title}</Text> : null}
       <CardRows>
         {people.length
-          ? people.map((p) => <ReportablePerson key={p.userId} userId={p.userId} displayName={p.displayName} avatarPath={p.avatarPath} {...reportPerson} />)
+          ? people.map((p) => <PersonRow key={p.userId} userId={p.userId} displayName={p.displayName} avatarPath={p.avatarPath} />)
           : <Text variant="muted">-</Text>}
       </CardRows>
     </View>

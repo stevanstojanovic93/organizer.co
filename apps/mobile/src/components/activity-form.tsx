@@ -71,6 +71,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
   const [joinPolicy, setJoinPolicy] = useState<JoinPolicy>(a?.join_policy ?? 'open');
   const [waitlist, setWaitlist] = useState(a?.waitlist_enabled ?? true);
   const [isPrivate, setIsPrivate] = useState(false);
+  const [notifyOrganization, setNotifyOrganization] = useState(false);
   const [invitees, setInvitees] = useState<string[]>([]);
   const [details, setDetails] = useState<DetailsValues>({
     ...((a?.details ?? {}) as DetailsValues),
@@ -175,6 +176,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
         visibility: tribeId ? 'tribe' : isPrivate ? 'invite' : 'organization',
         joinPolicy: isPrivate && joinPolicy === 'open' ? 'invite' : joinPolicy,
         invitees: isPrivate && !tribeId ? invitees : [],
+        notifyOrganization: !isPrivate && !tribeId && notifyOrganization,
         tribeId: tribeId ?? null,
       },
       { onSuccess: (id) => router.replace({ pathname: '/(app)/activities/[id]', params: { id } }) },
@@ -439,7 +441,10 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
                   { value: true, label: t('activities:create.private') },
                 ]}
                 value={isPrivate}
-                onChange={(v) => setIsPrivate(v ?? false)}
+                onChange={(v) => {
+                  setIsPrivate(v ?? false);
+                  if (v) setNotifyOrganization(false);
+                }}
                 required
               />
               {isPrivate ? (
@@ -451,7 +456,22 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
                   <MemberPicker members={members.data ?? []} selected={invitees} onChange={setInvitees} exclude={session ? [session.user.id] : []} />
                   {fieldError('invitees')}
                 </>
-              ) : null}
+              ) : (
+                <View className="gap-2">
+                  <Text variant="label">{t('activities:create.notifyOrganization')}</Text>
+                  <ChoiceDropdown
+                    label={t('activities:create.notifyOrganization')}
+                    options={[
+                      { value: false, label: t('common:no') },
+                      { value: true, label: t('common:yes') },
+                    ]}
+                    value={notifyOrganization}
+                    onChange={(v) => setNotifyOrganization(v ?? false)}
+                    required
+                  />
+                  <Text variant="muted">{t('activities:create.notifyOrganizationHint')}</Text>
+                </View>
+              )}
             </Card>
           ) : null}
 

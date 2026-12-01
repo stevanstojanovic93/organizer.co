@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { randomUUID } from 'expo-crypto';
 
 import type { Enums, Tables } from '@organizer/schemas';
 import { coverPath, type CoverInput } from '@/lib/cover-images';
@@ -20,6 +19,7 @@ export interface TribeListItem {
   joinPolicy: Enums<'join_policy'>;
   isListed: boolean;
   members: number | null;
+  createdByMe: boolean;
   myRole: TribeRole | null;
   myStatus: TribeMemberStatus | null;
 }
@@ -33,7 +33,7 @@ async function ok<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<T> {
 export function useTribes(
   orgId: string | undefined,
   organizationOnly = false,
-  options?: DirectoryQuery & { filter: 'all' | 'mine' | 'others' },
+  options?: DirectoryQuery & { filter: 'all' | 'created' | 'mine' | 'others' },
 ) {
   const { session } = useAuth();
   const me = session?.user.id;
@@ -44,7 +44,7 @@ export function useTribes(
     queryFn: async ({ pageParam: offset, signal }): Promise<{ items: TribeListItem[]; next?: number }> => {
       const request = supabase
         .from('tribes')
-        .select('id, organization_id, name, description, cover_path, join_policy, is_listed, tribe_members (user_id, role, status), active_members:tribe_members()')
+        .select('id, organization_id, name, description, cover_path, join_policy, is_listed, created_by, tribe_members (user_id, role, status), active_members:tribe_members()')
         .eq('status', 'active')
         .order('name', { ascending: options?.sort !== 'desc' })
         .order('id');
@@ -55,7 +55,10 @@ export function useTribes(
 
       if (options) {
         if (options.search) request.ilike('name', containsPattern(options.search));
-        if (options.filter !== 'all') {
+        if (options.filter === 'created') {
+          request.eq('created_by', me!);
+        } else if (options.filter !== 'all') {
+          request.or(`created_by.is.null,created_by.neq.${me}`);
           request.eq('active_members.user_id', me!).eq('active_members.status', 'active');
           if (options.filter === 'mine') request.not('active_members', 'is', null);
           else request.is('active_members', null);
@@ -77,6 +80,7 @@ export function useTribes(
           members: t.organization_id || mine?.status === 'active'
             ? t.tribe_members.filter((m) => m.status === 'active').length
             : null,
+          createdByMe: t.created_by === me,
           myRole: mine?.status === 'active' ? mine.role : null,
           myStatus: mine?.status ?? null,
         };
@@ -171,6 +175,7 @@ export interface TribeInput {
   description?: string;
   joinPolicy: Enums<'join_policy'>;
   isListed: boolean;
+  memberIds?: string[];
 }
 
 function slugify(name: string) {
@@ -187,11 +192,9 @@ function slugify(name: string) {
 
 export function useCreateTribe(orgId: string | undefined) {
   const { session } = useAuth();
-  return useTribeMutation(undefined, async (input: TribeInput) => {
-    const id = randomUUID();
-    await ok(
-      supabase.from('tribes').insert({
-        id,
+  return useTribeMutation(undefined, async (input: TribeInput) =>
+    ok(supabase.rpc('create_tribe_with_members', {
+      p_group: {
         organization_id: orgId!,
         name: input.name.trim(),
         slug: slugify(input.name),
@@ -199,11 +202,10 @@ export function useCreateTribe(orgId: string | undefined) {
         join_policy: input.joinPolicy,
         is_listed: input.isListed,
         cover_path: await coverPath(input.cover, session!.user.id),
-        leader_id: session!.user.id,
-      }),
-    );
-    return id;
-  });
+      },
+      p_members: input.memberIds ?? [],
+    })),
+  );
 }
 
 export function useUpdateTribe(tribeId: string) {

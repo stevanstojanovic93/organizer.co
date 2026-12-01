@@ -129,7 +129,7 @@ export interface FeedItem {
 export type ActivitySection = 'happeningNow' | 'today' | 'thisWeek' | 'later' | 'noDate';
 
 /** Upcoming and ongoing activities the user can see (RLS decides visibility). */
-export function useFeed(orgId: string | undefined, options?: DirectoryQuery & { filter: ActivitySection | 'all' }) {
+export function useFeed(orgId: string | undefined, options?: DirectoryQuery & { filter: ActivitySection | 'all' | 'created' }) {
   const { session } = useAuth();
   const me = session?.user.id;
   const query = useInfiniteQuery({
@@ -158,6 +158,7 @@ export function useFeed(orgId: string | undefined, options?: DirectoryQuery & { 
         const week = new Date(Date.parse(snapshot) + 7 * 24 * 3600_000).toISOString();
 
         switch (options.filter) {
+          case 'created': request.eq('host_id', me!); break;
           case 'happeningNow': request.lte('starts_at', snapshot); break;
           case 'today': request.gt('starts_at', snapshot).lte('starts_at', endOfToday.toISOString()); break;
           case 'thisWeek': request.gt('starts_at', endOfToday.toISOString()).lte('starts_at', week); break;
@@ -221,6 +222,7 @@ export interface ActivityDetail {
     isHost: boolean;
     isMainHost: boolean;
     isInvited: boolean;
+    invitationAccepted: boolean | null;
   };
 }
 
@@ -242,7 +244,7 @@ export function useActivity(id: string | undefined) {
       const [hosts, participations, invites, orders, privateDetails] = await Promise.all([
         supabase.from('activity_hosts').select('user_id, role').eq('activity_id', id!),
         supabase.from('participations').select('user_id, status, created_at').eq('activity_id', id!).order('created_at'),
-        supabase.from('activity_invites').select('user_id, invited_by').eq('activity_id', id!),
+        supabase.from('activity_invites').select('user_id, invited_by, accepted').eq('activity_id', id!),
         supabase.from('activity_orders').select('*').eq('activity_id', id!).order('created_at'),
         supabase.from('activity_private_details').select('details').eq('activity_id', id!).maybeSingle(),
       ]);
@@ -262,6 +264,7 @@ export function useActivity(id: string | undefined) {
       const { type, ...row } = activity;
       const myParticipation = participations.data?.find((p) => p.user_id === me);
       const myHost = hosts.data?.find((h) => h.user_id === me);
+      const myInvite = invites.data?.find((i) => i.user_id === me);
 
       return {
         activity: row,
@@ -278,7 +281,8 @@ export function useActivity(id: string | undefined) {
           status: myParticipation?.status ?? null,
           isHost: !!myHost,
           isMainHost: myHost?.role === 'host',
-          isInvited: !!invites.data?.some((i) => i.user_id === me),
+          isInvited: !!myInvite && myInvite.accepted !== false,
+          invitationAccepted: myInvite?.accepted ?? null,
         },
       };
     },
@@ -308,6 +312,7 @@ export interface NewActivity {
   details: Record<string, Json>;
   privateDetails: Record<string, Json>;
   invitees: string[];
+  notifyOrganization?: boolean;
   tribeId?: string | null;
   cover: CoverInput;
   occurrences: Date[];
@@ -329,6 +334,7 @@ export function useCreateActivity() {
           title: input.title.trim(),
           description: input.description?.trim() || null,
           visibility: input.visibility,
+          notify_organization: input.notifyOrganization ?? false,
           starts_at: input.startsAt?.toISOString() ?? null,
           ends_at: input.endsAt?.toISOString() ?? null,
           location: input.location,
@@ -370,6 +376,12 @@ async function check<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<T>
 export function useJoinActivity(activityId: string) {
   return useActivityMutation(activityId, (note: string | undefined) =>
     check(supabase.rpc('join_activity', { p_activity: activityId, p_note: note })),
+  );
+}
+
+export function useRespondToActivityInvite(activityId: string) {
+  return useActivityMutation(activityId, (accept: boolean) =>
+    check(supabase.rpc('respond_to_activity_invite', { p_activity: activityId, p_accept: accept })),
   );
 }
 

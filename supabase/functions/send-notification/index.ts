@@ -30,6 +30,30 @@ interface NotificationRow {
 
 async function pushContext(record: NotificationRow): Promise<PushContext | null> {
   const payload = record.payload;
+  if (record.type === 'organization_group_created') {
+    if (typeof payload.tribe_id !== 'string' || !record.organization_id) return null;
+    const [group, membership] = await Promise.all([
+      supabase.from('tribes').select('id').eq('id', payload.tribe_id)
+        .eq('organization_id', record.organization_id).eq('is_listed', true).eq('status', 'active').maybeSingle(),
+      supabase.from('organization_members').select('user_id').eq('organization_id', record.organization_id)
+        .eq('user_id', record.user_id).eq('status', 'active').maybeSingle(),
+    ]);
+    if (group.error || membership.error) throw new Error('Could not read group announcement context');
+    return group.data && membership.data ? {} : null;
+  }
+  if (record.type === 'organization_activity_published') {
+    if (typeof payload.activity_id !== 'string' || !record.organization_id) return null;
+    const [activity, membership] = await Promise.all([
+      supabase.from('activities').select('title').eq('id', payload.activity_id)
+        .eq('organization_id', record.organization_id).eq('visibility', 'organization')
+        .is('tribe_id', null).is('deleted_at', null).in('status', ['published', 'confirmed', 'full'])
+        .or(`ends_at.is.null,ends_at.gt.${new Date().toISOString()}`).maybeSingle(),
+      supabase.from('organization_members').select('user_id').eq('organization_id', record.organization_id)
+        .eq('user_id', record.user_id).eq('status', 'active').maybeSingle(),
+    ]);
+    if (activity.error || membership.error) throw new Error('Could not read organization announcement context');
+    return activity.data && membership.data ? { subject: activity.data.title } : null;
+  }
   if (record.type === 'activity_start_reminder') {
     if (typeof payload.activity_id !== 'string' || typeof payload.starts_at !== 'string') return null;
     const { data, error } = await supabase.from('activities').select('id')
@@ -124,7 +148,9 @@ Deno.serve(async (req) => {
     const context = await pushContext(record);
     if (!context) {
       return Response.json({
-        skipped: record.type === 'activity_start_reminder' ? 'activity_unavailable' : 'message_unavailable',
+        skipped: record.type === 'chat_message' ? 'message_unavailable'
+          : record.type === 'organization_group_created' ? 'group_unavailable'
+          : 'activity_unavailable',
       });
     }
     const text = renderPush(profile?.locale ?? 'en', record.type, record.payload, context);

@@ -13,7 +13,7 @@ import { useMyOrg } from '@/lib/org';
 import { useTribes } from '@/lib/tribes';
 
 export default function Tribes() {
-  const [filter, setFilter] = useState<'all' | 'mine' | 'others'>('all');
+  const [filter, setFilter] = useState<'all' | 'created' | 'mine' | 'others'>('all');
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortDirection>('asc');
   const { t } = useTranslation(['tribes', 'common', 'errors']);
@@ -22,8 +22,10 @@ export default function Tribes() {
 
   if (org.isLoading) return <LoadingScreen />;
 
-  const mine = (tribes.data ?? []).filter((group) => group.myRole);
-  const others = (tribes.data ?? []).filter((group) => !group.myRole);
+  const groups = tribes.data ?? [];
+  const created = groups.filter((group) => group.createdByMe);
+  const mine = groups.filter((group) => !group.createdByMe && group.myRole);
+  const others = groups.filter((group) => !group.createdByMe && !group.myRole);
   const canCreate = !!org.data && org.data.role !== 'guest';
   const loadMore = tribes.hasNextPage && !tribes.isFetching
     ? () => void tribes.fetchNextPage({ cancelRefetch: false })
@@ -36,6 +38,7 @@ export default function Tribes() {
       searchToolbar
       toolbar={<ListControls search={search} onSearch={setSearch} filter={filter} onFilter={setFilter} sort={sort} onSort={setSort} filters={[
         { value: 'all', label: t('common:listControls.all') },
+        { value: 'created', label: t('common:listControls.createdByMe') },
         { value: 'mine', label: t('tribes:mine') },
         { value: 'others', label: t('tribes:discover') },
       ]} />}
@@ -44,6 +47,7 @@ export default function Tribes() {
       <DirectoryList
         key={JSON.stringify([org.data?.id, filter, sort, search])}
         sections={[
+          { key: 'created', title: t('common:listControls.createdByMe'), data: created },
           { key: 'mine', title: t('tribes:mine'), data: mine },
           { key: 'others', title: t('tribes:discover'), data: others },
         ].filter((section) => section.data.length > 0)}

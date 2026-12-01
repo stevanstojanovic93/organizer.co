@@ -1,7 +1,7 @@
 begin;
 \ir helpers/fixtures.psql
 
-select plan(8);
+select plan(10);
 
 insert into public.tribes (id, name, slug)
 values ('00000000-0000-7000-8000-0000000a1004', 'Standalone group', 'standalone-group');
@@ -17,6 +17,16 @@ values
 
 insert into public.tribes (id, organization_id, name, slug, leader_id)
 values ('00000000-0000-7000-8000-0000000a1003', '00000000-0000-7000-8000-00000000a001', 'Reportable group', 'reportable-group', auth.uid());
+
+select is_empty(
+  $$select 1 from public.notifications
+    where payload->>'activity_id' in ('00000000-0000-7000-8000-0000000a1001', '00000000-0000-7000-8000-0000000a1002')$$,
+  'creating activities does not notify their creator'
+);
+select is_empty(
+  $$select 1 from public.notifications where payload->>'tribe_id' = '00000000-0000-7000-8000-0000000a1003'$$,
+  'creating a group and becoming its leader does not notify its creator'
+);
 
 select tests.login('mem2@acme.test');
 select public.join_activity('00000000-0000-7000-8000-0000000a1001');

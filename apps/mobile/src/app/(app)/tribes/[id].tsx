@@ -13,7 +13,8 @@ import { ConfirmButton, ConfirmDialog } from '@/components/confirm-button';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SubHeader } from '@/components/main-screen';
 import { MemberSelectionMenu } from '@/components/member-selection-menu';
-import { ReportForm, ReportablePerson } from '@/components/report-form';
+import { PersonRow } from '@/components/person-row';
+import { ReportForm } from '@/components/report-form';
 import { Screen } from '@/components/screen';
 import { CoverImage } from '@/components/cover-image';
 import { SubjectThumbnail } from '@/components/subject-thumbnail';
@@ -51,11 +52,9 @@ export default function TribeScreen() {
   const archive = useArchiveTribe(id);
   const update = useUpdateTribe(id);
   const report = useReport();
-  const userReport = useReport();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const [editing, setEditing] = useState(false);
   const [message, setMessage] = useState('');
-  const [reportingUserId, setReportingUserId] = useState<string | null>(null);
 
   if (query.isLoading) return <LoadingScreen />;
   const data = query.data;
@@ -86,6 +85,11 @@ export default function TribeScreen() {
 
   const renderScreen = (form?: ReactNode, saveAction?: ReactNode, formFeedback?: ReactNode) => (
     <Screen
+      refreshing={!editing && (query.isRefetching || (isMember && !!orgId && feed.isRefetching))}
+      onRefresh={editing ? undefined : () => {
+        void query.refetch();
+        if (isMember && orgId) void feed.refetch();
+      }}
       header={
         <SubHeader
           title={editing ? t('tribes:edit') : tribe.name}
@@ -214,25 +218,7 @@ export default function TribeScreen() {
 
       {(isLeader || isMod) && requests.length ? <Requests tribeId={tribe.id} requests={requests} /> : null}
 
-      {orgId || isMember ? (
-        <Members
-          data={data}
-          members={active}
-          reportPerson={orgId ? {
-            currentUserId: me.userId,
-            selectedUserId: reportingUserId,
-            onSelect: (userId) => {
-              userReport.reset();
-              setReportingUserId(userId);
-            },
-            onCancel: () => setReportingUserId(null),
-            onSubmit: (userId, reason) => userReport.mutate({ orgId, subjectType: 'user', subjectId: userId, reason }),
-            loading: userReport.isPending,
-            error: userReport.error,
-            done: userReport.isSuccess,
-          } : undefined}
-        />
-      ) : null}
+      {orgId || isMember ? <Members data={data} members={active} /> : null}
 
       {(isLeader || isMod) && orgId ? <AddMembers data={data} orgId={orgId} /> : null}
 
@@ -327,11 +313,9 @@ const VISIBLE_MEMBER_ROWS = 7;
 function Members({
   data,
   members,
-  reportPerson,
 }: {
   data: TribeDetail;
   members: TribeMember[];
-  reportPerson?: Omit<Parameters<typeof ReportablePerson>[0], 'userId' | 'displayName'>;
 }) {
   const { t } = useTranslation(['tribes', 'errors']);
   const setRole = useSetTribeRole(data.tribe.id);
@@ -369,11 +353,10 @@ function Members({
                 } : undefined}
               >
                 <View className="flex-row items-center gap-2">
-                  <ReportablePerson
+                  <PersonRow
                     userId={m.userId}
                     displayName={m.displayName}
                     avatarPath={m.avatarPath}
-                    {...reportPerson}
                     nameAccessory={m.role !== 'member' ? (
                       <Badge variant="secondary" className="self-center">
                         <Text>{t(`tribes:roles.${m.role}`)}</Text>

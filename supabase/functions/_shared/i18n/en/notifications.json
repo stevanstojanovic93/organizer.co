@@ -24,6 +24,14 @@
     "title": "New activity in your group",
     "body": "Open the activity to see the details and join."
   },
+  "organization_group_created": {
+    "title": "New group in your organization",
+    "body": "Open the group to see the details."
+  },
+  "organization_activity_published": {
+    "title": "New organization activity",
+    "body": "Open the activity to see the details."
+  },
   "activity_start_reminder": {
     "title": "Activity starting soon",
     "body": "{activity_title} starts in {minutes} min."
@@ -52,7 +60,7 @@
   },
   "activity_cancelled": {
     "title": "Activity cancelled",
-    "body": "An activity you joined was cancelled."
+    "body": "An activity was cancelled."
   },
   "activity_removed_by_moderator": {
     "title": "Activity removed",
@@ -70,13 +78,25 @@
     "title": "Activity type not approved",
     "body": "Your proposed activity type wasn't approved."
   },
+  "activity_invite_accepted": {
+    "title": "Activity invitation accepted",
+    "body": "{actor_name} accepted your invitation to {activity_title}."
+  },
+  "activity_invite_declined": {
+    "title": "Activity invitation declined",
+    "body": "{actor_name} declined your invitation to {activity_title}."
+  },
   "activity_invited": {
     "title": "You're invited",
-    "body": "You were invited to a private activity."
+    "body": "You were invited to an activity."
   },
   "tribe_added": {
     "title": "Added to a group",
     "body": "You were added to a group."
+  },
+  "tribe_archived": {
+    "title": "Group archived",
+    "body": "A group you belonged to was archived."
   },
   "tribe_archived_by_moderator": {
     "title": "Group archived",

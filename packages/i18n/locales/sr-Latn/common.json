@@ -23,7 +23,8 @@
     "ascending": "Rastuće",
     "descending": "Opadajuće",
     "noResults": "Nema odgovarajućih rezultata.",
-    "myOrganizations": "Moje organizacije",
+    "createdByMe": "Kreirao/la sam",
+    "myOrganizations": "Organizacije kojima sam se pridružio/la",
     "otherOrganizations": "Ostale organizacije"
   },
   "selectedMembers": "Izabrane osobe",

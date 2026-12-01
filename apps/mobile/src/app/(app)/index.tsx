@@ -37,7 +37,7 @@ const sectionTitle: Record<ActivitySection, string> = {
 
 export default function Home() {
   const { t } = useTranslation(['home', 'activities', 'activityTypes', 'settings', 'common', 'errors']);
-  const [filter, setFilter] = useState<ActivitySection | 'all'>('all');
+  const [filter, setFilter] = useState<ActivitySection | 'all' | 'created'>('all');
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortDirection>('asc');
   const org = useMyOrg();
@@ -46,14 +46,21 @@ export default function Home() {
   if (org.isLoading) return <LoadingScreen />;
 
   const now = new Date(feed.now);
-  const sections = new Map<ActivitySection, FeedItem[]>();
+  const sections = new Map<ActivitySection | 'created' | 'joined', FeedItem[]>();
   for (const item of feed.data ?? []) {
-    const key = filter === 'all' ? sectionOf(item, now) : filter;
+    const key = item.isHost ? 'created'
+      : item.myStatus === 'going' ? 'joined'
+      : filter === 'all' || filter === 'created' ? sectionOf(item, now) : filter;
     const items = sections.get(key);
     if (items) items.push(item);
     else sections.set(key, [item]);
   }
   const order = sort === 'asc' ? sectionOrder : [...datedSections].reverse().concat('noDate');
+  const categories = [
+    { key: 'created', title: t('common:listControls.createdByMe'), data: sections.get('created') },
+    { key: 'joined', title: t('activities:feed.joined'), data: sections.get('joined') },
+    ...order.map((key) => ({ key, title: t(sectionTitle[key]), data: sections.get(key) })),
+  ];
 
   const canCreate = !!org.data;
   const loadMore = feed.hasNextPage && !feed.isFetching
@@ -67,6 +74,7 @@ export default function Home() {
       searchToolbar
       toolbar={<ListControls search={search} onSearch={setSearch} filter={filter} onFilter={setFilter} sort={sort} onSort={setSort} filters={[
         { value: 'all', label: t('common:listControls.all') },
+        { value: 'created', label: t('common:listControls.createdByMe') },
         ...sectionOrder.map((value) => ({ value, label: t(sectionTitle[value]) })),
       ]} />}
       floatingAction={canCreate ? { href: '/(app)/activities/new', label: t('common:actions.addActivity') } : undefined}
@@ -74,10 +82,7 @@ export default function Home() {
       <DirectoryList
         stickySectionHeaders
         key={JSON.stringify([org.data?.id, filter, sort, search])}
-        sections={order.flatMap((key) => {
-          const items = sections.get(key);
-          return items?.length ? [{ key, data: items, title: t(sectionTitle[key]) }] : [];
-        })}
+        sections={categories.flatMap(({ key, title, data }) => data?.length ? [{ key, title, data }] : [])}
         renderItem={(item) => <ActivityCard item={item} now={feed.now} />}
         refreshing={feed.isRefetching}
         onRefresh={canCreate ? () => void feed.refetch() : undefined}

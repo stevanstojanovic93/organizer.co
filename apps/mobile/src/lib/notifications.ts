@@ -204,7 +204,10 @@ export function useNotificationCovers(notifications: Notification[]) {
 
 export function notificationSubject(n: Notification): string | null {
   const payload = (n.payload ?? {}) as Record<string, unknown>;
-  if (n.type === 'tribe_activity_published' && typeof payload.activity_title === 'string') return payload.activity_title;
+  if ((n.type === 'organization_group_created' || n.type === 'tribe_archived' || n.type === 'activity_cancelled')
+    && typeof payload.subject_name === 'string') return payload.subject_name;
+  if ((n.type === 'tribe_activity_published' || n.type === 'organization_activity_published')
+    && typeof payload.activity_title === 'string') return payload.activity_title;
   return null;
 }
 

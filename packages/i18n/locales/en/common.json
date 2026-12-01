@@ -23,7 +23,8 @@
     "ascending": "Ascending",
     "descending": "Descending",
     "noResults": "No matching results.",
-    "myOrganizations": "My organizations",
+    "createdByMe": "Created by me",
+    "myOrganizations": "Organizations I joined",
     "otherOrganizations": "Other organizations"
   },
   "selectedMembers": "Selected people",
