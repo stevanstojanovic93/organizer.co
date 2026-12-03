@@ -32,6 +32,7 @@ export function Screen({
   onRefresh,
   scroll = true,
   customScroll = false,
+  floatingAction,
   scrollRef,
   keyboardDismissMode,
   keyboardShouldPersistTaps,
@@ -44,6 +45,7 @@ export function Screen({
   onRefresh?: () => void;
   scroll?: boolean;
   customScroll?: boolean;
+  floatingAction?: ReactNode;
   keyboardDismissMode?: ScrollViewProps['keyboardDismissMode'];
   keyboardShouldPersistTaps?: ScrollViewProps['keyboardShouldPersistTaps'];
   scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
@@ -54,7 +56,7 @@ export function Screen({
   const webPull = useWebPullToRefresh(onRefresh, refreshing);
   const isWeb = Platform.OS === 'web';
   const content = (
-    <View className={cn('w-full max-w-2xl self-center gap-8 px-5 pb-10 sm:px-8', header ? 'pt-7' : 'pt-6 sm:pt-8', className)}>
+    <View className={cn('w-full max-w-2xl self-center gap-8 px-5 pb-10 sm:px-8', header ? 'pt-7' : 'pt-6 sm:pt-8', floatingAction && 'pb-24', className)}>
       {children}
     </View>
   );
@@ -76,6 +78,7 @@ export function Screen({
           {content}
         </ScrollView>
       ) : content}
+      {floatingAction && <View className="relative mb-4">{floatingAction}</View>}
       {footer}
     </SafeAreaView>
   );

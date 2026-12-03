@@ -25,7 +25,9 @@ export type Database = {
           location: NonNullable<Json>;
           max_participants: number | null;
           min_participants: number;
+          notify_office_id: string | null;
           notify_organization: boolean;
+          notify_team_id: string | null;
           office_id: string | null;
           organization_id: string;
           recurrence: string | null;
@@ -57,7 +59,9 @@ export type Database = {
           location?: NonNullable<Json>;
           max_participants?: number | null;
           min_participants?: number;
+          notify_office_id?: string | null;
           notify_organization?: boolean;
+          notify_team_id?: string | null;
           office_id?: string | null;
           organization_id: string;
           recurrence?: string | null;
@@ -88,7 +92,9 @@ export type Database = {
           location?: NonNullable<Json>;
           max_participants?: number | null;
           min_participants?: number;
+          notify_office_id?: string | null;
           notify_organization?: boolean;
+          notify_team_id?: string | null;
           office_id?: string | null;
           organization_id?: string;
           recurrence?: string | null;

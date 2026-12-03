@@ -3,7 +3,7 @@ import { useOrganizations } from '@/lib/organizations';
 import { headerAvatarSize, UserAvatar } from '@/components/user-avatar';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { useTranslation } from 'react-i18next';
 import { Camera, Check, Plus, Settings, Shield, Trash2, Wrench } from 'lucide-react-native';
@@ -27,7 +27,8 @@ import { useTheme } from '@/providers/theme-provider';
 
 export default function Profile() {
   const { t } = useTranslation(['settings', 'common', 'errors']);
-  const [adding, setAdding] = useState(false);
+  const { oauthError } = useLocalSearchParams<{ oauthError?: string }>();
+  const [adding, setAdding] = useState(oauthError === '1');
   const org = useMyOrg();
   const profile = useMyProfile(org.data?.id);
   const memberships = useMemberships();

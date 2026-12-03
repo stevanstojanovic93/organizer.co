@@ -52,6 +52,10 @@
     "active": "Aktivna"
   },
   "create": {
+    "notifyAudience": "Koga obavestiti",
+    "notifyNobody": "Nikoga",
+    "notifyOffice": "Kancelarija · {name}",
+    "notifyTeam": "Tim · {name}",
     "notifyOrganization": "Obavesti organizaciju",
     "notifyOrganizationHint": "Pošalji push članovima organizacije koji imaju uključena obaveštenja. Za seriju se šalje jedno obaveštenje.",
     "optionalEnd": "Završava se (opciono)",

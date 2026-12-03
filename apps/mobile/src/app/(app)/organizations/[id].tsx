@@ -1,3 +1,5 @@
+import { FloatingAction } from '@/components/floating-action';
+import { DetailActionMenu } from '@/components/detail-action-menu';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -180,6 +182,11 @@ export default function OrganizationDetail() {
         <SubHeader
           title={org?.name ?? t('common:nav.organizations')}
           titleAccessory={org ? <SubjectThumbnail kind="organization" /> : undefined}
+          actions={member && <DetailActionMenu actions={[
+            owner && { label: t('common:orgs.edit'), icon: Pencil, onPress: () => open('edit') },
+            { label: t('common:actions.leave'), icon: LogOut, rotate: true, danger: true, onPress: () => open(owner && !candidates.some((person) => person.role === 'owner') ? 'transfer' : 'leave') },
+            owner && { label: t('common:orgs.delete'), icon: Trash2, danger: true, onPress: () => open('transfer') },
+          ]} />}
           fallback="/organizations"
           showProfile={false}
         />
@@ -189,29 +196,8 @@ export default function OrganizationDetail() {
         void organizations.refetch();
         if (member) { void members.refetch(); void groups.refetch(); }
       }}
-      footer={member ? (
-        <View className="relative z-10 shrink-0">
-          <BottomActionBar center={
-            <Button variant="default" size="icon" className="rounded-full" aria-label={t('common:orgs.chat')}
-              loading={chatBusy} onPress={() => void openChat()}>
-              {!chatBusy ? <MessageCircle size={18} color={palette[scheme].primaryForeground} /> : null}
-            </Button>
-          } leading={<View className="flex-row flex-wrap gap-2">
-            <Button variant="destructiveOutline" size="icon" aria-label={t('common:orgs.leave')} onPress={() => open(owner && !candidates.some((person) => person.role === 'owner') ? 'transfer' : 'leave')}>
-              <LogOut size={18} color={palette[scheme].destructive} style={{ transform: [{ rotate: '180deg' }] }} />
-            </Button>
-            {owner ? <Button variant="destructiveOutline" size="icon" aria-label={t('common:orgs.delete')} onPress={() => open('transfer')}>
-              <Trash2 size={18} color={palette[scheme].destructive} />
-            </Button> : null}
-          </View>}>
-            {owner ? (
-              <Button variant="outline" size="icon" className="border-foreground/35" aria-label={t('common:orgs.edit')} onPress={() => open('edit')}>
-                <Pencil size={18} color={palette[scheme].foreground} />
-              </Button>
-            ) : null}
-          </BottomActionBar>
-        </View>
-      ) : undefined}
+      floatingAction={member && <FloatingAction icon={MessageCircle} label={t('common:orgs.chat')}
+        loading={chatBusy} onPress={() => void openChat()} />}
     >
       {!org ? <Card><Text role="alert">{organizations.error ? t(errorMessageKey(organizations.error)) : t('common:orgs.unavailable')}</Text></Card> : <>
         <Card>

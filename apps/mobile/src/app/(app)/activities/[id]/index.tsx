@@ -1,13 +1,14 @@
+import { FloatingAction } from '@/components/floating-action';
+import { DetailActionMenu } from '@/components/detail-action-menu';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { Link, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Check, Copy, LogOut, MessageCircle, Pencil, Trash2, X } from 'lucide-react-native';
 
 import { savedActivityTypeDefinitions, type Json } from '@organizer/schemas';
 import { Badge, Button, Card, CardHeader, CardRows, CardTitle, Input, palette, Text } from '@organizer/ui';
 import { ActivityScheduleIndicator } from '@/components/activity-schedule-indicator';
-import { BottomActionBar } from '@/components/bottom-action-bar';
 import { ConfirmButton } from '@/components/confirm-button';
 import { CoverImage } from '@/components/cover-image';
 import { nsKey } from '@/components/details-fields';
@@ -102,62 +103,22 @@ export default function ActivityScreen() {
           title={title}
           alignTop
           titleAccessory={<SubjectThumbnail kind="activity" />}
-          actions={<ActivityScheduleIndicator startsAt={a.starts_at} status={a.status} now={query.now} />}
+          actions={<View className="flex-row items-center gap-1">
+            <ActivityScheduleIndicator startsAt={a.starts_at} status={a.status} now={query.now} />
+            <DetailActionMenu actions={[
+              !closed && me.isHost && { label: t('common:actions.edit'), icon: Pencil, onPress: () => router.push({ pathname: '/(app)/activities/[id]/edit', params: { id: a.id } }) },
+              me.isHost && { label: t('common:actions.copyActivity'), icon: Copy, onPress: () => router.push({ pathname: '/(app)/activities/[id]/copy', params: { id: a.id } }) },
+              canLeave && { label: t('common:actions.leave'), icon: LogOut, rotate: true, danger: true, confirm: t('activities:confirmLeave'), disabled: leave.isPending, onPress: () => leave.mutate(undefined) },
+              canDelete && { label: t('common:actions.delete'), icon: Trash2, danger: true, confirm: t('common:confirmDelete'), disabled: remove.isPending, onPress: () => remove.mutate(undefined, { onSuccess: () => router.replace('/') }) },
+            ]} />
+          </View>}
           showProfile={false}
         />
       }
-      footer={canChat || canDelete || canLeave ? (
-        <BottomActionBar
-          center={canChat ? (
-            <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'activity', id: a.id } }} asChild>
-              <Button size="icon" className="rounded-full" aria-label={t('activities:chat')}>
-                <MessageCircle size={18} color={palette[scheme].primaryForeground} />
-              </Button>
-            </Link>
-          ) : null}
-          leading={canDelete ? (
-            <ConfirmButton
-              triggerIconLabel={t('common:actions.delete')}
-              onConfirm={() => remove.mutate(undefined, { onSuccess: () => router.replace('/') })}
-              loading={remove.isPending}
-            >
-              <Trash2 size={18} color={palette[scheme].destructive} />
-            </ConfirmButton>
-          ) : canLeave ? (
-            <ConfirmButton
-              triggerIconLabel={t('common:actions.leave')}
-              message={t('activities:confirmLeave')}
-              onConfirm={() => leave.mutate(undefined)}
-              loading={leave.isPending}
-            >
-              <LogOut size={18} color={palette[scheme].destructive} style={{ transform: [{ rotate: '180deg' }] }} />
-            </ConfirmButton>
-          ) : null}
-          feedback={actionError ? (
-            <Text role="alert" className="text-destructive">{t(errorMessageKey(actionError))}</Text>
-          ) : null}
-        >
-          {me.isHost ? (
-            <Button
-              variant="outline"
-              className="border-foreground/35"
-              size="icon"
-              aria-label={t('common:actions.copyActivity')}
-              onPress={() => router.push({ pathname: '/(app)/activities/[id]/copy', params: { id: a.id } })}
-            >
-              <Copy size={18} color={palette[scheme].foreground} />
-            </Button>
-          ) : null}
-          {!closed && me.isHost ? (
-            <Link href={{ pathname: '/(app)/activities/[id]/edit', params: { id: a.id } }} asChild>
-              <Button variant="outline" size="icon" className="border-foreground/35" aria-label={t('common:actions.edit')}>
-                <Pencil size={18} color={palette[scheme].foreground} />
-              </Button>
-            </Link>
-          ) : null}
-        </BottomActionBar>
-      ) : undefined}
+      floatingAction={canChat && <FloatingAction icon={MessageCircle} label={t('activities:chat')}
+        href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'activity', id: a.id } }} />}
     >
+      {actionError ? <Text role="alert" className="text-destructive">{t(errorMessageKey(actionError))}</Text> : null}
       <Card className="gap-4">
         <CoverImage cover={a.cover_path} className="aspect-[2.4] rounded-2xl" />
         <CardRows>

@@ -82,6 +82,10 @@ const messageSpacing = () => <View className="h-5" />;
 
 export default function ChatScreen() {
   const { kind, id } = useLocalSearchParams<{ kind: ConversationKind; id: string }>();
+  return <ConversationScreen key={kind + '/' + id} kind={kind} id={id} />;
+}
+
+function ConversationScreen({ kind, id }: { kind: ConversationKind; id: string }) {
   const { t } = useTranslation(['chat', 'common', 'errors']);
   const { scheme } = useTheme();
   const { session } = useAuth();
@@ -200,9 +204,21 @@ export default function ChatScreen() {
   const seenThrough = receipts.data?.read ? Date.parse(receipts.data.read) : -Infinity;
   const deliveredThrough = receipts.data?.delivered ? Date.parse(receipts.data.delivered) : -Infinity;
 
-  const isSubmitting = send.isPending || edit.isPending;
-  const sending = send.isPending ? send.variables : undefined;
-  const pendingAttachment = sending?.attachment && !byId.has(sending.id) ? sending : undefined;
+  type Outgoing = Parameters<typeof send.mutate>[0] & { status?: 'failed' | 'sent' };
+  const [outgoing, setOutgoing] = useState<Outgoing[]>([]);
+  useEffect(() => {
+    setOutgoing((items) => items.some((item) => byId.has(item.id))
+      ? items.filter((item) => !byId.has(item.id))
+      : items);
+  }, [byId]);
+  const pending = outgoing.filter((item) => !byId.has(item.id));
+  const transmit = (item: Outgoing) => {
+    setOutgoing((items) => [...items.filter((entry) => entry.id !== item.id), { ...item, status: undefined }]);
+    const mark = (status: 'failed' | 'sent') => setOutgoing((items) =>
+      items.map((entry) => entry.id === item.id ? { ...entry, status } : entry));
+    void send.mutateAsync(item).then(() => mark('sent'), () => mark('failed'));
+  };
+  const isSubmitting = edit.isPending;
   const canSubmit = !!text.trim() || (!editing && !!attachment);
   const chooseAttachment = async (pick: () => Promise<ChatAttachment | null>) => {
     setComposerPanel(null);
@@ -234,13 +250,14 @@ export default function ChatScreen() {
     } else {
       // Mobile browsers need focus to be restored during the Send gesture.
       composer.current?.focus();
-      if (attachment) scrollToLatest();
-      send.mutate({ id: randomUUID(), body, replyTo: replyTo?.id, attachment }, { onSuccess: () => { clear(); scrollToLatest(); } });
+      clear();
+      scrollToLatest();
+      transmit({ id: randomUUID(), body, replyTo: replyTo?.id, attachment });
     }
     setComposerPanel(null);
   };
 
-  const error = send.error ?? edit.error ?? del.error ?? hide.error;
+  const error = edit.error ?? del.error ?? hide.error;
 
   const replyToMessage = useCallback((message: ChatMessage) => {
     setReplyTo(message);
@@ -371,17 +388,22 @@ export default function ChatScreen() {
                 onPointerDown={isWeb && composerPanel ? () => setComposerPanel(null) : undefined}
                 onScroll={({ nativeEvent }) => { nearLatest.current = nativeEvent.contentOffset.y <= 80; }}
                 scrollEventThrottle={16}
-                ListHeaderComponent={pendingAttachment ? (
-                  <View accessibilityLiveRegion="polite" className="mb-5 max-w-[85%] self-end gap-1 rounded-xl border border-border bg-card px-3 py-2">
-                    {pendingAttachment.body ? <Text wrapLongWords>{pendingAttachment.body}</Text> : null}
-                    <View className="flex-row items-center gap-2">
-                      <Paperclip size={18} color={palette[scheme].foreground} />
-                      <Text className="min-w-0 shrink" wrapLongWords>{pendingAttachment.attachment?.name}</Text>
-                    </View>
-                    <Text variant="muted">{t('chat:sendingAttachment')}</Text>
+                ListHeaderComponent={pending.length ? (
+                  <View>
+                    {pending.map((item) => (
+                      <View key={item.id} accessibilityLiveRegion="polite" className="mb-5 max-w-[85%] self-end gap-1 rounded-xl border border-border bg-card px-3 py-2">
+                        {item.body ? <Text wrapLongWords>{item.body}</Text> : null}
+                        {item.attachment ? <Text wrapLongWords>{item.attachment.name}</Text> : null}
+                        {item.status === 'failed' ? (
+                          <Button size="sm" variant="outline" onPress={() => transmit(item)}>
+                            <Text>{t('chat:retrySend')}</Text>
+                          </Button>
+                        ) : item.status !== 'sent' && <Text variant="muted">{t('chat:sendingAttachment')}</Text>}
+                      </View>
+                    ))}
                   </View>
                 ) : undefined}
-                ListEmptyComponent={!messages.error && !pendingAttachment ? <Text variant="muted">{t('chat:empty')}</Text> : undefined}
+                ListEmptyComponent={!messages.error && !pending.length ? <Text variant="muted">{t('chat:empty')}</Text> : undefined}
                 ListFooterComponent={messages.error ? (
                   <Text role="alert" className="text-destructive">{t(errorMessageKey(messages.error))}</Text>
                 ) : undefined}
@@ -564,7 +586,7 @@ export default function ChatScreen() {
                     </Button>
                   </View>
                 ) : null}
-                {attachment && !editing && sending?.attachment !== attachment ? (
+                {attachment && !editing ? (
                   <View className="flex-row items-center gap-2">
                     <Text className="min-w-0 flex-1" numberOfLines={1}>{attachment.name}</Text>
                     <Button size="icon" variant="ghost" aria-label={t('chat:removeAttachment')} disabled={isSubmitting || picking}

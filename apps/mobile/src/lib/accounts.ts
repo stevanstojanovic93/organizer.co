@@ -35,7 +35,13 @@ const accountAuth = createClient(env.supabaseUrl, env.supabaseAnonKey, {
   auth: {
     storageKey: `${key}.temporary`,
     flowType: 'pkce',
-    persistSession: false,
+    // Keep the PKCE verifier across the Google redirect, but never persist a second session here.
+    persistSession: true,
+    storage: {
+      getItem: (name) => name.endsWith('-code-verifier') ? storage().getItem(name) : null,
+      setItem: (name, value) => { if (name.endsWith('-code-verifier')) return storage().setItem(name, value); },
+      removeItem: (name) => { if (name.endsWith('-code-verifier')) return storage().removeItem(name); },
+    },
     autoRefreshToken: false,
     detectSessionInUrl: false,
   },
@@ -67,6 +73,22 @@ async function activateAccount(getSession: () => Promise<Session>) {
     ? await setSession()
     : await withWebPushSuspended(() => withNativePushDisabled(setSession));
   if (error) throw error;
+}
+
+export function requestGoogleAccount(redirectTo: string) {
+  return accountAuth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo, skipBrowserRedirect: Platform.OS !== 'web', queryParams: { prompt: 'select_account' } },
+  });
+}
+
+export function finishGoogleAccount(code: string) {
+  return activateAccount(async () => {
+    const { data, error } = await accountAuth.exchangeCodeForSession(code);
+    if (error) throw error;
+    if (!data.session) throw new Error('Missing Google session');
+    return data.session;
+  });
 }
 
 export function requestAccountCode(email: string) {

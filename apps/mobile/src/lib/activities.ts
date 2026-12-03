@@ -330,6 +330,8 @@ export interface NewActivity {
   privateDetails: Record<string, Json>;
   invitees: string[];
   notifyOrganization?: boolean;
+  notifyOfficeId?: string;
+  notifyTeamId?: string;
   tribeId?: string | null;
   cover: CoverInput;
   occurrences: Date[];
@@ -351,6 +353,8 @@ export function useCreateActivity() {
           title: input.title.trim(),
           description: input.description?.trim() || null,
           visibility: input.visibility,
+          notify_office_id: input.notifyOfficeId,
+          notify_team_id: input.notifyTeamId,
           notify_organization: input.notifyOrganization ?? false,
           starts_at: input.startsAt?.toISOString() ?? null,
           ends_at: input.endsAt?.toISOString() ?? null,

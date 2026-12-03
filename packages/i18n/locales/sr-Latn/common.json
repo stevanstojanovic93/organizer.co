@@ -1,4 +1,5 @@
 {
+  "moreActions": "Više opcija",
   "organizationCategories": {
     "label": "Kategorija",
     "none": "Bez kategorije",
@@ -47,7 +48,7 @@
     "done": "Gotovo",
     "join": "Ulazim",
     "invite": "Pozovi",
-    "leave": "Napusti",
+    "leave": "Izađi",
     "create": "Napravi",
     "report": "Prijavi"
   },

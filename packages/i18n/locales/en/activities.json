@@ -52,6 +52,10 @@
     "active": "Active"
   },
   "create": {
+    "notifyAudience": "Who to notify",
+    "notifyNobody": "Nobody",
+    "notifyOffice": "Office · {name}",
+    "notifyTeam": "Team · {name}",
     "notifyOrganization": "Notify the organization",
     "notifyOrganizationHint": "Send a push to organization members who have notifications enabled. A recurring series sends one notification.",
     "optionalEnd": "Ends (optional)",

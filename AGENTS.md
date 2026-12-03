@@ -41,3 +41,11 @@ Use Medium for standard actions, Small for compact controls, and Big when an act
 ### Page footer actions
 
 Use `BottomActionBar` for page footers. Delete and Leave use Outlined Danger with a red icon, including when rendered by `ConfirmButton`. Rotate the Leave icon 180°. Chat uses Filled Primary in the center. Edit and Copy use Outlined Primary with `border-foreground/35` for stronger border contrast. Keep both on the right, with Copy immediately to the left of Edit. Use the shared `FloatingAction` for floating creation buttons.
+
+### Navigation menus
+
+Use the shared `NavigationRow` for menu links to other screens. Keep the chevron at the right edge of the row, including when the label wraps.
+
+### Cards
+
+Reuse the existing card pattern for comparable content. For titled list cards, use the shared `Card` with `CardTitle divided` for the divider below the title and `CardRows` for dividers between rows.

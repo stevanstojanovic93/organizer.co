@@ -1,7 +1,7 @@
 begin;
 \ir helpers/fixtures.psql
 
-select plan(21);
+select plan(23);
 
 create function tests.series_template(p_cover text)
 returns jsonb language sql as $$
@@ -165,6 +165,33 @@ select results_eq(
   $$select id::text from public.activities where title = 'Announced series' and starts_at = '2030-01-01 18:00Z'$$,
   'the announcement links to the first occurrence'
 );
+
+insert into public.activity_types (key) values ('freeform') on conflict do nothing;
+insert into public.offices (organization_id, name) values ('00000000-0000-7000-8000-00000000a001', 'Test HQ');
+update public.organization_members set office_id = (select id from public.offices where name = 'Test HQ')
+where user_id in (tests.uid('mem2@acme.test'), tests.uid('mem3@acme.test'));
+insert into public.tribe_members (tribe_id, organization_id, user_id)
+select id, organization_id, tests.uid('admin@acme.test') from public.tribes where slug = 'covered-group';
+
+select tests.login('mem1@acme.test');
+select public.publish_activity_occurrences(
+  tests.series_template(null) || jsonb_build_object('title', audience.title, 'visibility', 'organization',
+    'type_id', (select id from public.activity_types where organization_id is null and key = 'freeform'),
+    'details', '{}'::jsonb, audience.target, audience.id),
+  array['2030-01-01 18:00Z', '2030-01-08 18:00Z']::timestamptz[], '{}', '{}')
+from (
+  select 'Office series' as title, 'notify_office_id' as target, id from public.offices where name = 'Test HQ'
+  union all
+  select 'Team series', 'notify_team_id', id from public.tribes where slug = 'covered-group'
+) audience;
+
+reset role;
+select results_eq(
+  $$select user_id from public.notifications where type = 'organization_activity_published' and payload->>'activity_title' = 'Office series'$$,
+  $$select tests.uid('mem2@acme.test')$$, 'only the eligible office member receives one announcement');
+select results_eq(
+  $$select user_id from public.notifications where type = 'organization_activity_published' and payload->>'activity_title' = 'Team series'$$,
+  $$select tests.uid('admin@acme.test')$$, 'only the eligible team member receives one announcement');
 
 select * from finish();
 rollback;

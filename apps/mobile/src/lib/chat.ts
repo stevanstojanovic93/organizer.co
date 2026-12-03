@@ -310,10 +310,11 @@ export function useChatView(conversationId: string | undefined, latestMessageId:
   }, [conversationId, recordView, viewing]);
 }
 
-function useChatMutation<TVars>(conversationId: string | undefined, fn: (vars: TVars) => Promise<unknown>) {
+function useChatMutation<TVars>(conversationId: string | undefined, fn: (vars: TVars) => Promise<unknown>, scope?: { id: string }) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
+    scope,
     onSettled: () => Promise.all([
       qc.invalidateQueries({ queryKey: ['messages', conversationId] }),
       qc.invalidateQueries({ queryKey: ['my-conversations'] }),
@@ -363,7 +364,7 @@ export function useSendMessage(conversationId: string | undefined) {
     }).catch(() => {
       // The message is already published. Preview enrichment is optional.
     });
-  });
+  }, { id: `chat-send-${session?.user.id}-${conversationId}` });
 }
 
 export const useEditMessage = (conversationId: string | undefined) =>

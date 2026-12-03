@@ -1,8 +1,9 @@
+import { DetailActionMenu } from '@/components/detail-action-menu';
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
-import { Link, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Check, Ellipsis, LogOut, MessageCircle, Pencil, Trash2 } from 'lucide-react-native';
+import { Check, Ellipsis, LogOut, MessageCircle, Plus, Pencil, Trash2 } from 'lucide-react-native';
 
 import { Badge, Button, Card, CardRows, CardTitle, Input, palette, Text } from '@organizer/ui';
 import { AnchoredMenu } from '@/components/anchored-menu';
@@ -94,68 +95,24 @@ export default function TribeScreen() {
         <SubHeader
           title={editing ? t('tribes:edit') : tribe.name}
           titleAccessory={editing ? undefined : <SubjectThumbnail kind="tribe" />}
+          actions={!editing && <DetailActionMenu actions={[
+            isLeader && { label: t('common:actions.edit'), icon: Pencil, onPress: () => { setEditing(true); scrollRef.current?.scrollTo({ y: 0, animated: false }); } },
+            canPost && { label: t('common:actions.addActivity'), icon: Plus, onPress: () => router.push({ pathname: '/(app)/activities/new', params: { tribeId: tribe.id } }) },
+            canLeave && { label: t('common:actions.leave'), icon: LogOut, rotate: true, danger: true, confirm: t('tribes:confirmLeave'), disabled: leave.isPending, onPress: () => leave.mutate(undefined) },
+            canDelete && { label: t('tribes:delete'), icon: Trash2, danger: true, confirm: t('common:confirmDelete'), disabled: archive.isPending, onPress: () => archive.mutate(undefined, { onSuccess: () => router.replace('/tribes') }) },
+          ]} />}
           fallback="/tribes"
           showProfile={false}
         />
       }
-      className={canPost && !editing ? 'pb-16' : undefined}
+      floatingAction={!editing && canChat && <FloatingAction icon={MessageCircle} label={t('activities:chat')}
+        href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'tribe', id: tribe.id } }} />}
       scrollRef={scrollRef}
       footer={editing ? (
         <BottomActionBar center={saveAction} feedback={formFeedback} />
-      ) : isLeader || canChat || canDelete || canLeave ? (
-        <View className="relative z-10 shrink-0">
-          {canPost ? (
-            <FloatingAction href={{ pathname: '/(app)/activities/new', params: { tribeId: tribe.id } }}
-              label={t('common:actions.addActivity')} />
-          ) : null}
-          <BottomActionBar
-            center={canChat ? (
-              <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'tribe', id: tribe.id } }} asChild>
-                <Button size="icon" className="rounded-full" aria-label={t('activities:chat')}>
-                  <MessageCircle size={18} color={palette[scheme].primaryForeground} />
-                </Button>
-              </Link>
-            ) : null}
-            leading={
-              <>
-                {canDelete ? (
-                  <ConfirmButton
-                    triggerIconLabel={t('tribes:delete')}
-                    loading={archive.isPending}
-                    onConfirm={() => archive.mutate(undefined, { onSuccess: () => router.replace('/tribes') })}
-                  >
-                    <Trash2 size={18} color={palette[scheme].destructive} />
-                  </ConfirmButton>
-                ) : null}
-                {canLeave ? (
-                  <ConfirmButton triggerIconLabel={t('common:actions.leave')} onConfirm={() => leave.mutate(undefined)} loading={leave.isPending}>
-                    <LogOut size={18} color={palette[scheme].destructive} style={{ transform: [{ rotate: '180deg' }] }} />
-                  </ConfirmButton>
-                ) : null}
-              </>
-            }
-            feedback={actionError ? (
-              <Text role="alert" className="text-destructive">{t(errorMessageKey(actionError))}</Text>
-            ) : null}
-          >
-            {isLeader ? (
-              <Button
-                variant="outline"
-                className="border-foreground/35"
-                size="icon"
-                aria-label={t('common:actions.edit')}
-                onPress={() => {
-                  setEditing(true);
-                  scrollRef.current?.scrollTo({ y: 0, animated: false });
-                }}
-              >
-                <Pencil size={18} color={palette[scheme].foreground} />
-              </Button>
-            ) : null}
-          </BottomActionBar>
-        </View>
       ) : undefined}
     >
+      {actionError ? <Text role="alert" className="text-destructive">{t(errorMessageKey(actionError))}</Text> : null}
       {form ?? (
         <Card className="gap-4">
           <CoverImage cover={tribe.cover_path} className="aspect-[2.4] rounded-2xl" />

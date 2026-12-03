@@ -52,7 +52,7 @@ export default function Tribes() {
           { key: 'others', title: t('tribes:discover'), data: others },
         ].filter((section) => section.data.length > 0)}
         renderItem={(group) => <TribeCard tribe={group} />}
-        header={<CreateOrganizationCard />}
+        header={org.data ? undefined : <CreateOrganizationCard />}
         refreshing={tribes.isRefetching}
         onRefresh={() => void tribes.refetch()}
         onLoadMore={loadMore}

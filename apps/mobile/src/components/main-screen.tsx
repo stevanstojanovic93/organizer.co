@@ -58,7 +58,7 @@ export function MainScreen({
   return (
     <Screen
       customScroll={customScroll}
-      className={cn(floatingAction && !footer && 'pb-16', toolbar && !customScroll && 'pt-3')}
+      className={cn(floatingAction && !footer && 'pb-16', toolbar && !customScroll && 'pt-0')}
       refreshing={refreshing}
       onRefresh={onRefresh}
       keyboardDismissMode={nativeSearchToolbar ? 'on-drag' : undefined}
