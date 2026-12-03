@@ -1,3 +1,4 @@
+import { ReadOnlyField } from "@/components/read-only-field";
 import i18nInstance from "@/lib/i18n";
 import { useState } from "react";
 import { View } from "react-native";
@@ -7,7 +8,17 @@ import { randomUUID } from "expo-crypto";
 import { Calendar, LocaleConfig } from "react-native-calendars";
 import { useTranslation } from "react-i18next";
 import type { Json } from "@organizer/schemas";
-import { Button, Card, Input, Text, palette } from "@organizer/ui";
+import {
+  Button,
+  Card,
+  CardRows,
+  CardTitle,
+  Input,
+  Text,
+  palette,
+} from "@organizer/ui";
+import { UserRound } from "lucide-react-native";
+import { NavigationRow } from "@/components/navigation-card";
 import { Screen } from "@/components/screen";
 import { SubHeader } from "@/components/main-screen";
 import { ChoiceDropdown } from "@/components/choice-dropdown";
@@ -51,16 +62,38 @@ function nextMonth(day: string) {
 }
 export default function StudioScreen() {
   const current = useMyOrg();
-  const params = useLocalSearchParams<{ org?: string }>();
+  const params = useLocalSearchParams<{
+    org?: string;
+    memberId?: string;
+    section?: string;
+  }>();
   const org = params.org ?? current.data?.id;
   const query = useStudio(org);
   const { t } = useTranslation("settings");
   if (current.isLoading || query.isLoading) return <LoadingScreen />;
+  const member = query.data?.manager
+    ? query.data.clients.find((c) => c.id === params.memberId)
+    : undefined;
   return (
-    <Screen header={<SubHeader title="SLAWKA" fallback="/profile" />}>
-      {org && query.data ? (
+    <Screen
+      header={
+        <SubHeader
+          title={member?.name ?? "SLAWKA"}
+          fallback={
+            params.memberId
+              ? { pathname: "/studio", params: { org, section: "members" } }
+              : "/profile"
+          }
+        />
+      }
+    >
+      {org && query.data && (!params.memberId || member) ? (
         <Workspace
-          key={org}
+          key={member?.id ?? org}
+          member={member}
+          initialTab={
+            member || params.section === "members" ? "members" : "calendar"
+          }
           org={org}
           studio={query.data}
           refresh={query.refetch}
@@ -75,8 +108,12 @@ function Workspace({
   org,
   studio,
   refresh,
+  member,
+  initialTab,
 }: {
   org: string;
+  member?: Client;
+  initialTab: string;
   studio: Studio;
   refresh: () => Promise<unknown>;
 }) {
@@ -84,11 +121,11 @@ function Workspace({
   const label = (key: string) => t("studio." + key);
   const { scheme } = useTheme();
   const colors = palette[scheme];
-  const [tab, setTab] = useState("calendar");
-  const [client, setClient] = useState("");
-  const [name, setName] = useState(""),
-    [phone, setPhone] = useState(""),
-    [note, setNote] = useState("");
+  const [tab, setTab] = useState(initialTab);
+  const [client, setClient] = useState(member?.id ?? "");
+  const [name, setName] = useState(member?.name ?? ""),
+    [phone, setPhone] = useState(member?.phone ?? ""),
+    [note, setNote] = useState(member?.note ?? "");
   const [email, setEmail] = useState("");
   const [credits, setCredits] = useState(8),
     [price, setPrice] = useState("");
@@ -200,108 +237,161 @@ function Workspace({
   const locale = i18n.language;
   return (
     <>
-      <ChoiceDropdown
-        required
-        label="SLAWKA"
-        value={tab}
-        onChange={(v) => {
-          if (v) {
-            setTab(v);
-            setMessage("");
-          }
-        }}
-        options={(studio.manager
-          ? ["calendar", "members", "settings"]
-          : ["calendar", "members"]
-        ).map((value) => ({ value, label: label(value) }))}
-      />
+      {!member && (
+        <>
+          <Text variant="label">{label("section")}</Text>
+          <ChoiceDropdown
+            required
+            label={label("section")}
+            value={tab}
+            onChange={(v) => {
+              if (v) {
+                choose();
+                setBooking(false);
+                setTab(v);
+                setMessage("");
+              }
+            }}
+            options={(studio.manager
+              ? ["calendar", "members", "settings"]
+              : ["calendar", "members"]
+            ).map((value) => ({ value, label: label(value) }))}
+          />
+        </>
+      )}
       {tab === "settings" && studio.manager && (
         <Card>
           {field("capacity", capacity, setCapacity)}
-          <ChoiceDropdown
-            required
-            label={label("discount")}
-            value={discount}
-            options={opts([0, 10, 15])}
-            onChange={(v) => setDiscount(v ?? 0)}
-          />
+          <>
+            <Text variant="label">{label("discount")}</Text>
+            <ChoiceDropdown
+              required
+              label={label("discount")}
+              value={discount}
+              options={opts([0, 10, 15])}
+              onChange={(v) => setDiscount(v ?? 0)}
+            />
+          </>
           {button("save", () => void run("settings", { capacity, discount }))}
         </Card>
       )}
       {tab === "members" && (
         <>
-          {picker}
           {studio.manager && (
             <Card>
-              {button("newClient", () => choose())}
+              <Text variant="h3">
+                {label(member ? "memberDetails" : "newClient")}
+              </Text>
               {field("name", name, setName)}
               {field("phone", phone, setPhone)}
               {field("note", note, setNote)}
               {button(
-                "save",
+                member ? "save" : "newClient",
                 () =>
-                  void run("client", { name, phone, note }, (id) => {
-                    if (id) setClient(id);
-                  }),
+                  void run(
+                    "client",
+                    { client: member?.id ?? null, name, phone, note },
+                    () => {
+                      if (!member) choose();
+                    },
+                  ),
                 !name.trim() || !phone.trim(),
               )}
             </Card>
           )}
-          {selected && studio.manager && (
+          {studio.manager && !member && (
             <Card>
-              {!selected.linked && (
-                <>
-                  {field("email", email, setEmail)}
-                  {button(
-                    "invite",
-                    () => void run("invite", { email }),
-                    !email.includes("@"),
-                  )}
-                </>
-              )}
-              <ChoiceDropdown
-                required
-                label={label("credits")}
-                value={credits}
-                options={opts([1, 8, 12])}
-                onChange={(v) => {
-                  setCredits(v ?? 8);
-                  setPrice("");
-                }}
-              />
-              {field("override", price, setPrice)}
-              {button(
-                "savePrice",
-                () => void run("price", { credits, price: price || null }),
-              )}
-              <Text variant="h3">
-                {label("payment")} · {priceFor} RSD
-              </Text>
-              {field("paid", paid, (v) => {
-                setPaid(v);
-                setExpires(nextMonth(v));
-              })}
-              {field("expires", expires, setExpires)}
-              {field("opening", opening, setOpening)}
-              {button(
-                "record",
-                () =>
-                  void run(
-                    "payment",
-                    {
-                      id: paymentId,
-                      credits,
-                      paid,
-                      expires,
-                      opening_used: opening,
-                    },
-                    () => setPaymentId(randomUUID()),
-                  ),
+              <CardTitle divided className="text-xl">
+                {label("memberList")}
+              </CardTitle>
+              <CardRows>
+                {studio.clients.map((c) => (
+                  <NavigationRow
+                    key={c.id}
+                    icon={UserRound}
+                    label={c.name}
+                    push
+                    href={{
+                      pathname: "/studio/members/[memberId]",
+                      params: { memberId: c.id, org },
+                    }}
+                  />
+                ))}
+              </CardRows>
+              {!studio.clients.length && (
+                <Text variant="muted">{label("noMembers")}</Text>
               )}
             </Card>
           )}
+          {member && studio.manager && (
+            <>
+              <Card>
+                <CardTitle divided className="text-xl">
+                  {label("packageSettings")}
+                </CardTitle>
+                {!member.linked && (
+                  <>
+                    {field("email", email, setEmail)}
+                    {button(
+                      "invite",
+                      () => void run("invite", { email }),
+                      !email.includes("@"),
+                    )}
+                  </>
+                )}
+                <>
+                  <Text variant="label">{label("credits")}</Text>
+                  <ChoiceDropdown
+                    required
+                    label={label("credits")}
+                    value={credits}
+                    options={opts([1, 8, 12])}
+                    onChange={(v) => {
+                      setCredits(v ?? 8);
+                      setPrice("");
+                    }}
+                  />
+                </>
+                {field("override", price, setPrice)}
+                {button(
+                  "savePrice",
+                  () => void run("price", { credits, price: price || null }),
+                )}
+              </Card>
+              <Card>
+                <CardTitle divided className="text-xl">
+                  {label("record")}
+                </CardTitle>
+                <ReadOnlyField
+                  label={label("payment")}
+                  value={`${priceFor} RSD`}
+                />
+                {field("paid", paid, (v) => {
+                  setPaid(v);
+                  setExpires(nextMonth(v));
+                })}
+                {field("expires", expires, setExpires)}
+                {field("opening", opening, setOpening)}
+                {button(
+                  "record",
+                  () =>
+                    void run(
+                      "payment",
+                      {
+                        id: paymentId,
+                        credits,
+                        paid,
+                        expires,
+                        opening_used: opening,
+                      },
+                      () => setPaymentId(randomUUID()),
+                    ),
+                )}
+              </Card>
+            </>
+          )}
           {studio.packages
-            .filter((p) => !studio.manager || p.client === client)
+            .filter((p) => !studio.manager || p.client === member?.id)
             .map((p) => {
               const rows = studio.sessions.filter((s) => s.package === p.id);
               const held =
@@ -309,16 +399,28 @@ function Workspace({
               const booked = rows.filter((s) => s.status === "booked").length;
               return (
                 <Card key={p.id}>
-                  <Text variant="h3">
-                    {p.credits} · {p.price} RSD
-                  </Text>
-                  <Text>
-                    {label("paid")} {p.paid} · {label("expires")} {p.expires}
-                  </Text>
-                  <Text>
-                    {label("held")} {held} · {label("booked")} {booked} ·{" "}
-                    {label("free")} {p.credits - held - booked}
-                  </Text>
+                  <CardTitle divided className="text-xl">
+                    {label("recordedPayment")}
+                  </CardTitle>
+                  <ReadOnlyField
+                    label={label("credits")}
+                    value={String(p.credits)}
+                  />
+                  <ReadOnlyField
+                    label={label("payment")}
+                    value={`${p.price} RSD`}
+                  />
+                  <ReadOnlyField label={label("paid")} value={p.paid} />
+                  <ReadOnlyField label={label("expires")} value={p.expires} />
+                  <ReadOnlyField label={label("held")} value={String(held)} />
+                  <ReadOnlyField
+                    label={label("booked")}
+                    value={String(booked)}
+                  />
+                  <ReadOnlyField
+                    label={label("free")}
+                    value={String(p.credits - held - booked)}
+                  />
                 </Card>
               );
             })}
@@ -362,51 +464,58 @@ function Workspace({
           />
           {booking && studio.manager ? (
             <Card>
+              <Text variant="label">{label("client")}</Text>
               {moving ? <Text>{selected?.name}</Text> : picker}
               {!moving && (
-                <ChoiceDropdown
-                  required
-                  label={label("package")}
-                  value={packageId}
-                  onChange={(v) => setPackageId(v ?? "")}
-                  options={packs.map((p) => ({
-                    value: p.id,
-                    label: p.paid + " · " + p.credits,
-                  }))}
-                />
+                <>
+                  <Text variant="label">{label("package")}</Text>
+                  <ChoiceDropdown
+                    required
+                    label={label("package")}
+                    value={packageId}
+                    onChange={(v) => setPackageId(v ?? "")}
+                    options={packs.map((p) => ({
+                      value: p.id,
+                      label: p.paid + " · " + p.credits,
+                    }))}
+                  />
+                </>
               )}
               {!moving && (
-                <ChoiceDropdown
-                  multiple
-                  label={label("weekdays")}
-                  value={[] as number[]}
-                  options={[1, 2, 3, 4, 5, 6, 0].map((value) => ({
-                    value,
-                    label: LocaleConfig.locales[locale]!.dayNames[value]!,
-                  }))}
-                  onChange={(values) => {
-                    const weekday = values[0];
-                    if (weekday === undefined) return;
-                    const matching = Array.from(
-                      { length: 31 },
-                      (_, i) =>
-                        new Date(month + "-01T12:00:00Z").getTime() +
-                        i * 86400000,
-                    )
-                      .map((ms) => new Date(ms))
-                      .filter(
-                        (d) =>
-                          d.getUTCDay() === weekday &&
-                          d.toISOString().startsWith(month),
+                <>
+                  <Text variant="label">{label("weekdays")}</Text>
+                  <ChoiceDropdown
+                    multiple
+                    label={label("weekdays")}
+                    value={[] as number[]}
+                    options={[1, 2, 3, 4, 5, 6, 0].map((value) => ({
+                      value,
+                      label: LocaleConfig.locales[locale]!.dayNames[value]!,
+                    }))}
+                    onChange={(values) => {
+                      const weekday = values[0];
+                      if (weekday === undefined) return;
+                      const matching = Array.from(
+                        { length: 31 },
+                        (_, i) =>
+                          new Date(month + "-01T12:00:00Z").getTime() +
+                          i * 86400000,
                       )
-                      .map((d) => d.toISOString().slice(0, 10));
-                    setDates((prev) =>
-                      matching.every((day) => prev.includes(day))
-                        ? prev.filter((day) => !matching.includes(day))
-                        : [...new Set([...prev, ...matching])].sort(),
-                    );
-                  }}
-                />
+                        .map((ms) => new Date(ms))
+                        .filter(
+                          (d) =>
+                            d.getUTCDay() === weekday &&
+                            d.toISOString().startsWith(month),
+                        )
+                        .map((d) => d.toISOString().slice(0, 10));
+                      setDates((prev) =>
+                        matching.every((day) => prev.includes(day))
+                          ? prev.filter((day) => !matching.includes(day))
+                          : [...new Set([...prev, ...matching])].sort(),
+                      );
+                    }}
+                  />
+                </>
               )}
               <Text>
                 {label("dates")} · {dates.join(", ")}

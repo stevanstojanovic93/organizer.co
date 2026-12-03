@@ -25,7 +25,7 @@ export function NavigationRow({ href, icon: Icon, label, push }: {
 
   return (
     <Link href={href} push={push} asChild>
-      <Button role="link" variant="ghost" className="h-auto min-h-touch justify-start gap-3 rounded-2xl p-2">
+      <Button role="link" variant="ghost" className="h-auto min-h-touch self-stretch rounded-2xl p-2" contentClassName="flex-1 gap-3">
         <View className="h-9 w-9 items-center justify-center rounded-xl bg-feature" aria-hidden>
           <Icon size={18} color={colors.featureForeground} />
         </View>

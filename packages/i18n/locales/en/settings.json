@@ -176,6 +176,12 @@
     "iosInstructions": "Open the Share menu and choose Add to Home Screen."
   },
   "studio": {
+    "packageSettings": "Studio access and package settings",
+    "recordedPayment": "Recorded payment",
+    "section": "Studio section",
+    "memberList": "Members",
+    "memberDetails": "Member details",
+    "noMembers": "No members yet.",
     "unavailable": "Studio unavailable",
     "today": "Today",
     "calendar": "Schedule",

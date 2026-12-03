@@ -176,6 +176,12 @@
     "iosInstructions": "Otvori meni Deli i izaberi Dodaj na početni ekran."
   },
   "studio": {
+    "packageSettings": "Pristup studiju i podešavanja paketa",
+    "recordedPayment": "Evidentirana uplata",
+    "section": "Odeljak studija",
+    "memberList": "Članovi",
+    "memberDetails": "Podaci o članu",
+    "noMembers": "Još nema članova.",
     "unavailable": "Studio nije dostupan",
     "today": "Danas",
     "calendar": "Raspored",
