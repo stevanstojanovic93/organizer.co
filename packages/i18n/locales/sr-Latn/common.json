@@ -36,6 +36,7 @@
   },
   "appName": "Organizer.co",
   "actions": {
+    "close": "Zatvori",
     "save": "Sačuvaj",
     "cancel": "Otkaži",
     "confirm": "Potvrdi",
@@ -74,6 +75,8 @@
   "yes": "Da",
   "no": "Ne",
   "nav": {
+    "calendar": "Kalendar",
+    "members": "Članovi",
     "activities": "Aktivnosti",
     "tribes": "Grupe",
     "inbox": "Obaveštenja",

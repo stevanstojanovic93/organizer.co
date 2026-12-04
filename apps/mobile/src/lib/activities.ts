@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { randomUUID } from 'expo-crypto';
+import { randomUUID } from '@/lib/random-uuid';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { coverPath, type CoverInput } from '@/lib/cover-images';
 

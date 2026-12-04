@@ -111,7 +111,7 @@ export function EmailSignIn({ onClose }: { onClose?: () => void }) {
       </HeaderFrame>
 
       <Card className="rounded-lg p-5 sm:p-7">
-        <CardContent className="gap-5">
+        <CardContent className="gap-6">
           {!adding ? <Text variant="h2" className="text-center">{t('auth:signIn')}</Text> : null}
           {sentTo ? (
             <View className="gap-3">
@@ -133,7 +133,7 @@ export function EmailSignIn({ onClose }: { onClose?: () => void }) {
                 onSubmitEditing={() => void verifyCode()}
               />
               {errorKey ? <Text role="alert" className="text-destructive">{t(errorKey)}</Text> : null}
-              <Button onPress={() => void verifyCode()} loading={verifying} disabled={!code || formState.isSubmitting}>
+              <Button className="mt-3" onPress={() => void verifyCode()} loading={verifying} disabled={!code || formState.isSubmitting}>
                 <Text>{t(adding ? 'auth:addAccount' : 'auth:signIn')}</Text>
               </Button>
               <Button variant="outline" onPress={() => void onSubmit()} loading={formState.isSubmitting} disabled={verifying}>

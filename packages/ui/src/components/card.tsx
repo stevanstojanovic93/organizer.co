@@ -8,7 +8,7 @@ type Props = ViewProps & { className?: string };
 const dividedHeader = 'border-b border-border pb-3';
 
 export function Card({ className, ...props }: Props) {
-  return <View className={cn('gap-4 rounded-lg border border-border bg-card p-5 sm:p-6', className)} {...props} />;
+  return <View className={cn('gap-6 rounded-lg border border-border bg-card p-5 sm:p-6', className)} {...props} />;
 }
 
 export function CardHeader({ className, divided, ...props }: Props & { divided?: boolean }) {

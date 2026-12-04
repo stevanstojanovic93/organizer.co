@@ -1,3 +1,4 @@
+import { useStudio } from '@/lib/studio';
 import { useRef, useState, type ComponentProps, type ComponentRef } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
@@ -58,7 +59,8 @@ function ProfileMenu() {
   const memberships = useMemberships();
   const mine = memberships.data?.filter(({ status }) => status === 'active') ?? [];
   const current = organization.data;
-  const canSwitch = mine.length > 1;
+  const studio = useStudio(current?.role === 'owner' ? current.id : undefined);
+  const canSwitch = mine.length > 1 && !studio.isLoading && !studio.data?.manager;
   const selected = mine.find(({ id }) => id === selectedId) ?? current;
   const logos = new Map(organizations.data?.map(({ id, logo_path }) => [id, logo_path]));
 

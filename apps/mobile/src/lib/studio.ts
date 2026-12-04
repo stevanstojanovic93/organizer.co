@@ -7,6 +7,7 @@ export interface Client {
   phone: string;
   note: string | null;
   linked: boolean;
+  package_credits?: number | null;
 }
 export interface StudioPackage {
   id: string;
@@ -19,7 +20,9 @@ export interface StudioPackage {
 }
 export interface Session {
   id: string;
-  package: string;
+  package: string | null;
+  client?: string | null;
+  trial_name?: string | null;
   starts: string;
   minutes: number;
   note: string | null;

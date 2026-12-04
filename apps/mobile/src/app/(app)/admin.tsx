@@ -1,10 +1,13 @@
 import { useState } from 'react';
+import { useStudio, type Studio } from '@/lib/studio';
+import { supabase } from '@/lib/supabase';
+import { useMutation } from '@tanstack/react-query';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import * as Linking from 'expo-linking';
 import { useTranslation } from 'react-i18next';
 
-import { Building2, ClipboardList, CreditCard, Ellipsis, Globe, LayoutGrid, MailPlus, Trash2, Users } from 'lucide-react-native';
+import { Building2, ClipboardList, CreditCard, Ellipsis, Globe, LayoutGrid, MailPlus, Settings, Trash2, Users } from 'lucide-react-native';
 
 import { Badge, Button, Card, CardRows, CardTitle, Input, palette, Text } from '@organizer/ui';
 import { AnchoredMenu } from '@/components/anchored-menu';
@@ -52,8 +55,52 @@ const sectionIcons = {
   types: LayoutGrid,
   plan: CreditCard,
   audit: ClipboardList,
+  studio: Settings,
 };
 const sections = Object.keys(sectionIcons) as (keyof typeof sectionIcons)[];
+
+function StudioSettings({ orgId, studio, refresh }: {
+  orgId: string;
+  studio: Studio;
+  refresh: () => Promise<unknown>;
+}) {
+  const { t } = useTranslation('settings');
+  const [capacity, setCapacity] = useState(String(studio.capacity));
+  const [discount, setDiscount] = useState(studio.discount);
+  const save = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.rpc('studio_change', {
+        p_org: orgId,
+        action: 'settings',
+        args: { capacity: Number(capacity), discount },
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => refresh(),
+  });
+  const validCapacity = /^\d+$/.test(capacity) && Number(capacity) >= 1 && Number(capacity) <= 100;
+
+  return (
+    <Card>
+      <View className="gap-2">
+        <Text variant="label">{t('studio.capacity')}</Text>
+        <Input aria-label={t('studio.capacity')} keyboardType="number-pad" value={capacity}
+          onChangeText={(value) => { setCapacity(value); save.reset(); }} />
+      </View>
+      <View className="gap-2">
+        <Text variant="label">{t('studio.discount')}</Text>
+        <ChoiceDropdown required label={t('studio.discount')} value={discount}
+          options={[0, 10, 15].map((value) => ({ value, label: `${value}%` }))}
+          onChange={(value) => { setDiscount(value ?? 0); save.reset(); }} />
+      </View>
+      {save.isError ? <Text role="alert" className="text-destructive">{t('studio.failed')}</Text> : null}
+      {save.isSuccess ? <Text role="status">{t('studio.saved')}</Text> : null}
+      <Button className="bg-white" disabled={!validCapacity} loading={save.isPending} onPress={() => save.mutate()}>
+        <Text className="text-black">{t('studio.save')}</Text>
+      </Button>
+    </Card>
+  );
+}
 
 function ErrorText({ error }: { error: unknown }) {
   const { t } = useTranslation(['errors']);
@@ -71,6 +118,8 @@ export default function Admin() {
   const section = sections.find((item) => item === sectionParam);
   const org = useMyOrg();
   const superowner = useSuperowner();
+  const studio = useStudio(!organizationId && org.data?.role === 'owner' ? org.data.id : undefined);
+  const canManageStudio = studio.data?.manager === true;
 
   if (org.isLoading || (organizationId && superowner.isLoading)) return <LoadingScreen />;
   const platformAccess = !!organizationId && superowner.data === true;
@@ -79,12 +128,15 @@ export default function Admin() {
   if (!orgId || (organizationId ? !platformAccess : !orgAdmin)) return <Redirect href="/(app)/profile" />;
   const isOwner = platformAccess || org.data?.role === 'owner';
 
+  if (section === 'studio' && studio.isLoading) return <LoadingScreen />;
+  if (section === 'studio' && !canManageStudio) return <Redirect href="/(app)/admin" />;
+
   return (
     <Screen
       key={section ?? 'overview'}
       header={
         <SubHeader
-          title={section ? t(`settings:admin.sections.${section}`) : t('settings:admin.title')}
+          title={section ? t(section === 'studio' ? 'settings:studio.settings' : `settings:admin.sections.${section}`) : t('settings:admin.title')}
           fallback={section
             ? { pathname: '/(app)/admin', params: { organizationId } }
             : platformAccess ? '/platform' : '/profile'}
@@ -93,17 +145,18 @@ export default function Admin() {
     >
       {!section ? (
         <NavigationCard>
-          {sections.filter((item) => item !== 'plan').map((item) => (
+          {sections.filter((item) => item !== 'plan' && (item !== 'studio' || canManageStudio)).map((item) => (
             <NavigationRow
               key={item}
               push
               href={{ pathname: '/(app)/admin', params: { organizationId, section: item } }}
               icon={sectionIcons[item]}
-              label={t(`settings:admin.sections.${item}`)}
+              label={t(item === 'studio' ? 'settings:studio.settings' : `settings:admin.sections.${item}`)}
             />
           ))}
         </NavigationCard>
       ) : null}
+      {section === 'studio' && studio.data ? <StudioSettings key={orgId} orgId={orgId} studio={studio.data} refresh={studio.refetch} /> : null}
       {section === 'members' ? <Members orgId={orgId} isOwner={isOwner} /> : null}
       {section === 'invites' ? <Invites orgId={orgId} isOwner={isOwner} /> : null}
       {section === 'offices' ? <Offices orgId={orgId} /> : null}
@@ -158,7 +211,8 @@ function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
               {canManage(m) ? (
                 <AnchoredMenu
                   sectionTitle={t('settings:admin.changeRole')}
-                  menuWidth={260}
+                  fitContent
+                  alignEnd
                   maxHeight={400}
                   renderTrigger={({ open, onPress }) => (
                     <Button

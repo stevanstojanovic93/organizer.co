@@ -1,5 +1,11 @@
 import i18n from '@/lib/i18n';
 
+const wholeAmountFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+
+export function formatWholeAmount(amount: number, currency: string) {
+  return `${wholeAmountFormat.format(amount)} ${currency}`;
+}
+
 function locale() {
   return i18n.language === 'sr-Latn' ? 'sr-Latn-RS' : 'en-GB';
 }

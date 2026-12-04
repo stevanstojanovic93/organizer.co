@@ -48,4 +48,8 @@ Use the shared `NavigationRow` for menu links to other screens. Keep the chevron
 
 ### Cards
 
-Reuse the existing card pattern for comparable content. For titled list cards, use the shared `Card` with `CardTitle divided` for the divider below the title and `CardRows` for dividers between rows.
+When asked for a card, use the shared `Card` with a visible title and a divider below it unless the user explicitly asks to omit them. Use `CardTitle divided` for a standalone title or `CardHeader divided` when the title shares a row with an action. Use `CardRows` for dividers between list rows. Verify the title, divider, and field-to-action spacing before finishing a card change.
+
+Use 24 px (`gap-6`) between consecutive form field groups and between the last field group and its actions in every card. Preserve that spacing when fields or actions sit inside a nested `CardContent` or `View`. Keep each label and its control together with a compact gap (4–8 px).
+
+Size action popup menus to their longest item and align them with the trigger.

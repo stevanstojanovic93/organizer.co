@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, type ListRenderItem, type ViewProps } from 'react-native';
-import { randomUUID } from 'expo-crypto';
+import { randomUUID } from '@/lib/random-uuid';
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -38,10 +38,11 @@ import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
 
 const chatSubjectRoutes = {
+  studio_direct: undefined,
   tribe: '/(app)/tribes/[id]',
   activity: '/(app)/activities/[id]',
   organization: '/(app)/organizations/[id]',
-} as const satisfies Record<ConversationKind, string>;
+} as const satisfies Record<ConversationKind, string | undefined>;
 
 const composerEmojis = {
   faces: '😀 😃 😄 😁 😆 😅 😂 🤣 🙂 🙃 😉 😊 😇 🥰 😍 🤩 😘 😋 😛 😜 🤪 🤔 🤭 🫢 🤫 🤨 😐 😏 😬 🙄 😴 😎 🤓 🥳 😮 😱 😳 🥹 😢 😭 😤 😡 🤯 🤗 🫠'.split(' '),
@@ -198,6 +199,7 @@ function ConversationScreen({ kind, id }: { kind: ConversationKind; id: string }
   }, [latestVisibleMessageId, scrollToLatest]);
 
   const { title, coverPath, groupName } = subject.data ?? {};
+  const subjectRoute = chatSubjectRoutes[kind];
   const subtitle = kind === 'activity' && groupName
     ? t('chat:activityInGroup', { group: groupName })
     : undefined;
@@ -352,7 +354,7 @@ function ConversationScreen({ kind, id }: { kind: ConversationKind; id: string }
       <ScreenHeader className="pb-5">
         <SubHeader
           title={title ?? t('chat:title')}
-          titleHref={title && id && chatSubjectRoutes[kind] ? { pathname: chatSubjectRoutes[kind], params: { id } } : undefined}
+          titleHref={title && id && subjectRoute ? { pathname: subjectRoute, params: { id } } : undefined}
           subtitle={subtitle}
           titleAccessory={<SubjectThumbnail kind={kind} coverPath={coverPath} />}
           fallback="/chats"

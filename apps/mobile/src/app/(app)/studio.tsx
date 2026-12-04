@@ -1,23 +1,46 @@
+import { formatWholeAmount } from "@/lib/format";
+import { UserAvatar } from "@/components/user-avatar";
+import { TimePicker } from "@/components/time-picker";
+import { AnchoredMenu } from "@/components/anchored-menu";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  CalendarDays,
+  CalendarClock,
+  CheckCheck,
+  Check,
+  ChevronRight,
+  CircleAlert,
+  TriangleAlert,
+  MessageCircle,
+  Pencil,
+  Plus,
+  Trash2,
+  UserRound,
+  X,
+} from "lucide-react-native";
+import { FloatingAction } from "@/components/floating-action";
+import { BottomNav } from "@/components/bottom-nav";
+import { DetailActionMenu } from "@/components/detail-action-menu";
 import { ReadOnlyField } from "@/components/read-only-field";
 import i18nInstance from "@/lib/i18n";
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { View } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, usePathname } from "expo-router";
 import * as Linking from "expo-linking";
-import { randomUUID } from "expo-crypto";
+import { randomUUID } from "@/lib/random-uuid";
 import { Calendar, LocaleConfig } from "react-native-calendars";
 import { useTranslation } from "react-i18next";
 import type { Json } from "@organizer/schemas";
 import {
   Button,
   Card,
+  CardHeader,
   CardRows,
   CardTitle,
   Input,
   Text,
   palette,
 } from "@organizer/ui";
-import { UserRound } from "lucide-react-native";
 import { NavigationRow } from "@/components/navigation-card";
 import { Screen } from "@/components/screen";
 import { SubHeader } from "@/components/main-screen";
@@ -60,12 +83,67 @@ function nextMonth(day: string) {
   last.setUTCDate(Math.min(last.getUTCDate(), date.getUTCDate()));
   return last.toISOString().slice(0, 10);
 }
+function useStudioPlanner() {
+  const [booking, setBooking] = useState(false);
+  const [trialName, setTrialName] = useState<string>();
+  const [moving, setMoving] = useState("");
+  const [dates, setDates] = useState<string[]>([]);
+  const [eventNote, setEventNote] = useState("");
+  const [startDate, setStartDate] = useState(today);
+  const [weekdays, setWeekdays] = useState<number[]>([]);
+
+  function toggle() {
+    setBooking((open) => !open);
+    setTrialName(undefined);
+    setMoving("");
+    setDates([]);
+    setEventNote("");
+    setStartDate(today());
+    setWeekdays([]);
+  }
+
+  return {
+    booking,
+    setBooking,
+    trialName,
+    setTrialName,
+    moving,
+    setMoving,
+    dates,
+    setDates,
+    eventNote,
+    setEventNote,
+    startDate,
+    setStartDate,
+    weekdays,
+    setWeekdays,
+    toggle,
+  };
+}
+
+type StudioToast = "saved" | "outside" | "full" | "chatRequiresAccount";
+
 export default function StudioScreen() {
+  const pathname = usePathname();
+  const planner = useStudioPlanner();
+  const [editing, setEditing] = useState(false);
+  const [toast, setToast] = useState<{ kind: StudioToast }>();
+  const { bottom } = useSafeAreaInsets();
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(undefined), 3000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+  const [pendingAction, setPendingAction] = useState(false);
+  const [actionFailed, setActionFailed] = useState(false);
+  const informationalToast = toast?.kind === "chatRequiresAccount";
   const current = useMyOrg();
   const params = useLocalSearchParams<{
     org?: string;
     memberId?: string;
     section?: string;
+    credits?: string;
+    paymentId?: string;
   }>();
   const org = params.org ?? current.data?.id;
   const query = useStudio(org);
@@ -74,102 +152,416 @@ export default function StudioScreen() {
   const member = query.data?.manager
     ? query.data.clients.find((c) => c.id === params.memberId)
     : undefined;
-  return (
-    <Screen
-      header={
-        <SubHeader
-          title={member?.name ?? "SLAWKA"}
-          fallback={
-            params.memberId
-              ? { pathname: "/studio", params: { org, section: "members" } }
-              : "/profile"
-          }
-        />
+  const recordingPayment = pathname.endsWith("/payments/new");
+  const viewingPayment = pathname.startsWith("/studio/payments/");
+  const paymentPage = recordingPayment || viewingPayment;
+  const paymentCredits = [1, 8, 12].find(
+    (size) => String(size) === params.credits,
+  );
+  const membersPage = pathname.startsWith("/studio/members");
+  const showPlanner =
+    query.data?.manager &&
+    !membersPage &&
+    !paymentPage &&
+    params.section !== "members";
+  async function memberAction(action: "chat" | "delete") {
+    if (!org || !member || pendingAction) return;
+    if (action === "chat" && !member.linked) {
+      setToast({ kind: "chatRequiresAccount" });
+      return;
+    }
+    setPendingAction(true);
+    setActionFailed(false);
+    try {
+      const { data, error } = await supabase.rpc("studio_member_action", {
+        p_org: org,
+        p_client: member.id,
+        p_action: action,
+      });
+      if (error) throw error;
+      if (action === "delete") {
+        await query.refetch();
+        router.replace({ pathname: "/studio/members", params: { org } });
+      } else {
+        router.push({
+          pathname: "/(app)/chat/[kind]/[id]",
+          params: { kind: "studio_direct", id: data },
+        });
       }
-    >
-      {org && query.data && (!params.memberId || member) ? (
-        <Workspace
-          key={member?.id ?? org}
-          member={member}
-          initialTab={
-            member || params.section === "members" ? "members" : "calendar"
-          }
-          org={org}
-          studio={query.data}
-          refresh={query.refetch}
-        />
-      ) : (
-        <Text>{t("studio.unavailable")}</Text>
+    } catch {
+      setActionFailed(true);
+    } finally {
+      setPendingAction(false);
+    }
+  }
+  const renderScreen = (
+    children: ReactNode,
+    saveAction?: ReactNode,
+    saving = false,
+  ) => (
+    <View className="min-h-0 flex-1">
+      <Screen
+        floatingAction={
+          showPlanner ? (
+            <FloatingAction
+              label={t(
+                planner.booking ? "common:actions.close" : "studio.plan",
+              )}
+              icon={planner.booking ? X : CalendarDays}
+              onPress={planner.toggle}
+            />
+          ) : (
+            !paymentPage &&
+            member &&
+            !editing && (
+              <FloatingAction
+                label={t("common:orgs.chat")}
+                icon={MessageCircle}
+                loading={pendingAction}
+                onPress={() => void memberAction("chat")}
+              />
+            )
+          )
+        }
+        footer={
+          query.data?.manager && !member && !paymentPage ? (
+            <BottomNav />
+          ) : undefined
+        }
+        header={
+          <SubHeader
+            title={
+              viewingPayment
+                ? t("studio.recordedPayment")
+                : recordingPayment
+                  ? t("studio.record")
+                  : editing
+                    ? t("studio.editingMember")
+                    : (member?.name ??
+                      (membersPage ? t("studio.memberList") : "SLAWKA"))
+            }
+            showProfile={!editing && !paymentPage}
+            actions={
+              paymentPage ? undefined : showPlanner && planner.booking ? (
+                saveAction
+              ) : editing ? (
+                <View className="flex-row items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="rounded-full"
+                    disabled={saving}
+                    onPress={() => setEditing(false)}
+                  >
+                    <Text>{t("common:actions.cancel")}</Text>
+                  </Button>
+                  {saveAction}
+                </View>
+              ) : (
+                member && (
+                  <DetailActionMenu
+                    actions={[
+                      {
+                        label: t("common:actions.edit"),
+                        icon: Pencil,
+                        onPress: () => setEditing(true),
+                      },
+                      {
+                        label: t("common:actions.delete"),
+                        icon: Trash2,
+                        danger: true,
+                        disabled: pendingAction,
+                        confirm: t("studio.confirmDeleteMember"),
+                        onPress: () => void memberAction("delete"),
+                      },
+                    ]}
+                  />
+                )
+              )
+            }
+            fallback={
+              paymentPage && params.memberId
+                ? {
+                    pathname: "/studio/members/[memberId]",
+                    params: { org, memberId: params.memberId },
+                  }
+                : params.memberId
+                  ? { pathname: "/studio/members", params: { org } }
+                  : viewingPayment
+                    ? {
+                        pathname: "/studio",
+                        params: { org, section: "members" },
+                      }
+                    : "/profile"
+            }
+          />
+        }
+      >
+        {actionFailed && <Text role="alert">{t("studio.failed")}</Text>}
+        {children}
+      </Screen>
+      {toast && (
+        <View
+          pointerEvents="none"
+          accessibilityLiveRegion="polite"
+          className={`absolute right-4 z-20 max-w-[90%] flex-row items-center gap-2 rounded-xl border px-4 py-3 shadow-lg ${informationalToast ? "border-zinc-200 bg-white" : "border-green-900 bg-green-800"}`}
+          style={{
+            bottom:
+              bottom +
+              (informationalToast
+                ? 76
+                : query.data?.manager && !member
+                  ? 100
+                  : 16),
+          }}
+        >
+          {informationalToast ? (
+            <TriangleAlert size={18} color="#000000" aria-hidden />
+          ) : toast.kind === "saved" ? (
+            <Check size={18} color="#FFFFFF" aria-hidden />
+          ) : (
+            <CircleAlert size={18} color="#FFFFFF" aria-hidden />
+          )}
+          <Text
+            role={
+              informationalToast || toast.kind === "saved" ? "status" : "alert"
+            }
+            wrapLongWords
+            className={
+              informationalToast
+                ? "shrink font-semibold text-black"
+                : "shrink font-semibold text-white"
+            }
+          >
+            {t(`studio.${toast.kind}`)}
+          </Text>
+        </View>
       )}
-    </Screen>
+    </View>
+  );
+  return org &&
+    query.data &&
+    (!membersPage || query.data.manager) &&
+    (!params.memberId || member) &&
+    (!recordingPayment || member) ? (
+    <Workspace
+      key={JSON.stringify([member?.id ?? org, pathname, editing])}
+      editing={editing}
+      renderScreen={renderScreen}
+      planner={planner}
+      member={member}
+      paymentCredits={paymentCredits}
+      viewedPaymentId={params.paymentId}
+      initialTab={
+        viewingPayment
+          ? "paymentDetails"
+          : recordingPayment
+            ? "payment"
+            : membersPage || params.section === "members"
+              ? "members"
+              : "calendar"
+      }
+      org={org}
+      studio={query.data}
+      refresh={query.refetch}
+      onToast={(kind) => setToast({ kind })}
+    />
+  ) : (
+    renderScreen(<Text>{t("studio.unavailable")}</Text>)
   );
 }
+function formatStudioDate(value: string) {
+  const [year, month, day] = value.split("-");
+  return `${day}/${month}/${year}`;
+}
+
+function StudioDateField({
+  label,
+  value,
+  onChange,
+  minDate,
+}: {
+  label: string;
+  value: string;
+  onChange: (date: string) => void;
+  minDate?: string;
+}) {
+  const { scheme } = useTheme();
+  const colors = palette[scheme];
+  const displayDate = formatStudioDate(value);
+  return (
+    <View className="gap-2">
+      <Text variant="label">{label}</Text>
+      <AnchoredMenu
+        maxHeight={380}
+        renderTrigger={({ open, onPress }) => (
+          <Button
+            variant="outline"
+            aria-label={`${label}, ${displayDate}`}
+            aria-expanded={open}
+            contentClassName="flex-1 justify-between"
+            onPress={onPress}
+          >
+            <Text>{displayDate}</Text>
+            <CalendarDays size={18} color={colors.foreground} aria-hidden />
+          </Button>
+        )}
+      >
+        {(close) => (
+          <Calendar
+            current={value}
+            minDate={minDate}
+            firstDay={1}
+            markedDates={{ [value]: { selected: true } }}
+            theme={{
+              calendarBackground: colors.card,
+              dayTextColor: colors.foreground,
+              monthTextColor: colors.foreground,
+              arrowColor: colors.foreground,
+              selectedDayBackgroundColor: colors.primary,
+              selectedDayTextColor: colors.primaryForeground,
+            }}
+            onDayPress={({ dateString }) => {
+              onChange(dateString);
+              close();
+            }}
+          />
+        )}
+      </AnchoredMenu>
+    </View>
+  );
+}
+
 function Workspace({
   org,
   studio,
   refresh,
+  onToast,
+  paymentCredits,
+  viewedPaymentId,
+  renderScreen,
   member,
   initialTab,
+  editing,
+  planner,
 }: {
   org: string;
   member?: Client;
+  paymentCredits?: number;
+  viewedPaymentId?: string;
+  renderScreen: (
+    children: ReactNode,
+    saveAction?: ReactNode,
+    saving?: boolean,
+  ) => ReactNode;
   initialTab: string;
+  editing: boolean;
+  planner: ReturnType<typeof useStudioPlanner>;
   studio: Studio;
   refresh: () => Promise<unknown>;
+  onToast: (kind: StudioToast) => void;
 }) {
   const { t, i18n } = useTranslation("settings");
   const label = (key: string) => t("studio." + key);
+  const formatAmount = (amount: number) => formatWholeAmount(amount, "RSD");
   const { scheme } = useTheme();
   const colors = palette[scheme];
-  const [tab, setTab] = useState(initialTab);
+  const tab = initialTab;
   const [client, setClient] = useState(member?.id ?? "");
   const [name, setName] = useState(member?.name ?? ""),
     [phone, setPhone] = useState(member?.phone ?? ""),
     [note, setNote] = useState(member?.note ?? "");
   const [email, setEmail] = useState("");
-  const [credits, setCredits] = useState(8),
-    [price, setPrice] = useState("");
+  const memberPrices = studio.prices.filter(
+    (item) => item.client === member?.id,
+  );
+  const packageCredits =
+    member?.package_credits ??
+    (memberPrices.length === 1 ? memberPrices[0]?.credits : undefined) ??
+    studio.packages.find((item) => item.client === member?.id)?.credits;
+  const agreedPrice = (size: number) =>
+    memberPrices.find((item) => item.credits === size)?.price;
+  const standardPrice = (size: number) =>
+    (({ 1: 1800, 8: 11000, 12: 13000 })[size as 1 | 8 | 12] *
+      (100 - studio.discount)) /
+    100;
+  const packagePrice = (size: number) =>
+    agreedPrice(size) ?? standardPrice(size);
+  const [credits, setCredits] = useState(paymentCredits ?? packageCredits ?? 8),
+    [price, setPrice] = useState<string>();
   const [paid, setPaid] = useState(today),
     [expires, setExpires] = useState(() => nextMonth(today())),
     [opening, setOpening] = useState("0");
-  const [paymentId, setPaymentId] = useState(randomUUID);
-  const [capacity, setCapacity] = useState(String(studio.capacity)),
-    [discount, setDiscount] = useState(studio.discount);
-  const [month, setMonth] = useState(today().slice(0, 7)),
-    [dates, setDates] = useState<string[]>([]);
-  const [booking, setBooking] = useState(false),
-    [moving, setMoving] = useState("");
+  const [paymentId] = useState(randomUUID);
+  const [paymentRecorded, setPaymentRecorded] = useState(false);
+  const [month, setMonth] = useState(today().slice(0, 7));
+  const {
+    booking,
+    setBooking,
+    trialName,
+    setTrialName,
+    moving,
+    setMoving,
+    dates,
+    setDates,
+    eventNote,
+    setEventNote,
+    startDate,
+    setStartDate,
+    weekdays,
+    setWeekdays,
+  } = planner;
   const [time, setTime] = useState("09:00"),
-    [minutes, setMinutes] = useState("60"),
-    [eventNote, setEventNote] = useState("");
+    [minutes, setMinutes] = useState("60");
   const [packageId, setPackageId] = useState("");
   const [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
   const mail = useSendInviteEmail();
   const selected = studio.clients.find((c) => c.id === client);
   const packs = studio.packages.filter((p) => p.client === client);
-  const opts = (values: number[]) =>
-    values.map((value) => ({ value, label: String(value) }));
-  const field = (key: string, value: string, change: (v: string) => void) => (
+  const field = (
+    key: string,
+    value: string,
+    change: (v: string) => void,
+    multiline = false,
+  ) => (
     <View className="gap-1">
       <Text variant="label">{label(key)}</Text>
-      <Input aria-label={label(key)} value={value} onChangeText={change} />
+      <Input
+        aria-label={label(key)}
+        value={value}
+        onChangeText={change}
+        multiline={multiline}
+        className={multiline ? "min-h-24 py-3" : undefined}
+        style={multiline ? { textAlignVertical: "top" } : undefined}
+      />
     </View>
   );
   const button = (key: string, press: () => void, disabled = false) => (
-    <Button variant="outline" onPress={press} disabled={busy || disabled}>
-      <Text>{label(key)}</Text>
+    <Button
+      variant={key === "addClient" ? "default" : "outline"}
+      className={key === "addClient" ? "bg-white" : undefined}
+      onPress={press}
+      disabled={busy || disabled}
+    >
+      <Text className={key === "addClient" ? "text-black" : undefined}>
+        {label(key)}
+      </Text>
     </Button>
   );
   function choose(c?: Client) {
     setClient(c?.id ?? "");
+    setDates([]);
     setName(c?.name ?? "");
     setPhone(c?.phone ?? "");
     setNote(c?.note ?? "");
     setEmail("");
-    setPrice("");
-    setPackageId(studio.packages.find((p) => p.client === c?.id)?.id ?? "");
-    setPaymentId(randomUUID());
+    setPrice(undefined);
+    setWeekdays([]);
+    setPackageId(
+      studio.packages.find((p) => p.client === c?.id)?.id ??
+        (c ? "unpaid" : ""),
+    );
   }
   async function run(
     action: string,
@@ -193,7 +585,7 @@ function Workspace({
         });
       await refresh();
       after?.(data);
-      setMessage(label("saved"));
+      onToast("saved");
     } catch (error) {
       const reason = (error as { message?: string }).message ?? "";
       const key = (
@@ -204,24 +596,100 @@ function Workspace({
           "client overlap": "overlap",
         } as Record<string, string>
       )[reason];
-      setMessage(label(key ?? "failed"));
+      if (key === "outside" || key === "full") onToast(key);
+      else setMessage(label(key ?? "failed"));
     } finally {
       setBusy(false);
     }
   }
-  const priceFor =
-    studio.prices.find((p) => p.client === client && p.credits === credits)
-      ?.price ??
-    ({ 1: 1800, 8: 11000, 12: 13000 }[credits as 1 | 8 | 12] *
-      (100 - studio.discount)) /
-      100;
+  const priceFor = packagePrice(credits);
+  const priceInput = price ?? formatAmount(priceFor);
+  const priceDraft = (price ?? "").trim().replace(/\s+RSD$/i, "");
+  const groupedPrice = /^\d{1,3}(?:,\d{3})+(?:\.0{1,2})?$/.test(priceDraft);
+  const plainPrice = /^\d+(?:[.,]0{1,2})?$/.test(priceDraft);
+  const priceAmount = Number(
+    groupedPrice ? priceDraft.replace(/,/g, "") : priceDraft.replace(",", "."),
+  );
+  const validPrice =
+    !priceDraft || ((groupedPrice || plainPrice) && priceAmount <= 2147483647);
+  const customPrice =
+    price === undefined
+      ? (agreedPrice(credits) ?? null)
+      : priceDraft && priceAmount !== standardPrice(credits)
+        ? priceAmount
+        : null;
+  async function saveMember() {
+    if (!member || busy || !name.trim() || !phone.trim() || !validPrice) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const { error } = await supabase.rpc("save_studio_member_and_package", {
+        p_org: org,
+        p_args: {
+          client: member.id,
+          name,
+          phone,
+          note,
+          credits,
+          price: customPrice,
+        },
+      });
+      if (error) throw error;
+      await refresh();
+      setPrice(undefined);
+      onToast("saved");
+    } catch {
+      setMessage(label("failed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancelOwnSession(sessionId: string) {
+    if (busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const { error } = await supabase.rpc("cancel_my_studio_session", {
+        p_org: org,
+        p_session: sessionId,
+      });
+      if (error) throw error;
+      await refresh();
+      onToast("saved");
+    } catch {
+      setMessage(label("failed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const picker = (
     <ChoiceDropdown
       label={label("client")}
+      placeholder={label("chooseClient")}
       value={client}
       options={studio.clients.map((c) => ({ value: c.id, label: c.name }))}
       onChange={(id) => choose(studio.clients.find((c) => c.id === id))}
     />
+  );
+  const paymentRecords = studio.manager ? packs : studio.packages;
+  const selectedPayment = paymentRecords.find(
+    (payment) => payment.id === viewedPaymentId,
+  );
+  const paymentRow = (title: string, onPress: () => void, key = title) => (
+    <Button
+      key={key}
+      variant="ghost"
+      className="h-auto justify-start px-2 py-2"
+      contentClassName="flex-1 justify-between"
+      onPress={onPress}
+    >
+      <Text wrapLongWords className="min-w-0 flex-1">
+        {title}
+      </Text>
+      <ChevronRight size={18} color={colors.mutedForeground} aria-hidden />
+    </Button>
   );
   const dateOf = (value: string) => studioDate(new Date(value));
   const clock = (value: string) =>
@@ -230,73 +698,199 @@ function Workspace({
       hour: "2-digit",
       minute: "2-digit",
     });
-  const marks: Record<string, { marked?: boolean; selected?: boolean }> = {};
-  for (const s of studio.sessions)
-    if (s.status !== "cancelled") marks[dateOf(s.starts)] = { marked: true };
-  for (const day of dates) marks[day] = { ...marks[day], selected: true };
+  const selectedPackage = packs.find((pack) => pack.id === packageId);
+  const trial = trialName !== undefined;
+  const standalone = trial || packageId === "unpaid";
+  const recurring =
+    booking && !moving && !!selectedPackage && weekdays.length > 0;
+  const scheduled = studio.sessions.filter(
+    (session) =>
+      session.package === packageId && session.status !== "cancelled",
+  );
+  const available = selectedPackage
+    ? Math.max(
+        0,
+        selectedPackage.credits -
+          selectedPackage.opening_used -
+          scheduled.length,
+      )
+    : standalone
+      ? 52
+      : 0;
+  const existingDays = new Set(
+    scheduled.map((session) => dateOf(session.starts)),
+  );
+  const recurringDates =
+    selectedPackage && recurring
+      ? Array.from(
+          { length: 7 * (available + existingDays.size) },
+          (_, offset) => {
+            const firstDay =
+              startDate < selectedPackage.paid
+                ? selectedPackage.paid
+                : startDate;
+            const date = new Date(firstDay + "T12:00:00Z");
+            date.setUTCDate(date.getUTCDate() + offset);
+            return {
+              day: date.toISOString().slice(0, 10),
+              weekday: date.getUTCDay(),
+            };
+          },
+        )
+          .filter(
+            ({ day, weekday }) =>
+              weekdays.includes(weekday) &&
+              day >= selectedPackage.paid &&
+              day < selectedPackage.expires &&
+              !existingDays.has(day),
+          )
+          .slice(0, available)
+          .map(({ day }) => day)
+      : [];
+  const requestedDates = recurring ? recurringDates : dates;
+  const todayDate = today();
+  const marks: NonNullable<
+    React.ComponentProps<typeof Calendar>["markedDates"]
+  > = {};
+  for (const session of studio.sessions) {
+    if (session.status !== "cancelled")
+      marks[dateOf(session.starts)] = { marked: true };
+  }
+  for (const day of requestedDates)
+    marks[day] = { ...marks[day], selected: true };
+  if (requestedDates.includes(todayDate)) {
+    marks[todayDate] = {
+      ...marks[todayDate],
+      selectedColor: colors.feature,
+      selectedTextColor: colors.featureForeground,
+      dotColor: colors.featureForeground,
+    };
+  }
+  const visibleSessions = new Map<string, typeof studio.sessions>();
+  if (tab === "calendar" && !booking) {
+    for (const session of studio.sessions) {
+      const day = dateOf(session.starts);
+      if (
+        session.status === "cancelled" ||
+        !day.startsWith(month) ||
+        (dates.length && !dates.includes(day))
+      )
+        continue;
+      const rows = visibleSessions.get(day) ?? [];
+      rows.push(session);
+      visibleSessions.set(day, rows);
+    }
+  }
   const locale = i18n.language;
-  return (
+  return renderScreen(
     <>
-      {!member && (
-        <>
-          <Text variant="label">{label("section")}</Text>
-          <ChoiceDropdown
-            required
-            label={label("section")}
-            value={tab}
-            onChange={(v) => {
-              if (v) {
-                choose();
-                setBooking(false);
-                setTab(v);
-                setMessage("");
-              }
-            }}
-            options={(studio.manager
-              ? ["calendar", "members", "settings"]
-              : ["calendar", "members"]
-            ).map((value) => ({ value, label: label(value) }))}
-          />
-        </>
-      )}
-      {tab === "settings" && studio.manager && (
+      {tab === "payment" && member && (
         <Card>
-          {field("capacity", capacity, setCapacity)}
-          <>
-            <Text variant="label">{label("discount")}</Text>
-            <ChoiceDropdown
-              required
-              label={label("discount")}
-              value={discount}
-              options={opts([0, 10, 15])}
-              onChange={(v) => setDiscount(v ?? 0)}
-            />
-          </>
-          {button("save", () => void run("settings", { capacity, discount }))}
+          <ReadOnlyField
+            label={label("packageType")}
+            value={label(`packageType${credits}`)}
+          />
+          <ReadOnlyField
+            label={label("payment")}
+            value={formatAmount(priceFor)}
+          />
+          <StudioDateField
+            label={label("paid")}
+            value={paid}
+            onChange={(value) => {
+              setPaid(value);
+              setExpires(nextMonth(value));
+            }}
+          />
+          <StudioDateField
+            label={label("expires")}
+            value={expires}
+            minDate={paid}
+            onChange={(value) => {
+              if (value > paid) setExpires(value);
+            }}
+          />
+          {field("opening", opening, setOpening)}
+          <Button
+            className="bg-white"
+            loading={busy}
+            disabled={
+              paymentRecorded ||
+              expires <= paid ||
+              !/^\d+$/.test(opening) ||
+              Number(opening) > credits
+            }
+            onPress={() =>
+              void run(
+                "payment",
+                {
+                  id: paymentId,
+                  credits,
+                  paid,
+                  expires,
+                  opening_used: opening,
+                },
+                () => setPaymentRecorded(true),
+              )
+            }
+          >
+            <Text className="text-black">{label("record")}</Text>
+          </Button>
         </Card>
       )}
       {tab === "members" && (
         <>
-          {studio.manager && (
+          {studio.manager && (!member || editing) && (
             <Card>
-              <Text variant="h3">
+              <CardTitle divided className="text-xl">
                 {label(member ? "memberDetails" : "newClient")}
-              </Text>
+              </CardTitle>
               {field("name", name, setName)}
               {field("phone", phone, setPhone)}
-              {field("note", note, setNote)}
-              {button(
-                member ? "save" : "newClient",
-                () =>
-                  void run(
-                    "client",
-                    { client: member?.id ?? null, name, phone, note },
-                    () => {
-                      if (!member) choose();
-                    },
-                  ),
-                !name.trim() || !phone.trim(),
+              {field("note", note, setNote, true)}
+              {!member &&
+                button(
+                  "addClient",
+                  () =>
+                    void run(
+                      "client",
+                      { client: null, name, phone, note },
+                      () => choose(),
+                    ),
+                  !name.trim() || !phone.trim(),
+                )}
+            </Card>
+          )}
+          {member && !editing && (
+            <Card>
+              <CardTitle divided className="text-xl">
+                {label("memberDetails")}
+              </CardTitle>
+              <ReadOnlyField
+                label={label("paymentStatus")}
+                value={label(
+                  packs.some(
+                    (pack) => pack.paid <= today() && pack.expires >= today(),
+                  )
+                    ? "activePackage"
+                    : "noActivePackage",
+                )}
+              />
+              {packageCredits && (
+                <>
+                  <ReadOnlyField
+                    label={label("packageType")}
+                    value={label(`packageType${packageCredits}`)}
+                  />
+                  <ReadOnlyField
+                    label={label("payment")}
+                    value={formatAmount(packagePrice(packageCredits))}
+                  />
+                </>
               )}
+              <ReadOnlyField label={label("name")} value={member.name} />
+              <ReadOnlyField label={label("phone")} value={member.phone} />
+              <ReadOnlyField label={label("note")} value={member.note || "—"} />
             </Card>
           )}
           {studio.manager && !member && (
@@ -323,292 +917,529 @@ function Workspace({
               )}
             </Card>
           )}
-          {member && studio.manager && (
+          {member && studio.manager && editing && (
             <>
               <Card>
                 <CardTitle divided className="text-xl">
                   {label("packageSettings")}
                 </CardTitle>
-                {!member.linked && (
-                  <>
-                    {field("email", email, setEmail)}
-                    {button(
-                      "invite",
-                      () => void run("invite", { email }),
-                      !email.includes("@"),
-                    )}
-                  </>
-                )}
-                <>
-                  <Text variant="label">{label("credits")}</Text>
-                  <ChoiceDropdown
+                <View className="gap-2">
+                  <Text variant="label">{label("packageType")}</Text>
+                  <ChoiceDropdown<number>
                     required
-                    label={label("credits")}
+                    label={label("packageType")}
                     value={credits}
-                    options={opts([1, 8, 12])}
+                    options={[8, 12, 1].map((value) => ({
+                      value,
+                      label: label(`packageType${value}`),
+                    }))}
                     onChange={(v) => {
                       setCredits(v ?? 8);
-                      setPrice("");
+                      setPrice(undefined);
                     }}
                   />
-                </>
-                {field("override", price, setPrice)}
-                {button(
-                  "savePrice",
-                  () => void run("price", { credits, price: price || null }),
-                )}
-              </Card>
-              <Card>
-                <CardTitle divided className="text-xl">
-                  {label("record")}
-                </CardTitle>
-                <ReadOnlyField
-                  label={label("payment")}
-                  value={`${priceFor} RSD`}
-                />
-                {field("paid", paid, (v) => {
-                  setPaid(v);
-                  setExpires(nextMonth(v));
-                })}
-                {field("expires", expires, setExpires)}
-                {field("opening", opening, setOpening)}
-                {button(
-                  "record",
-                  () =>
-                    void run(
-                      "payment",
-                      {
-                        id: paymentId,
-                        credits,
-                        paid,
-                        expires,
-                        opening_used: opening,
-                      },
-                      () => setPaymentId(randomUUID()),
-                    ),
-                )}
+                </View>
+                <View className="gap-1">
+                  <Text variant="label">{label("override")}</Text>
+                  <Input
+                    aria-label={label("override")}
+                    value={priceInput}
+                    onChangeText={setPrice}
+                    onBlur={() => {
+                      if (price !== undefined && priceDraft && validPrice)
+                        setPrice(formatAmount(priceAmount));
+                    }}
+                    keyboardType="decimal-pad"
+                    selectTextOnFocus
+                    invalid={!validPrice}
+                  />
+                </View>
               </Card>
             </>
           )}
-          {studio.packages
-            .filter((p) => !studio.manager || p.client === member?.id)
-            .map((p) => {
-              const rows = studio.sessions.filter((s) => s.package === p.id);
-              const held =
-                p.opening_used + rows.filter((s) => s.status === "held").length;
-              const booked = rows.filter((s) => s.status === "booked").length;
-              return (
-                <Card key={p.id}>
-                  <CardTitle divided className="text-xl">
-                    {label("recordedPayment")}
-                  </CardTitle>
-                  <ReadOnlyField
-                    label={label("credits")}
-                    value={String(p.credits)}
-                  />
-                  <ReadOnlyField
-                    label={label("payment")}
-                    value={`${p.price} RSD`}
-                  />
-                  <ReadOnlyField label={label("paid")} value={p.paid} />
-                  <ReadOnlyField label={label("expires")} value={p.expires} />
-                  <ReadOnlyField label={label("held")} value={String(held)} />
-                  <ReadOnlyField
-                    label={label("booked")}
-                    value={String(booked)}
-                  />
-                  <ReadOnlyField
-                    label={label("free")}
-                    value={String(p.credits - held - booked)}
-                  />
-                </Card>
-              );
-            })}
+          {member &&
+            studio.sessions.some(
+              (session) =>
+                session.client === member.id ||
+                packs.some((pack) => pack.id === session.package),
+            ) && (
+              <Card>
+                <CardTitle divided className="text-xl">
+                  {label("sessionHistory")}
+                </CardTitle>
+                <CardRows>
+                  {studio.sessions
+                    .filter(
+                      (session) =>
+                        session.client === member.id ||
+                        packs.some((pack) => pack.id === session.package),
+                    )
+                    .map((session) => (
+                      <View key={session.id} className="gap-3">
+                        <ReadOnlyField
+                          label={label("time")}
+                          value={`${formatStudioDate(dateOf(session.starts))} · ${clock(session.starts)}`}
+                        />
+                        <ReadOnlyField
+                          label={label("sessionStatus")}
+                          value={label(session.status)}
+                        />
+                        <ReadOnlyField
+                          label={label("minutes")}
+                          value={String(session.minutes)}
+                        />
+                        {session.note && (
+                          <ReadOnlyField
+                            label={label("eventNote")}
+                            value={session.note}
+                          />
+                        )}
+                      </View>
+                    ))}
+                </CardRows>
+              </Card>
+            )}
+          {(!studio.manager || member) && (
+            <Card>
+              <CardHeader
+                divided
+                className="flex-row flex-wrap items-center justify-between gap-2"
+              >
+                <CardTitle className="grow text-xl">
+                  {label("paymentHistory")}
+                </CardTitle>
+                {member && editing && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="ml-auto"
+                    disabled={busy}
+                    onPress={() =>
+                      router.push({
+                        pathname: "/studio/members/[memberId]/payments/new",
+                        params: {
+                          org,
+                          memberId: member.id,
+                          credits: String(credits),
+                        },
+                      })
+                    }
+                  >
+                    <Plus size={18} color={colors.foreground} aria-hidden />
+                    <Text>{label("record")}</Text>
+                  </Button>
+                )}
+              </CardHeader>
+              <CardRows>
+                {paymentRecords.map((payment) =>
+                  paymentRow(
+                    `${formatStudioDate(payment.paid)} · ${formatAmount(payment.price)}`,
+                    () =>
+                      router.push({
+                        pathname: "/studio/payments/[paymentId]",
+                        params: {
+                          org,
+                          paymentId: payment.id,
+                          memberId: member?.id,
+                        },
+                      }),
+                    payment.id,
+                  ),
+                )}
+              </CardRows>
+              {!paymentRecords.length && (
+                <Text variant="muted">{label("noPayments")}</Text>
+              )}
+            </Card>
+          )}
+          {member && studio.manager && editing && !member.linked && (
+            <Card>
+              <CardTitle divided className="text-xl">
+                {label("studioInvitation")}
+              </CardTitle>
+              {field("email", email, setEmail)}
+              {button(
+                "invite",
+                () => void run("invite", { email }),
+                !email.includes("@"),
+              )}
+            </Card>
+          )}
         </>
       )}
+      {tab === "paymentDetails" &&
+        (selectedPayment ? (
+          (() => {
+            const p = selectedPayment;
+            const rows = studio.sessions.filter((s) => s.package === p.id);
+            const held =
+              p.opening_used + rows.filter((s) => s.status === "held").length;
+            const booked = rows.filter((s) => s.status === "booked").length;
+            return (
+              <Card>
+                <ReadOnlyField
+                  label={label("credits")}
+                  value={String(p.credits)}
+                />
+                <ReadOnlyField
+                  label={label("payment")}
+                  value={formatAmount(p.price)}
+                />
+                <ReadOnlyField
+                  label={label("paid")}
+                  value={formatStudioDate(p.paid)}
+                />
+                <ReadOnlyField
+                  label={label("expires")}
+                  value={formatStudioDate(p.expires)}
+                />
+                <ReadOnlyField label={label("held")} value={String(held)} />
+                <ReadOnlyField label={label("booked")} value={String(booked)} />
+                <ReadOnlyField
+                  label={label("free")}
+                  value={String(p.credits - held - booked)}
+                />
+              </Card>
+            );
+          })()
+        ) : (
+          <Text>{label("unavailable")}</Text>
+        ))}
       {tab === "calendar" && (
         <>
-          {studio.manager &&
-            button(booking ? "close" : "plan", () => {
-              setBooking(!booking);
-              setMoving("");
-              setDates([]);
-              setEventNote("");
-            })}
-          <Calendar
-            key={scheme + locale}
-            current={month + "-01"}
-            firstDay={1}
-            markedDates={marks}
-            theme={{
-              calendarBackground: colors.background,
-              dayTextColor: colors.foreground,
-              monthTextColor: colors.foreground,
-              arrowColor: colors.primary,
-              selectedDayBackgroundColor: colors.primary,
-              dotColor: colors.primary,
-            }}
-            onMonthChange={(d) => {
-              setMonth(d.dateString.slice(0, 7));
-              if (!booking) setDates([]);
-            }}
-            onDayPress={(d) =>
-              setDates((prev) =>
-                booking && !moving
-                  ? prev.includes(d.dateString)
-                    ? prev.filter((v) => v !== d.dateString)
-                    : [...prev, d.dateString]
-                  : [d.dateString],
-              )
-            }
-          />
+          <View className="gap-2">
+            {booking && selected && (
+              <Text
+                wrapLongWords
+                accessibilityLiveRegion="polite"
+                className="text-right font-semibold"
+              >
+                {t("studio.chooseSessionFor", { name: selected.name })}
+              </Text>
+            )}
+            <Calendar
+              key={scheme + locale}
+              current={month + "-01"}
+              firstDay={1}
+              markedDates={marks}
+              theme={{
+                calendarBackground: colors.background,
+                dayTextColor: colors.foreground,
+                monthTextColor: colors.foreground,
+                arrowColor: colors.primary,
+                selectedDayBackgroundColor: colors.primary,
+                selectedDayTextColor: colors.primaryForeground,
+                todayBackgroundColor: colors.feature,
+                todayTextColor: colors.featureForeground,
+                todayDotColor: colors.featureForeground,
+                dotColor: colors.primary,
+                selectedDotColor: colors.primaryForeground,
+              }}
+              onMonthChange={(d) => {
+                setMonth(d.dateString.slice(0, 7));
+                if (!booking) setDates([]);
+              }}
+              onDayPress={(d) => {
+                if (recurring) {
+                  setStartDate(d.dateString);
+                  return;
+                }
+                setDates((prev) => {
+                  if (!booking || moving || trial) return [d.dateString];
+                  if (prev.includes(d.dateString))
+                    return prev.filter((day) => day !== d.dateString);
+                  if (prev.length >= available) return prev;
+                  return [...prev, d.dateString];
+                });
+              }}
+            />
+          </View>
           {booking && studio.manager ? (
             <Card>
-              <Text variant="label">{label("client")}</Text>
-              {moving ? <Text>{selected?.name}</Text> : picker}
-              {!moving && (
+              <CardTitle divided className="text-xl">
+                {label(moving ? "move" : trial ? "planTrial" : "plan")}
+              </CardTitle>
+              {trial ? (
+                field("trialName", trialName, setTrialName)
+              ) : (
                 <>
-                  <Text variant="label">{label("package")}</Text>
-                  <ChoiceDropdown
-                    required
-                    label={label("package")}
-                    value={packageId}
-                    onChange={(v) => setPackageId(v ?? "")}
-                    options={packs.map((p) => ({
-                      value: p.id,
-                      label: p.paid + " · " + p.credits,
-                    }))}
-                  />
+                  <View className="gap-2">
+                    <Text variant="label">{label("client")}</Text>
+                    {moving ? <Text>{selected?.name}</Text> : picker}
+                  </View>
+                  {!moving && (
+                    <View className="gap-2">
+                      <Text variant="label">{label("package")}</Text>
+                      <ChoiceDropdown
+                        required
+                        label={label("package")}
+                        value={packageId}
+                        onChange={(v) => {
+                          if ((v ?? "") !== packageId) setDates([]);
+                          setWeekdays([]);
+                          setPackageId(v ?? "");
+                        }}
+                        options={[
+                          ...packs.map((p) => ({
+                            value: p.id,
+                            label: label(`packageType${p.credits}`),
+                          })),
+                          { value: "unpaid", label: label("unpaidBooking") },
+                        ]}
+                      />
+                      {selectedPackage && (
+                        <Text variant="muted">
+                          {t("studio.remainingSessions", {
+                            count: Math.max(
+                              0,
+                              available - requestedDates.length,
+                            ),
+                          })}
+                        </Text>
+                      )}
+                    </View>
+                  )}
+                  {!moving && selectedPackage && (
+                    <>
+                      <StudioDateField
+                        label={label("bookingStart")}
+                        value={startDate}
+                        onChange={setStartDate}
+                      />
+                      <View className="gap-2">
+                        <Text variant="label">{label("weekdays")}</Text>
+                        <ChoiceDropdown<number>
+                          multiple
+                          label={label("weekdays")}
+                          placeholder={label("chooseWeekdays")}
+                          value={weekdays}
+                          options={[1, 2, 3, 4, 5, 6, 0].map((value) => ({
+                            value,
+                            label:
+                              LocaleConfig.locales[locale]!.dayNames[value]!,
+                          }))}
+                          onChange={setWeekdays}
+                        />
+                      </View>
+                    </>
+                  )}
+                  {recurring &&
+                    selectedPackage &&
+                    recurringDates.length < available && (
+                      <Text variant="muted">{label("notAllSessionsFit")}</Text>
+                    )}
                 </>
               )}
-              {!moving && (
-                <>
-                  <Text variant="label">{label("weekdays")}</Text>
-                  <ChoiceDropdown
-                    multiple
-                    label={label("weekdays")}
-                    value={[] as number[]}
-                    options={[1, 2, 3, 4, 5, 6, 0].map((value) => ({
-                      value,
-                      label: LocaleConfig.locales[locale]!.dayNames[value]!,
-                    }))}
-                    onChange={(values) => {
-                      const weekday = values[0];
-                      if (weekday === undefined) return;
-                      const matching = Array.from(
-                        { length: 31 },
-                        (_, i) =>
-                          new Date(month + "-01T12:00:00Z").getTime() +
-                          i * 86400000,
-                      )
-                        .map((ms) => new Date(ms))
-                        .filter(
-                          (d) =>
-                            d.getUTCDay() === weekday &&
-                            d.toISOString().startsWith(month),
-                        )
-                        .map((d) => d.toISOString().slice(0, 10));
-                      setDates((prev) =>
-                        matching.every((day) => prev.includes(day))
-                          ? prev.filter((day) => !matching.includes(day))
-                          : [...new Set([...prev, ...matching])].sort(),
-                      );
-                    }}
-                  />
-                </>
+              {(moving || trial) && dates[0] && (
+                <StudioDateField
+                  label={label("newSessionDate")}
+                  value={dates[0]}
+                  onChange={(date) => setDates([date])}
+                />
               )}
-              <Text>
-                {label("dates")} · {dates.join(", ")}
-              </Text>
-              {field("time", time, setTime)}
-              {field("minutes", minutes, setMinutes)}
-              {field("eventNote", eventNote, setEventNote)}
-              {button(
-                "save",
-                () =>
-                  void run(
-                    moving ? "move" : "book",
-                    {
-                      session: moving || null,
-                      package: packageId,
-                      starts: dates.map((day) => day + " " + time),
-                      minutes,
-                      note: eventNote,
-                    },
-                    () => {
-                      setBooking(false);
-                      setMoving("");
-                      setDates([]);
-                    },
-                  ),
-                !packageId ||
-                  !dates.length ||
-                  !/^([01]\d|2[0-3]):[0-5]\d$/.test(time),
-              )}
+              <TimePicker
+                label={label("time")}
+                value={time}
+                onChange={setTime}
+              />
+              {!trial && field("minutes", minutes, setMinutes)}
+              {!trial && field("eventNote", eventNote, setEventNote, true)}
             </Card>
           ) : (
             <>
-              {dates.length > 0 && button("wholeMonth", () => setDates([]))}
-              {studio.sessions
-                .filter(
-                  (s) =>
-                    dateOf(s.starts).startsWith(month) &&
-                    (!dates.length || dates.includes(dateOf(s.starts))),
-                )
-                .map((s) => {
-                  const p = studio.packages.find(
-                    (row) => row.id === s.package,
-                  )!;
-                  const c = studio.clients.find((row) => row.id === p.client)!;
-                  return (
-                    <Card key={s.id}>
-                      <Text variant="h3">
-                        {dateOf(s.starts)} · {clock(s.starts)} · {c.name}
-                      </Text>
-                      <Text>
-                        {label(s.status)} · {s.minutes} {label("minuteUnit")}
-                      </Text>
-                      {s.note && <Text>{s.note}</Text>}
-                      {studio.manager && s.status === "booked" && (
-                        <>
-                          {button("move", () => {
-                            choose(c);
-                            setPackageId(p.id);
-                            setBooking(true);
-                            setMoving(s.id);
-                            setDates([dateOf(s.starts)]);
-                            setTime(clock(s.starts));
-                            setMinutes(String(s.minutes));
-                            setEventNote(s.note ?? "");
-                          })}
-                          {button(
-                            "held",
-                            () =>
-                              void run("held", {
-                                client: c.id,
-                                package: p.id,
-                                session: s.id,
-                              }),
+              {dates[0] && (
+                <View className="flex-row flex-wrap gap-2">
+                  {button("wholeMonth", () => setDates([]))}
+                  {studio.manager &&
+                    button("planTrial", () => {
+                      const day = dates[0]!;
+                      choose();
+                      setTrialName("");
+                      setMoving("");
+                      setBooking(true);
+                      setDates([day]);
+                      setTime("09:00");
+                      setMinutes("60");
+                      setEventNote("");
+                    })}
+                </View>
+              )}
+              {Array.from(visibleSessions, ([day, sessions]) => (
+                <Card key={day}>
+                  <CardTitle divided className="text-xl">
+                    {t("studio.sessionsOnDate", {
+                      date: formatStudioDate(day),
+                    })}
+                  </CardTitle>
+                  <CardRows>
+                    {sessions.map((session) => {
+                      const pack = studio.packages.find(
+                        ({ id }) => id === session.package,
+                      );
+                      const client = studio.clients.find(
+                        ({ id }) => id === (session.client ?? pack?.client),
+                      );
+                      const attendee = session.trial_name ?? client?.name;
+                      if (!attendee) return null;
+                      const booked = session.status === "booked";
+                      const canCancel =
+                        booked &&
+                        (studio.manager ||
+                          Date.parse(session.starts) > Date.now());
+                      const args = {
+                        client: client?.id ?? null,
+                        package: pack?.id ?? null,
+                        session: session.id,
+                      };
+                      return (
+                        <View
+                          key={session.id}
+                          className="flex-row items-center gap-3"
+                        >
+                          <UserAvatar
+                            userId=""
+                            path={null}
+                            name={attendee}
+                            size={32}
+                            presenceSize={0}
+                          />
+                          <View className="min-w-0 flex-1 gap-1">
+                            <Text wrapLongWords className="font-semibold">
+                              {attendee}
+                            </Text>
+                            <Text variant="muted">
+                              {clock(session.starts)} · {label(session.status)}{" "}
+                              · {session.minutes} {label("minuteUnit")}
+                            </Text>
+                            {session.note ? (
+                              <Text wrapLongWords>{session.note}</Text>
+                            ) : null}
+                          </View>
+                          {session.trial_name && (
+                            <View className="rounded-full bg-muted px-2 py-1">
+                              <Text variant="muted" className="text-xs">
+                                {label("trialBadge")}
+                              </Text>
+                            </View>
                           )}
-                          {button(
-                            "cancel",
-                            () =>
-                              void run("cancelled", {
-                                client: c.id,
-                                package: p.id,
-                                session: s.id,
-                              }),
-                          )}
-                        </>
-                      )}
-                    </Card>
-                  );
-                })}
+                          <DetailActionMenu
+                            actions={[
+                              studio.manager &&
+                                booked && {
+                                  label: label("move"),
+                                  icon: CalendarClock,
+                                  disabled: busy,
+                                  onPress: () => {
+                                    choose(client);
+                                    setPackageId(pack?.id ?? "unpaid");
+                                    setTrialName(
+                                      session.trial_name ?? undefined,
+                                    );
+                                    setBooking(true);
+                                    setMoving(session.id);
+                                    setDates([day]);
+                                    setTime(clock(session.starts));
+                                    setMinutes(String(session.minutes));
+                                    setEventNote(session.note ?? "");
+                                  },
+                                },
+                              studio.manager &&
+                                booked && {
+                                  label: label("held"),
+                                  icon: CheckCheck,
+                                  disabled: busy,
+                                  onPress: () =>
+                                    void run(
+                                      pack ? "held" : "standalone_held",
+                                      args,
+                                    ),
+                                },
+                              canCancel && {
+                                label: label("cancel"),
+                                icon: X,
+                                danger: true,
+                                disabled: busy,
+                                confirm: label("confirmCancelSession"),
+                                onPress: () => {
+                                  if (studio.manager)
+                                    void run(
+                                      pack
+                                        ? "cancelled"
+                                        : "standalone_cancelled",
+                                      args,
+                                    );
+                                  else void cancelOwnSession(session.id);
+                                },
+                              },
+                            ]}
+                          />
+                        </View>
+                      );
+                    })}
+                  </CardRows>
+                </Card>
+              ))}
             </>
           )}
         </>
       )}
       {!!message && <Text role="alert">{message}</Text>}
-    </>
+    </>,
+    editing && member ? (
+      <Button
+        size="sm"
+        className="rounded-full bg-white"
+        loading={busy}
+        disabled={!name.trim() || !phone.trim() || !validPrice}
+        onPress={() => void saveMember()}
+      >
+        <Text className="text-black">{label("save")}</Text>
+      </Button>
+    ) : tab === "calendar" && booking && studio.manager ? (
+      <Button
+        size="sm"
+        className="rounded-full bg-white"
+        loading={busy}
+        disabled={
+          (trial
+            ? !trialName.trim() || trialName.trim().length > 100
+            : !client || !packageId) ||
+          !requestedDates.length ||
+          (!moving && requestedDates.length > available) ||
+          !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)
+        }
+        onPress={() =>
+          void run(
+            moving
+              ? standalone
+                ? "standalone_move"
+                : "move"
+              : standalone
+                ? "standalone_book"
+                : "book",
+            {
+              session: moving || null,
+              client: trial ? null : client,
+              package: standalone ? null : packageId,
+              trial_name: trial ? trialName.trim() : null,
+              starts: requestedDates.map((day) => day + " " + time),
+              minutes,
+              note: eventNote,
+            },
+            () => {
+              setBooking(false);
+              setTrialName(undefined);
+              setMoving("");
+              setDates([]);
+              setWeekdays([]);
+              setStartDate(today());
+            },
+          )
+        }
+      >
+        <Text className="text-black">{label("save")}</Text>
+      </Button>
+    ) : undefined,
+    busy,
   );
 }

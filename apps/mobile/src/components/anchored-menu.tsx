@@ -3,12 +3,13 @@ import { Modal, Pressable, ScrollView, useWindowDimensions, View } from 'react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@organizer/ui';
 
-export function AnchoredMenu({ renderTrigger, children, sectionTitle, menuWidth, fitContent, maxHeight = 256, renderFooter }: {
+export function AnchoredMenu({ renderTrigger, children, sectionTitle, menuWidth, fitContent, alignEnd = false, maxHeight = 256, renderFooter }: {
   renderTrigger: (triggerProps: { open: boolean; onPress: () => void }) => ReactNode;
   children: (closeMenu: () => void) => ReactNode;
   sectionTitle?: string;
   menuWidth?: number;
   fitContent?: boolean;
+  alignEnd?: boolean;
   maxHeight?: number;
   renderFooter?: (closeMenu: () => void) => ReactNode;
 }) {
@@ -54,11 +55,18 @@ export function AnchoredMenu({ renderTrigger, children, sectionTitle, menuWidth,
             <View
               className="absolute rounded-lg border border-foreground/25 bg-card shadow-xl"
               style={{
-                left: menuWidth
-                  ? Math.max(insets.left + menuGap, anchor.x + anchor.width - (panelWidth ?? anchor.width))
-                  : anchor.x,
-                width: fitContent ? undefined : panelWidth,
-                maxWidth: fitContent ? windowWidth - anchor.x - insets.right - menuGap : undefined,
+                ...(fitContent && alignEnd
+                  ? {
+                      right: Math.max(insets.right + menuGap, windowWidth - anchor.x - anchor.width),
+                      maxWidth: Math.max(0, Math.min(anchor.x + anchor.width, windowWidth - insets.right - menuGap) - insets.left - menuGap),
+                    }
+                  : {
+                      left: menuWidth
+                        ? Math.max(insets.left + menuGap, anchor.x + anchor.width - (panelWidth ?? anchor.width))
+                        : anchor.x,
+                      width: fitContent ? undefined : panelWidth,
+                      maxWidth: fitContent ? windowWidth - anchor.x - insets.right - menuGap : undefined,
+                    }),
                 maxHeight: Math.min(maxHeight, Math.max(0, openAbove ? spaceAbove : spaceBelow)),
                 ...(openAbove
                   ? { bottom: windowHeight - anchor.y + menuGap }

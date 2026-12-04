@@ -322,7 +322,8 @@ function Members({
                   />
                   {canManage ? (
                     <AnchoredMenu
-                      menuWidth={240}
+                      fitContent
+                      alignEnd
                       renderTrigger={({ open, onPress }) => (
                         <Button
                           size="icon"

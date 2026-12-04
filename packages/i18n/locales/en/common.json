@@ -36,6 +36,7 @@
   },
   "appName": "Organizer.co",
   "actions": {
+    "close": "Close",
     "save": "Save",
     "cancel": "Cancel",
     "confirm": "Confirm",
@@ -74,6 +75,8 @@
   "yes": "Yes",
   "no": "No",
   "nav": {
+    "calendar": "Calendar",
+    "members": "Members",
     "activities": "Activities",
     "tribes": "Groups",
     "inbox": "Notifications",

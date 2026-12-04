@@ -1,6 +1,7 @@
 {
   "dismissKeyboard": "Sakrij tastaturu",
   "list": {
+    "direct": "Privatni razgovor",
     "select": "Izaberi čet",
     "empty": "Kada se pridružiš grupi ili aktivnosti, njen razgovor će se pojaviti ovde.",
     "noMessages": "Još nema poruka",

@@ -1455,7 +1455,17 @@ export type Database = {
           my_status: Database["public"]["Enums"]["member_status"] | null;
         }[];
       };
+      save_studio_member_and_package: { Args: { p_args: Json; p_org: string }; Returns: undefined };
+      cancel_my_studio_session: { Args: { p_org: string; p_session: string }; Returns: undefined };
       studio_change: { Args: { action: string; args: Json; p_org: string }; Returns: string };
+      studio_chat_titles: {
+        Args: { p_clients: string[] };
+        Returns: { id: string; title: string }[];
+      };
+      studio_member_action: {
+        Args: { p_org: string; p_client: string; p_action: string };
+        Returns: string;
+      };
       studio_snapshot: { Args: { p_org: string }; Returns: Json };
       touch_organization_presence: { Args: never; Returns: undefined };
       my_memberships: {
@@ -1551,7 +1561,7 @@ export type Database = {
         | "completed";
       activity_visibility: "organization" | "tribe" | "invite";
       approval_status: "pending" | "approved" | "rejected";
-      conversation_kind: "tribe" | "activity" | "organization";
+      conversation_kind: "tribe" | "activity" | "organization" | "studio_direct";
       join_policy: "open" | "approval" | "invite";
       member_status: "pending" | "active" | "suspended";
       organization_category:
@@ -1713,7 +1723,7 @@ export const Constants = {
       ],
       activity_visibility: ["organization", "tribe", "invite"],
       approval_status: ["pending", "approved", "rejected"],
-      conversation_kind: ["tribe", "activity", "organization"],
+      conversation_kind: ["tribe", "activity", "organization", "studio_direct"],
       join_policy: ["open", "approval", "invite"],
       member_status: ["pending", "active", "suspended"],
       organization_category: [

@@ -1,3 +1,6 @@
+import { useMemberships, useMyOrg } from "@/lib/org";
+import { useStudio } from "@/lib/studio";
+import { supabase } from "@/lib/supabase";
 import { useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
@@ -21,6 +24,25 @@ export default function ChatsScreen() {
   const { t } = useTranslation(['chat', 'common', 'errors', 'settings']);
   const { scheme } = useTheme();
   const colors = palette[scheme];
+  const org = useMyOrg();
+  const memberships = useMemberships();
+  const studio = useStudio(org.data?.id);
+  const [channelError, setChannelError] = useState(false);
+  const [openingChannel, setOpeningChannel] = useState(false);
+  async function openStudioChannel() {
+    if (!org.data || openingChannel) return;
+    setOpeningChannel(true);
+    setChannelError(false);
+    try {
+      const { error } = await supabase.rpc('open_organization_chat', { p_org: org.data.id });
+      if (error) throw error;
+      router.push({ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'organization', id: org.data.id } });
+    } catch {
+      setChannelError(true);
+    } finally {
+      setOpeningChannel(false);
+    }
+  }
   const conversations = useMyConversations();
   const dismiss = useDismissConversation();
   const markRead = useMarkConversationRead();
@@ -30,6 +52,10 @@ export default function ChatsScreen() {
   const items = [...new Map(rows.map((chat) => [chat.id, chat])).values()];
 
   const selected = items.filter(({ id }) => selectedIds.includes(id));
+  const canDismiss = (chat: (typeof items)[number]) => !chat.studioChannel || !!memberships.data?.some(
+    ({ id, role, status }) => id === chat.subjectId && role === 'owner' && status === 'active',
+  );
+  const dismissibleSelected = selected.filter(canDismiss);
   const selectedUnread = selected.flatMap(({ id, unread, lastMessage }) => unread && lastMessage
     ? [{ id, messageId: lastMessage.id }] : []);
   const allSelected = items.length > 0 && selected.length === items.length;
@@ -64,8 +90,8 @@ export default function ChatsScreen() {
       ) : undefined}
       footer={selecting ? (
         <BottomActionBar>
-          <ConfirmButton size="sm" triggerClassName="grow" disabled={!selected.length || pending} loading={dismiss.isPending}
-            onConfirm={() => dismiss.mutate(selected.map(({ id, lastMessageAt }) => ({ id, through: lastMessageAt })), { onSuccess: toggleSelection })}>
+          <ConfirmButton size="sm" triggerClassName="grow" disabled={!dismissibleSelected.length || pending} loading={dismiss.isPending}
+            onConfirm={() => dismiss.mutate(dismissibleSelected.map(({ id, lastMessageAt }) => ({ id, through: lastMessageAt })), { onSuccess: toggleSelection })}>
             <Trash2 size={18} color={colors.destructive} />
             <Text>{t('settings:inbox.deleteSelected')}</Text>
           </ConfirmButton>
@@ -77,6 +103,12 @@ export default function ChatsScreen() {
         </BottomActionBar>
       ) : undefined}
     >
+      {studio.data && !selecting && (
+        <Button variant="outline" loading={openingChannel} onPress={() => void openStudioChannel()}>
+          <Text>SLAWKA</Text>
+        </Button>
+      )}
+      {channelError && <Text role="alert">{t('errors:generic')}</Text>}
       {conversations.isLoading ? <LoadingScreen /> : null}
       {markRead.error || dismiss.error ? <Text role="alert">{t(errorMessageKey(markRead.error ?? dismiss.error))}</Text> : null}
       {conversations.error ? <Text role="alert">{t(errorMessageKey(conversations.error))}</Text> : null}
@@ -86,7 +118,7 @@ export default function ChatsScreen() {
       <View className="gap-4">
         {items.map((chat) => {
           const group = chat.kind === 'tribe';
-          const kind = t(chat.kind === 'organization' ? 'chat:list.organization' : group ? 'chat:list.group' : 'chat:list.activity');
+          const kind = chat.kind === 'studio_direct' ? t('chat:list.direct') : t(chat.kind === 'organization' ? 'chat:list.organization' : group ? 'chat:list.group' : 'chat:list.activity');
           const preview = chat.lastMessage
             ? chat.lastMessage.deleted_at ? t('chat:deleted') : chat.lastMessage.body
             : t('chat:list.noMessages');
@@ -136,11 +168,11 @@ export default function ChatsScreen() {
                 label: t('settings:inbox.markRead'),
                 run: () => markRead.mutate([{ id: chat.id, messageId }]),
               }] : []),
-              {
+              ...(canDismiss(chat) ? [{
                 label: t('common:actions.delete'),
                 destructive: true,
                 run: () => dismiss.mutate([{ id: chat.id, through: chat.lastMessageAt }]),
-              },
+              }] : []),
             ]}>
               {row}
             </SwipeActions>

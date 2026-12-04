@@ -38,7 +38,7 @@ import {
 } from '@/lib/activities';
 import { useReport } from '@/lib/admin';
 import { errorMessageKey } from '@/lib/errors';
-import { formatActivityTitle, formatDateTime } from '@/lib/format';
+import { formatActivityTitle, formatDateTime, formatWholeAmount } from '@/lib/format';
 import { useMyOrg } from '@/lib/org';
 import { useTheme } from '@/providers/theme-provider';
 
@@ -419,7 +419,7 @@ function Orders({ data }: { data: ActivityDetail }) {
               </Text>
               {o.note ? <Text variant="muted" wrapLongWords>{o.note}</Text> : null}
             </View>
-            {o.price_cents !== null ? <Text variant="small">{(o.price_cents / 100).toFixed(0)} {o.currency}</Text> : null}
+            {o.price_cents !== null ? <Text variant="small">{formatWholeAmount(o.price_cents / 100, o.currency)}</Text> : null}
             {o.user_id === data.me.userId || data.me.isHost ? (
               <Button variant="destructiveOutline" size="icon" className={compactDeleteButtonClass} aria-label={t('common:actions.delete')} onPress={() => remove.mutate(o.id)}>
                 <Trash2 size={14} color={palette[scheme].destructive} />
@@ -428,7 +428,7 @@ function Orders({ data }: { data: ActivityDetail }) {
           </View>
         ))}
       </CardRows>
-      {total > 0 ? <Text variant="small">Σ {(total / 100).toFixed(0)} {data.orders[0]?.currency ?? 'RSD'}</Text> : null}
+      {total > 0 ? <Text variant="small">Σ {formatWholeAmount(total / 100, data.orders[0]?.currency ?? 'RSD')}</Text> : null}
 
       {canOrder ? (
         <View className="gap-6">

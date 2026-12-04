@@ -24,13 +24,13 @@ export function DetailActionMenu({ actions }: { actions: (Action | false)[] }) {
   if (!available.length) return null;
   return (
     <>
-      <AnchoredMenu menuWidth={240} renderTrigger={({ open, onPress }) => (
+      <AnchoredMenu fitContent alignEnd renderTrigger={({ open, onPress }) => (
         <Button variant="ghost" size="icon" aria-label={t('moreActions')} aria-expanded={open} onPress={onPress}>
           <Ellipsis size={18} color={palette[scheme].foreground} />
         </Button>
       )}>
         {(close) => available.map((action) => (
-          <Button key={action.label} variant="ghost" className="h-auto justify-start px-3 py-2" disabled={action.disabled}
+          <Button key={action.label} variant="ghost" className="h-auto justify-start px-4 py-2" disabled={action.disabled}
             onPress={() => { close(); if (action.confirm) setPending(action); else action.onPress(); }}>
             <action.icon size={18} color={action.danger ? palette[scheme].destructive : palette[scheme].foreground}
               style={action.rotate ? { transform: [{ rotate: '180deg' }] } : undefined} />
