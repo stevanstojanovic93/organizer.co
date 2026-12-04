@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, type ListRenderItem, type ViewProps } from 'react-native';
+import { AppState, FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, type ListRenderItem, type ViewProps } from 'react-native';
 import { randomUUID } from '@/lib/random-uuid';
-import { useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ImagePlus, KeyboardOff, Paperclip, Plus, Send, Smile, X } from 'lucide-react-native';
@@ -112,6 +112,7 @@ function ConversationScreen({ kind, id }: { kind: ConversationKind; id: string }
   const [attachmentError, setAttachmentError] = useState(false);
   const [picking, setPicking] = useState(false);
   const [composerFocused, setComposerFocused] = useState(false);
+  const [keyboardAvoidancePaused, setKeyboardAvoidancePaused] = useState(false);
   const [composerHeight, setComposerHeight] = useState(composerMinHeight);
   const [composerPanel, setComposerPanel] = useState<'actions' | 'emoji' | null>(null);
   const [emojiCategory, setEmojiCategory] = useState<keyof typeof composerEmojis>('faces');
@@ -124,6 +125,42 @@ function ConversationScreen({ kind, id }: { kind: ConversationKind; id: string }
   const scroll = useRef<FlatList<ChatRow>>(null);
   const nearLatest = useRef(true);
   const composer = useRef<ComponentRef<typeof TextInput>>(null);
+
+  useFocusEffect(useCallback(() => {
+    const dismissComposer = () => {
+      composer.current?.blur();
+      setComposerFocused(false);
+    };
+
+    if (isWeb) {
+      const onVisibilityChange = () => {
+        if (document.hidden) dismissComposer();
+      };
+      document.addEventListener('visibilitychange', onVisibilityChange);
+      window.addEventListener('pagehide', dismissComposer);
+      return () => {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+        window.removeEventListener('pagehide', dismissComposer);
+      };
+    }
+
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') return;
+      dismissComposer();
+      Keyboard.dismiss();
+      setKeyboardAvoidancePaused(true);
+    });
+    const show = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+      () => {
+        if (AppState.currentState === 'active') setKeyboardAvoidancePaused(false);
+      },
+    );
+    return () => {
+      appState.remove();
+      show.remove();
+    };
+  }, []));
 
   useLayoutEffect(() => {
     if (isWeb && showComposer && composer.current) {
@@ -198,7 +235,7 @@ function ConversationScreen({ kind, id }: { kind: ConversationKind; id: string }
     return () => cancelAnimationFrame(frame);
   }, [latestVisibleMessageId, scrollToLatest]);
 
-  const { title, coverPath, groupName } = subject.data ?? {};
+  const { title, coverPath, avatarPath, groupName } = subject.data ?? {};
   const subjectRoute = chatSubjectRoutes[kind];
   const subtitle = kind === 'activity' && groupName
     ? t('chat:activityInGroup', { group: groupName })
@@ -356,12 +393,12 @@ function ConversationScreen({ kind, id }: { kind: ConversationKind; id: string }
           title={title ?? t('chat:title')}
           titleHref={title && id && subjectRoute ? { pathname: subjectRoute, params: { id } } : undefined}
           subtitle={subtitle}
-          titleAccessory={<SubjectThumbnail kind={kind} coverPath={coverPath} />}
+          titleAccessory={<SubjectThumbnail kind={kind} coverPath={coverPath} avatarPath={avatarPath} name={title} />}
           fallback="/chats"
           showProfile={false}
         />
       </ScreenHeader>
-      <KeyboardAvoidingView className="min-h-0 flex-1 justify-end overflow-hidden" behavior={isWeb ? undefined : 'padding'}>
+      <KeyboardAvoidingView className="min-h-0 flex-1 justify-end overflow-hidden" behavior={isWeb ? undefined : 'padding'} enabled={!keyboardAvoidancePaused}>
         {isLoading ? <LoadingScreen /> : !showComposer ? (
           <View className="w-full max-w-2xl flex-1 self-center px-5 py-6">
             <Text variant="muted">{t('chat:notMember')}</Text>

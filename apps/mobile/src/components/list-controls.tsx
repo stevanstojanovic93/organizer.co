@@ -17,17 +17,16 @@ const searchDebounceMs = 250;
 const controlHeight = '!h-9 !min-h-9 !max-h-9';
 const compactButton = cn(controlHeight, 'w-9 shrink-0 rounded-full border-foreground/35 p-0');
 
-export function ListControls<T extends string, Extra extends string = never>({ filter, filters, onFilter, sort, onSort, search, onSearch, extraFilter, filterGroupLabel }: {
+export function ListControls<T extends string, Extra extends string = never>({ filters, sort, onSort, search, onSearch, extraFilter, filterGroupLabel, ...selection }: {
   search: string;
   onSearch: (value: string) => void;
-  filter: T;
   extraFilter?: ChoiceGroup<Extra>;
   filterGroupLabel?: string;
   filters: { value: T; label: string }[];
-  onFilter: (value: T) => void;
   sort: SortDirection;
   onSort: (value: SortDirection) => void;
-}) {
+} & ({ multiple: true; filter: T[]; onFilter: (value: T[]) => void }
+  | { multiple?: false; filter: T; onFilter: (value: T) => void })) {
   const [searchInput, setSearchInput] = useState(search);
   const query = searchInput.trim();
 
@@ -84,12 +83,12 @@ export function ListControls<T extends string, Extra extends string = never>({ f
         triggerIcon={<Filter size={16} color={colors.foreground} />}
         menuWidth={240}
         size="sm"
-        triggerClassName={cn(compactButton, (filter !== 'all' || (extraFilter && extraFilter.value !== 'all')) && 'border-foreground/60 bg-muted')}
+        triggerClassName={cn(compactButton, ((selection.multiple ? selection.filter.some((value) => value !== 'all') : selection.filter !== 'all') || (extraFilter && extraFilter.value !== 'all')) && 'border-foreground/60 bg-muted')}
         hitSlop={4}
-        required
-        value={filter}
         options={filters}
-        onChange={(value) => { if (value) onFilter(value); }}
+        {...(selection.multiple
+          ? { multiple: true, value: selection.filter, onChange: selection.onFilter }
+          : { required: true, value: selection.filter, onChange: (value: T | undefined) => { if (value) selection.onFilter(value); } })}
       />
     </View>
   );

@@ -1458,6 +1458,17 @@ export type Database = {
       save_studio_member_and_package: { Args: { p_args: Json; p_org: string }; Returns: undefined };
       cancel_my_studio_session: { Args: { p_org: string; p_session: string }; Returns: undefined };
       studio_change: { Args: { action: string; args: Json; p_org: string }; Returns: string };
+      my_studio_activity_sessions: {
+        Args: never;
+        Returns: {
+          id: string; organization_id: string; organization_name: string;
+          logo_path: string | null; starts_at: string; ends_at: string;
+        }[];
+      };
+      studio_chat_subjects: {
+        Args: { p_threads: string[] };
+        Returns: { id: string; title: string; avatar_path: string | null; logo_path: string | null }[];
+      };
       studio_chat_titles: {
         Args: { p_clients: string[] };
         Returns: { id: string; title: string }[];

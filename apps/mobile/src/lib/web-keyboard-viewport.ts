@@ -33,12 +33,12 @@ export function trackWebKeyboardViewport() {
   const scheduleReveal = () => {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
-      if (viewport.scale === 1) revealFocusedField(viewport);
+      if (!document.hidden && viewport.scale === 1) revealFocusedField(viewport);
     });
   };
   const syncFrame = () => {
     // Leave pinch zoom under browser control.
-    if (viewport.scale !== 1) {
+    if (document.hidden || viewport.scale !== 1) {
       reset();
       return;
     }
@@ -56,12 +56,18 @@ export function trackWebKeyboardViewport() {
   viewport.addEventListener('scroll', resize);
   window.addEventListener('scroll', syncFrame);
   document.addEventListener('focusin', scheduleReveal);
+  document.addEventListener('visibilitychange', syncFrame);
+  window.addEventListener('pagehide', reset);
+  window.addEventListener('pageshow', syncFrame);
   return () => {
     cancelAnimationFrame(frame);
     viewport.removeEventListener('resize', resize);
     viewport.removeEventListener('scroll', resize);
     window.removeEventListener('scroll', syncFrame);
     document.removeEventListener('focusin', scheduleReveal);
+    document.removeEventListener('visibilitychange', syncFrame);
+    window.removeEventListener('pagehide', reset);
+    window.removeEventListener('pageshow', syncFrame);
     reset();
   };
 }

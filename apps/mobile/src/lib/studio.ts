@@ -1,4 +1,7 @@
+import { useCallback } from "react";
+import { useFocusEffect } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/providers/auth-provider";
 import { supabase } from "./supabase";
 
 export interface Client {
@@ -7,6 +10,7 @@ export interface Client {
   phone: string;
   note: string | null;
   linked: boolean;
+  avatar_path?: string | null;
   archived?: boolean;
   package_credits?: number | null;
 }
@@ -51,6 +55,25 @@ export function useStudio(org?: string) {
     },
   });
 }
+export function useMyStudioActivitySessions(enabled: boolean) {
+  const { session } = useAuth();
+  const userId = session?.user.id;
+  const query = useQuery({
+    queryKey: ["my-studio-activity-sessions", userId],
+    enabled: enabled && !!userId,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("my_studio_activity_sessions");
+      if (error) throw error;
+      return data;
+    },
+  });
+  const { refetch } = query;
+  useFocusEffect(useCallback(() => {
+    if (enabled && userId) void refetch({ cancelRefetch: false });
+  }, [enabled, refetch, userId]));
+  return query;
+}
+
 export function studioDate(date: Date) {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Belgrade",

@@ -45,7 +45,7 @@ export function useNotificationsRealtime() {
           void qc.invalidateQueries({ queryKey: ['my-conversations', me] });
           return;
         }
-        if (event.eventType === 'INSERT' && ['organization_membership_approved', 'organization_ownership_transferred'].includes(event.new.type)) {
+        if (event.eventType === 'INSERT' && ['organization_membership_approved', 'organization_ownership_transferred', 'organization_invitation_joined'].includes(event.new.type)) {
           void qc.invalidateQueries({ queryKey: ['memberships', me] });
           void qc.invalidateQueries({ queryKey: ['organizations'] });
           void qc.invalidateQueries({ queryKey: ['my-conversations', me] });

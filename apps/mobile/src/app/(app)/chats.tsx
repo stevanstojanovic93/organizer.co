@@ -14,7 +14,7 @@ import { MainScreen } from '@/components/main-screen';
 import { SwipeActions, SwipePressable } from '@/components/swipe-actions';
 import { SelectionCheckbox } from '@/components/selection-checkbox';
 import { LoadingScreen } from '@/components/loading-screen';
-import { useDismissConversation, useMarkConversationRead, useMyConversations } from '@/lib/chat';
+import { useChatSubject, useDismissConversation, useMarkConversationRead, useMyConversations } from '@/lib/chat';
 import { errorMessageKey } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
 import { SubjectThumbnail } from '@/components/subject-thumbnail';
@@ -27,6 +27,7 @@ export default function ChatsScreen() {
   const org = useMyOrg();
   const memberships = useMemberships();
   const studio = useStudio(org.data?.id);
+  const studioChannel = useChatSubject("organization", studio.data ? org.data?.id : undefined);
   const [channelError, setChannelError] = useState(false);
   const [openingChannel, setOpeningChannel] = useState(false);
   async function openStudioChannel() {
@@ -105,7 +106,8 @@ export default function ChatsScreen() {
     >
       {studio.data && !selecting && (
         <Button variant="outline" loading={openingChannel} onPress={() => void openStudioChannel()}>
-          <Text>SLAWKA</Text>
+          <SubjectThumbnail kind="organization" coverPath={studioChannel.data?.coverPath} name={org.data?.name} className="h-7 w-7 rounded-full" />
+          <Text>{org.data?.name}</Text>
         </Button>
       )}
       {channelError && <Text role="alert">{t('errors:generic')}</Text>}
@@ -127,7 +129,7 @@ export default function ChatsScreen() {
           const card = (
             <Card className={cn('min-h-20 flex-row items-center gap-4 p-4 sm:p-5', chat.unread && 'border-primary', selecting && checked && 'border-primary bg-accent')}>
               {!selecting && chat.unread ? <View className="mt-2 h-2 w-2 self-start rounded-full bg-primary" /> : null}
-              <SubjectThumbnail kind={chat.kind} coverPath={chat.coverPath} className="self-start rounded-full" />
+              <SubjectThumbnail kind={chat.kind} coverPath={chat.coverPath} avatarPath={chat.avatarPath} name={chat.title} className="self-start rounded-full" />
               <View className="min-w-0 flex-1 gap-1.5">
                 <View className="flex-row items-center gap-2">
                   <Text wrapLongWords numberOfLines={2} className="min-w-0 shrink font-semibold">{chat.title}</Text>

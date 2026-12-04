@@ -67,14 +67,14 @@ export function useMyConversations() {
       const [groups, activities, direct, orgs] = await Promise.all([
         groupIds.length ? ok(supabase.from('tribes').select('id, name, cover_path').in('id', groupIds)) : [],
         activityIds.length ? ok(supabase.from('activities').select('id, title, cover_path').in('id', activityIds)) : [],
-        directIds.length ? ok(supabase.rpc('studio_chat_titles', { p_clients: directIds })) : [],
+        directIds.length ? ok(supabase.rpc('studio_chat_subjects', { p_threads: directIds })) : [],
         orgIds.length ? ok(supabase.from('organizations').select('id, name, slug, logo_path').in('id', orgIds)) : [],
       ]);
-      const orgSubjects = new Map((orgs ?? []).map(({ id, name, logo_path }) => [id, { title: name, coverPath: logo_path }]));
-      const groupSubjects = new Map((groups ?? []).map(({ id, name, cover_path }) => [id, { title: name, coverPath: cover_path }]));
-      const activitySubjects = new Map((activities ?? []).map(({ id, title, cover_path }) => [id, { title, coverPath: cover_path }]));
+      const orgSubjects = new Map((orgs ?? []).map(({ id, name, logo_path }) => [id, { title: name, coverPath: logo_path, avatarPath: null }]));
+      const groupSubjects = new Map((groups ?? []).map(({ id, name, cover_path }) => [id, { title: name, coverPath: cover_path, avatarPath: null }]));
+      const activitySubjects = new Map((activities ?? []).map(({ id, title, cover_path }) => [id, { title, coverPath: cover_path, avatarPath: null }]));
 
-      const directSubjects = new Map((direct ?? []).map(({ id, title }) => [id, { title, coverPath: null }]));
+      const directSubjects = new Map((direct ?? []).map(({ id, title, avatar_path, logo_path }) => [id, { title, coverPath: logo_path, avatarPath: avatar_path }]));
       const items = rows.flatMap((row) => {
         const subject = ({ tribe: groupSubjects, activity: activitySubjects, organization: orgSubjects, studio_direct: directSubjects }[row.kind]).get(row.subject_id);
         if (!subject?.title) return [];
@@ -155,19 +155,20 @@ export function useChatSubject(kind: ConversationKind, id: string | undefined) {
     queryFn: async () => {
       if (!id) return null;
       if (kind === 'studio_direct') {
-        const rows = await ok(supabase.rpc('studio_chat_titles', { p_clients: [id] }));
-        return rows?.[0] ? { title: rows[0].title, coverPath: null, groupName: undefined } : null;
+        const rows = await ok(supabase.rpc('studio_chat_subjects', { p_threads: [id] }));
+        const row = rows?.[0];
+        return row ? { title: row.title, coverPath: row.logo_path, avatarPath: row.avatar_path, groupName: undefined } : null;
       }
       if (kind === 'organization') {
         const row = await ok(supabase.from('organizations').select('name, logo_path').eq('id', id).maybeSingle());
-        return row ? { title: row.name, coverPath: row.logo_path, groupName: undefined } : null;
+        return row ? { title: row.name, coverPath: row.logo_path, avatarPath: null, groupName: undefined } : null;
       }
       if (kind === 'tribe') {
         const row = await ok(supabase.from('tribes').select('name, cover_path').eq('id', id).maybeSingle());
-        return row ? { title: row.name, coverPath: row.cover_path, groupName: undefined } : null;
+        return row ? { title: row.name, coverPath: row.cover_path, avatarPath: null, groupName: undefined } : null;
       }
       const row = await ok(supabase.from('activities').select('title, cover_path, tribes(name)').eq('id', id).maybeSingle());
-      return row ? { title: row.title, coverPath: row.cover_path, groupName: row.tribes?.name } : null;
+      return row ? { title: row.title, coverPath: row.cover_path, avatarPath: null, groupName: row.tribes?.name } : null;
     },
   });
 }

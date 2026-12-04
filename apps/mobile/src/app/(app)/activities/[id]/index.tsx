@@ -255,7 +255,7 @@ export default function ActivityScreen() {
           loading={report.isPending}
           error={report.error}
           done={report.isSuccess}
-          onSubmit={(reason) => report.mutate({ orgId: org.data!.id, subjectType: 'activity', subjectId: a.id, reason })}
+          onSubmit={(reason) => report.mutate({ orgId: a.organization_id, subjectType: 'activity', subjectId: a.id, reason })}
         />
       ) : null}
     </Screen>

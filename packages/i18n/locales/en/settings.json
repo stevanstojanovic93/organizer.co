@@ -239,12 +239,12 @@
     "package": "Paid package",
     "remainingSessions": "Sessions remaining: {count}",
     "time": "Arrival time",
-    "minutes": "Duration in minutes",
     "eventNote": "Private session note",
     "planTrial": "Book trial",
     "trialBadge": "Trial",
     "trialName": "Full name",
     "unpaidBooking": "Without recorded payment",
+    "inviteSent": "Invitation sent",
     "chatRequiresAccount": "The member must accept the studio invitation before you can chat.",
     "wholeMonth": "Show whole month",
     "move": "Reschedule",
@@ -258,7 +258,6 @@
     "insufficient": "This package has too few available sessions.",
     "create": "Assign SLAWKA to owner",
     "owner": "Studio owner email",
-    "minuteUnit": "min",
     "weekdays": "Weekdays"
   }
 }

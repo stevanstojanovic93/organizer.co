@@ -125,13 +125,15 @@ export interface FeedItem {
   myStatus: ParticipationStatus | null;
   isHost: boolean;
   tribeId: string | null;
+  groupName?: string;
   coverPath: string | null;
 }
 
 export type ActivitySection = 'happeningNow' | 'today' | 'thisWeek' | 'later' | 'noDate';
+export type FeedFilter = ActivitySection | 'created' | `org:${string}`;
 
 /** Upcoming and ongoing activities the user can see (RLS decides visibility). */
-export function useFeed(orgId: string | undefined, options?: DirectoryQuery & { filter: ActivitySection | 'all' | 'created' }) {
+export function useFeed(orgId: string | undefined, options?: DirectoryQuery & { filters: FeedFilter[]; organizationIds: string[] }) {
   const { session } = useAuth();
   const me = session?.user.id;
   const query = useInfiniteQuery({
@@ -141,12 +143,15 @@ export function useFeed(orgId: string | undefined, options?: DirectoryQuery & { 
     queryFn: async ({ pageParam, signal }): Promise<{ items: FeedItem[]; next?: { offset: number; snapshot: string } }> => {
       const { offset } = pageParam;
       const snapshot = pageParam.snapshot || new Date().toISOString();
+      const filters = options?.filters ?? [];
+      const scope = options && filters.length ? options.organizationIds : [orgId!];
+      if (!scope.length) return { items: [] };
       const request = supabase
         .from('activities')
         .select(
-          'id, title, status, visibility, starts_at, ends_at, location, max_participants, host_id, tribe_id, cover_path, type:activity_types (key, ui_schema, organization_id), participations (user_id, status)',
+          'id, title, status, visibility, starts_at, ends_at, location, max_participants, host_id, tribe_id, cover_path, tribes(name), organizations(name), type:activity_types (key, ui_schema, organization_id), participations (user_id, status)',
         )
-        .eq('organization_id', orgId!)
+        .in('organization_id', scope)
         .in('status', ['draft', 'published', 'confirmed', 'full'])
         .is('deleted_at', null)
         .or(`status.neq.draft,host_id.eq.${me}`)
@@ -159,14 +164,21 @@ export function useFeed(orgId: string | undefined, options?: DirectoryQuery & { 
         endOfToday.setHours(23, 59, 59, 999);
         const week = new Date(Date.parse(snapshot) + 7 * 24 * 3600_000).toISOString();
 
-        switch (options.filter) {
-          case 'created': request.eq('host_id', me!); break;
-          case 'happeningNow': request.lte('starts_at', snapshot); break;
-          case 'today': request.gt('starts_at', snapshot).lte('starts_at', endOfToday.toISOString()); break;
-          case 'thisWeek': request.gt('starts_at', endOfToday.toISOString()).lte('starts_at', week); break;
-          case 'later': request.gt('starts_at', week); break;
-          case 'noDate': request.is('starts_at', null); break;
-        }
+        const ranges: Record<ActivitySection | 'created', string> = {
+          created: `host_id.eq.${me}`,
+          happeningNow: `starts_at.lte.${snapshot}`,
+          today: `and(starts_at.gt.${snapshot},starts_at.lte.${endOfToday.toISOString()})`,
+          thisWeek: `and(starts_at.gt.${endOfToday.toISOString()},starts_at.lte.${week})`,
+          later: `starts_at.gt.${week}`,
+          noDate: 'starts_at.is.null',
+        };
+        const clauses = filters.flatMap((filter) => {
+          if (filter in ranges) return [ranges[filter as keyof typeof ranges]];
+          const id = filter.slice(4);
+          return scope.includes(id) ? [`organization_id.eq.${id}`] : [];
+        });
+        if (filters.length && !clauses.length) return { items: [] };
+        if (clauses.length) request.or(clauses.join(','));
         if (options.search) request.ilike('title', containsPattern(options.search));
         request.range(offset, offset + directoryList.pageSize);
       }
@@ -189,6 +201,7 @@ export function useFeed(orgId: string | undefined, options?: DirectoryQuery & { 
           myStatus: a.participations.find((p) => p.user_id === me)?.status ?? null,
           isHost: a.host_id === me,
           tribeId: a.tribe_id,
+          groupName: a.tribes?.name ?? a.organizations?.name,
           coverPath: a.cover_path,
         }));
       return { items, next: hasMore ? { offset: offset + directoryList.pageSize, snapshot } : undefined };

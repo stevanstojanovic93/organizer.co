@@ -1,4 +1,12 @@
 {
+  "organization_invitation_joined": {
+    "title": "Joined organization",
+    "body": "You joined {subject_name}."
+  },
+  "organization_invitation_accepted": {
+    "title": "Invitation accepted",
+    "body": "{actor_name} accepted the invitation to {subject_name}."
+  },
   "chat_message": {
     "title": "New chat message",
     "body": "Open the chat to read it."

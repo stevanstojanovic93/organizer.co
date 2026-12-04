@@ -1,4 +1,12 @@
 {
+  "organization_invitation_joined": {
+    "title": "Pristupanje organizaciji",
+    "body": "Pristupili ste organizaciji {subject_name}."
+  },
+  "organization_invitation_accepted": {
+    "title": "Pozivnica prihvaćena",
+    "body": "{actor_name} je prihvatio/la pozivnicu za {subject_name}."
+  },
   "chat_message": {
     "title": "Nova poruka u četu",
     "body": "Otvori čet da je pročitaš."

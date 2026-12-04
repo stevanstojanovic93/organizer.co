@@ -53,3 +53,7 @@ When asked for a card, use the shared `Card` with a visible title and a divider 
 Use 24 px (`gap-6`) between consecutive form field groups and between the last field group and its actions in every card. Preserve that spacing when fields or actions sit inside a nested `CardContent` or `View`. Keep each label and its control together with a compact gap (4–8 px).
 
 Size action popup menus to their longest item and align them with the trigger.
+
+### Profile avatars
+
+In chats, lists, calendars, and other views that show a profile avatar, display the saved profile photo whenever available. Fall back to a letter avatar using initials. For an organization shown as a chat participant, use its logo with the same initials fallback.

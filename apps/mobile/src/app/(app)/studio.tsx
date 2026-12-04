@@ -15,7 +15,6 @@ import {
   Pencil,
   Plus,
   Trash2,
-  UserRound,
   X,
 } from "lucide-react-native";
 import { FloatingAction } from "@/components/floating-action";
@@ -80,6 +79,7 @@ i18nInstance.on("languageChanged", syncCalendarLocale);
 syncCalendarLocale(i18nInstance.language || "en");
 
 const today = () => studioDate(new Date());
+const studioSessionMinutes = 60;
 function nextMonth(day: string) {
   const date = new Date(day + "T12:00:00Z");
   if (!Number.isFinite(date.getTime())) return "";
@@ -127,7 +127,8 @@ function useStudioPlanner() {
   };
 }
 
-type StudioToast = "saved" | "outside" | "full" | "chatRequiresAccount";
+type StudioToast =
+  "saved" | "inviteSent" | "outside" | "full" | "chatRequiresAccount";
 
 export default function StudioScreen() {
   const pathname = usePathname();
@@ -158,6 +159,7 @@ export default function StudioScreen() {
   const [pendingAction, setPendingAction] = useState(false);
   const [actionFailed, setActionFailed] = useState(false);
   const informationalToast = toast?.kind === "chatRequiresAccount";
+  const successToast = toast?.kind === "saved" || toast?.kind === "inviteSent";
   const current = useMyOrg();
   const params = useLocalSearchParams<{
     org?: string;
@@ -276,6 +278,7 @@ export default function StudioScreen() {
                     : (member?.name ??
                       (membersPage ? t("studio.memberList") : "SLAWKA"))
             }
+            showBack={pathname !== "/studio" && pathname !== "/studio/members"}
             showProfile={!editing && !paymentPage}
             actions={
               paymentPage ? undefined : showPlanner && planner.booking ? (
@@ -381,15 +384,13 @@ export default function StudioScreen() {
         >
           {informationalToast ? (
             <TriangleAlert size={18} color="#000000" aria-hidden />
-          ) : toast.kind === "saved" ? (
+          ) : successToast ? (
             <Check size={18} color="#FFFFFF" aria-hidden />
           ) : (
             <CircleAlert size={18} color="#FFFFFF" aria-hidden />
           )}
           <Text
-            role={
-              informationalToast || toast.kind === "saved" ? "status" : "alert"
-            }
+            role={informationalToast || successToast ? "status" : "alert"}
             wrapLongWords
             className={
               informationalToast
@@ -584,8 +585,7 @@ function Workspace({
     weekdays,
     setWeekdays,
   } = planner;
-  const [time, setTime] = useState("09:00"),
-    [minutes, setMinutes] = useState("60");
+  const [time, setTime] = useState("09:00");
   const [packageId, setPackageId] = useState("");
   const [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
@@ -658,7 +658,7 @@ function Workspace({
         });
       await refresh();
       after?.(data);
-      onToast("saved");
+      onToast(action === "invite" ? "inviteSent" : "saved");
     } catch (error) {
       const reason = (error as { message?: string }).message ?? "";
       const key = (
@@ -993,7 +993,15 @@ function Workspace({
                   .map((c) => (
                     <NavigationRow
                       key={c.id}
-                      icon={UserRound}
+                      leading={
+                        <UserAvatar
+                          userId=""
+                          path={c.avatar_path ?? null}
+                          name={c.name}
+                          size={36}
+                          presenceSize={0}
+                        />
+                      }
                       label={c.name}
                       push
                       href={{
@@ -1074,10 +1082,6 @@ function Workspace({
                         <ReadOnlyField
                           label={label("sessionStatus")}
                           value={label(session.status)}
-                        />
-                        <ReadOnlyField
-                          label={label("minutes")}
-                          value={String(session.minutes)}
                         />
                         {session.note && (
                           <ReadOnlyField
@@ -1333,7 +1337,6 @@ function Workspace({
                 value={time}
                 onChange={setTime}
               />
-              {!trial && field("minutes", minutes, setMinutes)}
               {!trial && field("eventNote", eventNote, setEventNote, true)}
             </Card>
           ) : (
@@ -1350,7 +1353,6 @@ function Workspace({
                       setBooking(true);
                       setDates([day]);
                       setTime("09:00");
-                      setMinutes("60");
                       setEventNote("");
                     })}
                 </View>
@@ -1390,7 +1392,7 @@ function Workspace({
                         >
                           <UserAvatar
                             userId=""
-                            path={null}
+                            path={client?.avatar_path ?? null}
                             name={attendee}
                             size={32}
                             presenceSize={0}
@@ -1400,8 +1402,7 @@ function Workspace({
                               {attendee}
                             </Text>
                             <Text variant="muted">
-                              {clock(session.starts)} · {label(session.status)}{" "}
-                              · {session.minutes} {label("minuteUnit")}
+                              {clock(session.starts)} · {label(session.status)}
                             </Text>
                             {session.note ? (
                               <Text wrapLongWords>{session.note}</Text>
@@ -1431,7 +1432,6 @@ function Workspace({
                                     setMoving(session.id);
                                     setDates([day]);
                                     setTime(clock(session.starts));
-                                    setMinutes(String(session.minutes));
                                     setEventNote(session.note ?? "");
                                   },
                                 },
@@ -1515,7 +1515,9 @@ function Workspace({
               package: standalone ? null : packageId,
               trial_name: trial ? trialName.trim() : null,
               starts: requestedDates.map((day) => day + " " + time),
-              minutes,
+              minutes:
+                studio.sessions.find((session) => session.id === moving)
+                  ?.minutes ?? studioSessionMinutes,
               note: eventNote,
             },
             () => {

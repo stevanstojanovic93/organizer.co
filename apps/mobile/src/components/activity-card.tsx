@@ -28,6 +28,11 @@ export function ActivityCard({ item, now }: { item: FeedItem; now: number }) {
             <Text variant="h3" className="min-w-0 flex-1 tracking-tight">{title}</Text>
             <ChevronRight size={18} color={palette[scheme].mutedForeground} />
           </CardHeader>
+          {item.groupName && (
+            <Text variant="muted" className="text-xs" wrapLongWords>
+              {[item.groupName, item.isHost && t('common:listControls.createdByMe')].filter(Boolean).join(' | ')}
+            </Text>
+          )}
           <View className="flex-row flex-wrap items-center gap-2">
             {item.typeKey !== 'freeform' ? (
               <Badge variant="outline" className="max-w-full px-3 py-1">

@@ -239,12 +239,12 @@
     "package": "Uplaćeni paket",
     "remainingSessions": "Preostalo termina: {count}",
     "time": "Vreme dolaska",
-    "minutes": "Trajanje u minutima",
     "eventNote": "Interna napomena za trening",
     "planTrial": "Zakaži probni",
     "trialBadge": "Probni",
     "trialName": "Ime i prezime",
     "unpaidBooking": "Bez evidentirane uplate",
+    "inviteSent": "Pozivnica je poslata",
     "chatRequiresAccount": "Član mora da prihvati pozivnicu za studio pre nego što možete da razgovarate.",
     "wholeMonth": "Prikaži ceo mesec",
     "move": "Pomeri termin",
@@ -258,7 +258,6 @@
     "insufficient": "Paket nema dovoljno slobodnih termina.",
     "create": "Dodeli SLAWKA vlasnici",
     "owner": "Imejl vlasnice studija",
-    "minuteUnit": "min",
     "weekdays": "Dani u nedelji"
   }
 }
