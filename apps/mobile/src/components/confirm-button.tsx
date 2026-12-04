@@ -61,6 +61,8 @@ export function ConfirmButton({
 
 export function ConfirmDialog({
   message,
+  cancelLabel,
+  confirmLabel,
   variant = 'destructiveOutline',
   loading,
   disabled,
@@ -68,6 +70,8 @@ export function ConfirmDialog({
   onConfirm,
 }: {
   message?: string;
+  cancelLabel?: string;
+  confirmLabel?: string;
   variant?: ButtonProps['variant'];
   loading?: boolean;
   disabled?: boolean;
@@ -89,10 +93,10 @@ export function ConfirmDialog({
           <Text wrapLongWords>{prompt}</Text>
           <View className="flex-row flex-wrap justify-end gap-2">
             <Button variant="outline" onPress={onCancel}>
-              <Text>{t('actions.cancel')}</Text>
+              <Text>{cancelLabel ?? t('actions.cancel')}</Text>
             </Button>
             <Button variant={variant} loading={loading} disabled={disabled} onPress={onConfirm}>
-              <Text>{t('actions.confirm')}</Text>
+              <Text>{confirmLabel ?? t('actions.confirm')}</Text>
             </Button>
           </View>
         </View>

@@ -25,7 +25,13 @@ import { ReadOnlyField } from "@/components/read-only-field";
 import i18nInstance from "@/lib/i18n";
 import { useEffect, useState, type ReactNode } from "react";
 import { View } from "react-native";
-import { router, useLocalSearchParams, usePathname } from "expo-router";
+import {
+  router,
+  useLocalSearchParams,
+  usePathname,
+  usePreventRemove,
+} from "expo-router";
+import { ConfirmDialog } from "@/components/confirm-button";
 import * as Linking from "expo-linking";
 import { randomUUID } from "@/lib/random-uuid";
 import { Calendar, LocaleConfig } from "react-native-calendars";
@@ -127,6 +133,21 @@ export default function StudioScreen() {
   const pathname = usePathname();
   const planner = useStudioPlanner();
   const [editing, setEditing] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const [confirmUpcoming, setConfirmUpcoming] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+  function finishEditing() {
+    setDiscardOpen(false);
+    setDirty(false);
+    setEditing(false);
+  }
+  function leaveEditing() {
+    if (savingEdit) return;
+    if (dirty) setDiscardOpen(true);
+    else finishEditing();
+  }
+  usePreventRemove(editing, leaveEditing);
   const [toast, setToast] = useState<{ kind: StudioToast }>();
   const { bottom } = useSafeAreaInsets();
   useEffect(() => {
@@ -150,7 +171,7 @@ export default function StudioScreen() {
   const { t } = useTranslation("settings");
   if (current.isLoading || query.isLoading) return <LoadingScreen />;
   const member = query.data?.manager
-    ? query.data.clients.find((c) => c.id === params.memberId)
+    ? query.data.clients.find((c) => c.id === params.memberId && !c.archived)
     : undefined;
   const recordingPayment = pathname.endsWith("/payments/new");
   const viewingPayment = pathname.startsWith("/studio/payments/");
@@ -164,7 +185,18 @@ export default function StudioScreen() {
     !membersPage &&
     !paymentPage &&
     params.section !== "members";
-  async function memberAction(action: "chat" | "delete") {
+  const hasUpcoming =
+    !!member &&
+    query.data?.sessions.some(
+      (session) =>
+        session.status === "booked" &&
+        Date.parse(session.starts) > Date.now() &&
+        (session.client === member.id ||
+          query.data?.packages.some(
+            (pack) => pack.id === session.package && pack.client === member.id,
+          )),
+    );
+  async function memberAction(action: "chat" | "delete" | "delete_confirmed") {
     if (!org || !member || pendingAction) return;
     if (action === "chat" && !member.linked) {
       setToast({ kind: "chatRequiresAccount" });
@@ -178,8 +210,12 @@ export default function StudioScreen() {
         p_client: member.id,
         p_action: action,
       });
+      if (error?.message === "studio member has upcoming sessions") {
+        setConfirmUpcoming(true);
+        return;
+      }
       if (error) throw error;
-      if (action === "delete") {
+      if (action !== "chat") {
         await query.refetch();
         router.replace({ pathname: "/studio/members", params: { org } });
       } else {
@@ -251,7 +287,7 @@ export default function StudioScreen() {
                     size="sm"
                     className="rounded-full"
                     disabled={saving}
-                    onPress={() => setEditing(false)}
+                    onPress={leaveEditing}
                   >
                     <Text>{t("common:actions.cancel")}</Text>
                   </Button>
@@ -271,14 +307,22 @@ export default function StudioScreen() {
                         icon: Trash2,
                         danger: true,
                         disabled: pendingAction,
-                        confirm: t("studio.confirmDeleteMember"),
-                        onPress: () => void memberAction("delete"),
+                        confirm: t(
+                          hasUpcoming
+                            ? "studio.confirmDeleteUpcoming"
+                            : "studio.confirmDeleteMember",
+                        ),
+                        onPress: () =>
+                          void memberAction(
+                            hasUpcoming ? "delete_confirmed" : "delete",
+                          ),
                       },
                     ]}
                   />
                 )
               )
             }
+            onBack={editing ? leaveEditing : undefined}
             fallback={
               paymentPage && params.memberId
                 ? {
@@ -300,6 +344,26 @@ export default function StudioScreen() {
         {actionFailed && <Text role="alert">{t("studio.failed")}</Text>}
         {children}
       </Screen>
+      {discardOpen && (
+        <ConfirmDialog
+          message={t("studio.confirmDiscardMember")}
+          cancelLabel={t("common:no")}
+          confirmLabel={t("common:yes")}
+          variant="default"
+          onCancel={() => setDiscardOpen(false)}
+          onConfirm={finishEditing}
+        />
+      )}
+      {confirmUpcoming && (
+        <ConfirmDialog
+          message={t("studio.confirmDeleteUpcoming")}
+          onCancel={() => setConfirmUpcoming(false)}
+          onConfirm={() => {
+            setConfirmUpcoming(false);
+            void memberAction("delete_confirmed");
+          }}
+        />
+      )}
       {toast && (
         <View
           pointerEvents="none"
@@ -347,6 +411,9 @@ export default function StudioScreen() {
     <Workspace
       key={JSON.stringify([member?.id ?? org, pathname, editing])}
       editing={editing}
+      onDirty={setDirty}
+      onSavingEdit={setSavingEdit}
+      onMemberSaved={finishEditing}
       renderScreen={renderScreen}
       planner={planner}
       member={member}
@@ -443,6 +510,9 @@ function Workspace({
   member,
   initialTab,
   editing,
+  onDirty,
+  onSavingEdit,
+  onMemberSaved,
   planner,
 }: {
   org: string;
@@ -456,6 +526,9 @@ function Workspace({
   ) => ReactNode;
   initialTab: string;
   editing: boolean;
+  onDirty: (dirty: boolean) => void;
+  onSavingEdit: (saving: boolean) => void;
+  onMemberSaved: () => void;
   planner: ReturnType<typeof useStudioPlanner>;
   studio: Studio;
   refresh: () => Promise<unknown>;
@@ -618,9 +691,22 @@ function Workspace({
       : priceDraft && priceAmount !== standardPrice(credits)
         ? priceAmount
         : null;
+  const dirty =
+    !!member &&
+    editing &&
+    (name !== member.name ||
+      phone !== member.phone ||
+      note !== (member.note ?? "") ||
+      credits !== (packageCredits ?? 8) ||
+      !validPrice ||
+      customPrice !== (agreedPrice(credits) ?? null) ||
+      email !== "");
+  useEffect(() => onDirty(dirty), [dirty, onDirty]);
+
   async function saveMember() {
     if (!member || busy || !name.trim() || !phone.trim() || !validPrice) return;
     setBusy(true);
+    onSavingEdit(true);
     setMessage("");
     try {
       const { error } = await supabase.rpc("save_studio_member_and_package", {
@@ -636,12 +722,13 @@ function Workspace({
       });
       if (error) throw error;
       await refresh();
-      setPrice(undefined);
+      onMemberSaved();
       onToast("saved");
     } catch {
       setMessage(label("failed"));
     } finally {
       setBusy(false);
+      onSavingEdit(false);
     }
   }
 
@@ -669,7 +756,9 @@ function Workspace({
       label={label("client")}
       placeholder={label("chooseClient")}
       value={client}
-      options={studio.clients.map((c) => ({ value: c.id, label: c.name }))}
+      options={studio.clients
+        .filter((c) => !c.archived)
+        .map((c) => ({ value: c.id, label: c.name }))}
       onChange={(id) => choose(studio.clients.find((c) => c.id === id))}
     />
   );
@@ -899,18 +988,20 @@ function Workspace({
                 {label("memberList")}
               </CardTitle>
               <CardRows>
-                {studio.clients.map((c) => (
-                  <NavigationRow
-                    key={c.id}
-                    icon={UserRound}
-                    label={c.name}
-                    push
-                    href={{
-                      pathname: "/studio/members/[memberId]",
-                      params: { memberId: c.id, org },
-                    }}
-                  />
-                ))}
+                {studio.clients
+                  .filter((c) => !c.archived)
+                  .map((c) => (
+                    <NavigationRow
+                      key={c.id}
+                      icon={UserRound}
+                      label={c.name}
+                      push
+                      href={{
+                        pathname: "/studio/members/[memberId]",
+                        params: { memberId: c.id, org },
+                      }}
+                    />
+                  ))}
               </CardRows>
               {!studio.clients.length && (
                 <Text variant="muted">{label("noMembers")}</Text>
@@ -1281,7 +1372,8 @@ function Workspace({
                       );
                       const attendee = session.trial_name ?? client?.name;
                       if (!attendee) return null;
-                      const booked = session.status === "booked";
+                      const booked =
+                        session.status === "booked" && !client?.archived;
                       const canCancel =
                         booked &&
                         (studio.manager ||

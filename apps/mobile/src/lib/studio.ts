@@ -7,6 +7,7 @@ export interface Client {
   phone: string;
   note: string | null;
   linked: boolean;
+  archived?: boolean;
   package_credits?: number | null;
 }
 export interface StudioPackage {
