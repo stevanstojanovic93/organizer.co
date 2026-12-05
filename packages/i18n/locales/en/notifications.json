@@ -139,6 +139,10 @@
     "title": "SLAWKA",
     "body": "Upcoming session with {client_name}."
   },
+  "studio_member_upcoming": {
+    "title": "Training reminder",
+    "body": "You have a training session booked with {subject_name}."
+  },
   "studio_renewal": {
     "title": "SLAWKA",
     "body": "Package renewal for {client_name}."

@@ -139,6 +139,10 @@
     "title": "SLAWKA",
     "body": "Uskoro počinje trening za {client_name}."
   },
+  "studio_member_upcoming": {
+    "title": "Podsetnik za trening",
+    "body": "Imate zakazan trening kod {subject_name}."
+  },
   "studio_renewal": {
     "title": "SLAWKA",
     "body": "Vreme je za obnovu paketa za {client_name}."

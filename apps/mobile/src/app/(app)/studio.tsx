@@ -1066,6 +1066,12 @@ function Workspace({
                 <CardTitle divided className="text-xl">
                   {label("sessionHistory")}
                 </CardTitle>
+                <View className="flex-row items-center gap-3">
+                  <Text variant="label" className="min-w-0 flex-1">
+                    {label("sessionDateTime")}
+                  </Text>
+                  <Text variant="label">{label("sessionStatus")}</Text>
+                </View>
                 <CardRows>
                   {studio.sessions
                     .filter(
@@ -1074,21 +1080,21 @@ function Workspace({
                         packs.some((pack) => pack.id === session.package),
                     )
                     .map((session) => (
-                      <View key={session.id} className="gap-3">
-                        <ReadOnlyField
-                          label={label("time")}
-                          value={`${formatStudioDate(dateOf(session.starts))} · ${clock(session.starts)}`}
-                        />
-                        <ReadOnlyField
-                          label={label("sessionStatus")}
-                          value={label(session.status)}
-                        />
-                        {session.note && (
-                          <ReadOnlyField
-                            label={label("eventNote")}
-                            value={session.note}
-                          />
-                        )}
+                      <View
+                        key={session.id}
+                        className="flex-row items-start gap-3 py-1"
+                      >
+                        <Text className="min-w-0 flex-1">
+                          {formatStudioDate(dateOf(session.starts))} ·{" "}
+                          {clock(session.starts)}
+                        </Text>
+                        <Text
+                          variant="muted"
+                          className="max-w-[45%] shrink text-right"
+                          wrapLongWords
+                        >
+                          {label(session.status)}
+                        </Text>
                       </View>
                     ))}
                 </CardRows>

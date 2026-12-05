@@ -1,7 +1,7 @@
 import { useMyStudioActivitySessions } from '@/lib/studio';
 import { SubjectThumbnail } from '@/components/subject-thumbnail';
 import { useActivityClock } from '@/lib/activity-clock';
-import { formatTime } from '@/lib/format';
+import { formatDateTime } from '@/lib/format';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -119,7 +119,7 @@ export default function Home() {
             <SubjectThumbnail kind="organization" name={item.studioSession.organization_name} coverPath={item.studioSession.logo_path} />
             <View className="min-w-0 flex-1 gap-1">
               <Text wrapLongWords className="font-semibold">{item.title}</Text>
-              <Text variant="muted">{formatTime(item.startsAt)}</Text>
+              <Text variant="muted">{formatDateTime(item.startsAt)}</Text>
             </View>
           </Card>
         ) : <ActivityCard item={item} now={feed.now} />}
