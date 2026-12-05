@@ -1455,6 +1455,7 @@ export type Database = {
           my_status: Database["public"]["Enums"]["member_status"] | null;
         }[];
       };
+      save_studio_settings: { Args: { p_args: Json; p_org: string }; Returns: undefined };
       save_studio_member_and_package: { Args: { p_args: Json; p_org: string }; Returns: undefined };
       cancel_my_studio_session: { Args: { p_org: string; p_session: string }; Returns: undefined };
       studio_change: { Args: { action: string; args: Json; p_org: string }; Returns: string };

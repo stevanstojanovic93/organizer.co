@@ -1,13 +1,15 @@
 import { useMyStudioActivitySessions } from '@/lib/studio';
 import { SubjectThumbnail } from '@/components/subject-thumbnail';
 import { useActivityClock } from '@/lib/activity-clock';
-import { formatDateTime } from '@/lib/format';
+import { formatDate, formatTime } from '@/lib/format';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { CalendarDays, Clock } from 'lucide-react-native';
+import { useTheme } from '@/providers/theme-provider';
 import { useTranslation } from 'react-i18next';
 
 import { platformActivityTypes } from '@organizer/schemas';
-import { Badge, Button, Card, CardDescription, CardHeader, CardTitle, Text } from '@organizer/ui';
+import { Badge, Button, Card, CardDescription, CardHeader, CardTitle, palette, Text } from '@organizer/ui';
 import { ActivityCard } from '@/components/activity-card';
 import { ListControls, matchesListSearch, type SortDirection } from '@/components/list-controls';
 import { DirectoryList } from '@/components/directory-list';
@@ -41,6 +43,8 @@ const sectionTitle: Record<ActivitySection, string> = {
 
 export default function Home() {
   const { t } = useTranslation(['home', 'activities', 'activityTypes', 'settings', 'common', 'errors']);
+  const { scheme } = useTheme();
+  const iconColor = palette[scheme].mutedForeground;
   const [filters, setFilters] = useState<FeedFilter[]>([]);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortDirection>('asc');
@@ -119,7 +123,16 @@ export default function Home() {
             <SubjectThumbnail kind="organization" name={item.studioSession.organization_name} coverPath={item.studioSession.logo_path} />
             <View className="min-w-0 flex-1 gap-1">
               <Text wrapLongWords className="font-semibold">{item.title}</Text>
-              <Text variant="muted">{formatDateTime(item.startsAt)}</Text>
+              <View className="flex-row flex-wrap items-center gap-x-4 gap-y-1">
+                <View className="flex-row items-center gap-1.5">
+                  <CalendarDays size={16} color={iconColor} aria-hidden />
+                  <Text variant="muted">{formatDate(item.startsAt)}</Text>
+                </View>
+                <View className="flex-row items-center gap-1.5">
+                  <Clock size={16} color={iconColor} aria-hidden />
+                  <Text variant="muted">{formatTime(item.startsAt)}</Text>
+                </View>
+              </View>
             </View>
           </Card>
         ) : <ActivityCard item={item} now={feed.now} />}

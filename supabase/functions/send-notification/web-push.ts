@@ -33,6 +33,7 @@ export function webPushPath(type: string, payload: Record<string, unknown>) {
   if ((type === 'activity_reported' || type === 'tribe_reported' || type === 'organization_reported') && uuid(payload.organization_id)) {
     return `/moderation?organizationId=${payload.organization_id}`;
   }
+  if (type === 'studio_training_booked') return '/';
   if (uuid(payload.studio_org)) return `/studio?org=${payload.studio_org}`;
   if (uuid(payload.activity_id)) return `/activities/${payload.activity_id}`;
   if (uuid(payload.tribe_id)) return `/tribes/${payload.tribe_id}`;

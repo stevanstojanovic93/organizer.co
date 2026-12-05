@@ -1057,6 +1057,7 @@ function Workspace({
             </>
           )}
           {member &&
+            !editing &&
             studio.sessions.some(
               (session) =>
                 session.client === member.id ||

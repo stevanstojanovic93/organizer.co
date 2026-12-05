@@ -176,6 +176,7 @@
     "iosInstructions": "Otvori meni Deli i izaberi Dodaj na početni ekran."
   },
   "studio": {
+    "image": "Slika studija",
     "sessionsOnDate": "Termini za {date}",
     "newSessionDate": "Novi datum termina",
     "confirmCancelSession": "Da li želiš da otkažeš ovaj trening?",

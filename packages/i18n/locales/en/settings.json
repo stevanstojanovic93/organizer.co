@@ -176,6 +176,7 @@
     "iosInstructions": "Open the Share menu and choose Add to Home Screen."
   },
   "studio": {
+    "image": "Studio image",
     "sessionsOnDate": "Sessions for {date}",
     "newSessionDate": "New session date",
     "confirmCancelSession": "Cancel this training session?",

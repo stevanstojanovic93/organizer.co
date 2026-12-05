@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useStudio, type Studio } from '@/lib/studio';
 import { supabase } from '@/lib/supabase';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import * as Linking from 'expo-linking';
@@ -11,6 +11,9 @@ import { Building2, ClipboardList, CreditCard, Ellipsis, Globe, LayoutGrid, Mail
 
 import { Badge, Button, Card, CardRows, CardTitle, Input, palette, Text } from '@organizer/ui';
 import { AnchoredMenu } from '@/components/anchored-menu';
+import { CoverPicker } from '@/components/cover-image';
+import { coverPath, type CoverInput } from '@/lib/cover-images';
+import { useOrganizations } from '@/lib/organizations';
 import { ChoiceDropdown } from '@/components/choice-dropdown';
 import { ConfirmButton, ConfirmDialog } from '@/components/confirm-button';
 import { NavigationCard, NavigationRow } from '@/components/navigation-card';
@@ -59,32 +62,53 @@ const sectionIcons = {
 };
 const sections = Object.keys(sectionIcons) as (keyof typeof sectionIcons)[];
 
-function StudioSettings({ orgId, studio, refresh }: {
+function StudioSettings({ orgId, studio }: {
   orgId: string;
   studio: Studio;
-  refresh: () => Promise<unknown>;
 }) {
   const { t } = useTranslation('settings');
+  const { session } = useAuth();
+  const queryClient = useQueryClient();
+  const organizations = useOrganizations();
+  const organization = organizations.data?.find(({ id }) => id === orgId);
+  const [draft, setDraft] = useState<CoverInput>();
+  const image = draft === undefined ? organization?.logo_path ?? null : draft;
   const [capacity, setCapacity] = useState(String(studio.capacity));
   const [discount, setDiscount] = useState(studio.discount);
   const save = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase.rpc('studio_change', {
+      if (!session) throw new Error('Studio settings unavailable');
+      const imageChanged = draft !== undefined && draft !== organization?.logo_path;
+      const logo = imageChanged ? await coverPath(draft, session.user.id) : undefined;
+      if (logo !== undefined) setDraft(logo);
+      const { error } = await supabase.rpc('save_studio_settings', {
         p_org: orgId,
-        action: 'settings',
-        args: { capacity: Number(capacity), discount },
+        p_args: { capacity: Number(capacity), discount, ...(logo !== undefined ? { logo_path: logo } : {}) },
       });
       if (error) throw error;
     },
-    onSuccess: () => refresh(),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries();
+      setDraft(undefined);
+    },
   });
   const validCapacity = /^\d+$/.test(capacity) && Number(capacity) >= 1 && Number(capacity) <= 100;
 
   return (
     <Card>
+      <CardTitle divided>{t('studio.settings')}</CardTitle>
+      <View className="gap-2">
+        <Text variant="label">{t('studio.image')}</Text>
+        {organizations.isPending ? <LoadingScreen /> : organization ? (
+          <CoverPicker value={image} disabled={save.isPending} onChange={(value) => {
+            setDraft(value);
+            save.reset();
+          }} />
+        ) : <Text role="alert" className="text-destructive">{t('studio.failed')}</Text>}
+      </View>
       <View className="gap-2">
         <Text variant="label">{t('studio.capacity')}</Text>
-        <Input aria-label={t('studio.capacity')} keyboardType="number-pad" value={capacity}
+        <Input aria-label={t('studio.capacity')} editable={!save.isPending} keyboardType="number-pad" value={capacity}
           onChangeText={(value) => { setCapacity(value); save.reset(); }} />
       </View>
       <View className="gap-2">
@@ -95,7 +119,7 @@ function StudioSettings({ orgId, studio, refresh }: {
       </View>
       {save.isError ? <Text role="alert" className="text-destructive">{t('studio.failed')}</Text> : null}
       {save.isSuccess ? <Text role="status">{t('studio.saved')}</Text> : null}
-      <Button className="bg-white" disabled={!validCapacity} loading={save.isPending} onPress={() => save.mutate()}>
+      <Button className="bg-white" disabled={!validCapacity || !session} loading={save.isPending} onPress={() => save.mutate()}>
         <Text className="text-black">{t('studio.save')}</Text>
       </Button>
     </Card>
@@ -156,7 +180,9 @@ export default function Admin() {
           ))}
         </NavigationCard>
       ) : null}
-      {section === 'studio' && studio.data ? <StudioSettings key={orgId} orgId={orgId} studio={studio.data} refresh={studio.refetch} /> : null}
+      {section === 'studio' && studio.data ? (
+        <StudioSettings key={orgId} orgId={orgId} studio={studio.data} />
+      ) : null}
       {section === 'members' ? <Members orgId={orgId} isOwner={isOwner} /> : null}
       {section === 'invites' ? <Invites orgId={orgId} isOwner={isOwner} /> : null}
       {section === 'offices' ? <Offices orgId={orgId} /> : null}
