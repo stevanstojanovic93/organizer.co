@@ -232,6 +232,8 @@
     "paid": "Datum uplate",
     "expires": "Sledeća obnova",
     "opening": "Već iskorišćeni termini pri unosu",
+    "recordAction": "Evidentiraj",
+    "confirmRecordPayment": "Da li ste sigurni da želite da evidentirate ovu uplatu?",
     "record": "Evidentiraj uplatu",
     "held": "Održano",
     "booked": "Zakazano",

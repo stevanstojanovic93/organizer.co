@@ -232,6 +232,8 @@
     "paid": "Payment date",
     "expires": "Next renewal",
     "opening": "Sessions already used at entry",
+    "recordAction": "Record",
+    "confirmRecordPayment": "Are you sure you want to record this payment?",
     "record": "Record payment",
     "held": "Completed",
     "booked": "Booked",

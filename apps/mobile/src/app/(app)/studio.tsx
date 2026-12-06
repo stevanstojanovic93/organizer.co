@@ -281,7 +281,9 @@ export default function StudioScreen() {
             showBack={pathname !== "/studio" && pathname !== "/studio/members"}
             showProfile={!editing && !paymentPage}
             actions={
-              paymentPage ? undefined : showPlanner && planner.booking ? (
+              recordingPayment ? (
+                saveAction
+              ) : paymentPage ? undefined : showPlanner && planner.booking ? (
                 saveAction
               ) : editing ? (
                 <View className="flex-row items-center gap-2">
@@ -479,17 +481,24 @@ function StudioDateField({
           <Calendar
             current={value}
             minDate={minDate}
+            disableAllTouchEventsForDisabledDays={!!minDate}
             firstDay={1}
-            markedDates={{ [value]: { selected: true } }}
+            markedDates={
+              !minDate || value >= minDate
+                ? { [value]: { selected: true } }
+                : undefined
+            }
             theme={{
               calendarBackground: colors.card,
               dayTextColor: colors.foreground,
+              textDisabledColor: colors.mutedForeground,
               monthTextColor: colors.foreground,
               arrowColor: colors.foreground,
               selectedDayBackgroundColor: colors.primary,
               selectedDayTextColor: colors.primaryForeground,
             }}
             onDayPress={({ dateString }) => {
+              if (minDate && dateString < minDate) return;
               onChange(dateString);
               close();
             }}
@@ -567,7 +576,7 @@ function Workspace({
     [expires, setExpires] = useState(() => nextMonth(today())),
     [opening, setOpening] = useState("0");
   const [paymentId] = useState(randomUUID);
-  const [paymentRecorded, setPaymentRecorded] = useState(false);
+  const [confirmPayment, setConfirmPayment] = useState(false);
   const [month, setMonth] = useState(today().slice(0, 7));
   const {
     booking,
@@ -809,15 +818,15 @@ function Workspace({
   const existingDays = new Set(
     scheduled.map((session) => dateOf(session.starts)),
   );
+  const todayDate = today();
+  const firstDay = [startDate, selectedPackage?.paid ?? todayDate, todayDate]
+    .sort()
+    .at(-1)!;
   const recurringDates =
     selectedPackage && recurring
       ? Array.from(
           { length: 7 * (available + existingDays.size) },
           (_, offset) => {
-            const firstDay =
-              startDate < selectedPackage.paid
-                ? selectedPackage.paid
-                : startDate;
             const date = new Date(firstDay + "T12:00:00Z");
             date.setUTCDate(date.getUTCDate() + offset);
             return {
@@ -837,7 +846,6 @@ function Workspace({
           .map(({ day }) => day)
       : [];
   const requestedDates = recurring ? recurringDates : dates;
-  const todayDate = today();
   const marks: NonNullable<
     React.ComponentProps<typeof Calendar>["markedDates"]
   > = {};
@@ -845,8 +853,10 @@ function Workspace({
     if (session.status !== "cancelled")
       marks[dateOf(session.starts)] = { marked: true };
   }
-  for (const day of requestedDates)
-    marks[day] = { ...marks[day], selected: true };
+  for (const day of requestedDates) {
+    if (!booking || day >= todayDate)
+      marks[day] = { ...marks[day], selected: true };
+  }
   if (requestedDates.includes(todayDate)) {
     marks[todayDate] = {
       ...marks[todayDate],
@@ -900,31 +910,6 @@ function Workspace({
             }}
           />
           {field("opening", opening, setOpening)}
-          <Button
-            className="bg-white"
-            loading={busy}
-            disabled={
-              paymentRecorded ||
-              expires <= paid ||
-              !/^\d+$/.test(opening) ||
-              Number(opening) > credits
-            }
-            onPress={() =>
-              void run(
-                "payment",
-                {
-                  id: paymentId,
-                  credits,
-                  paid,
-                  expires,
-                  opening_used: opening,
-                },
-                () => setPaymentRecorded(true),
-              )
-            }
-          >
-            <Text className="text-black">{label("record")}</Text>
-          </Button>
         </Card>
       )}
       {tab === "members" && (
@@ -1222,11 +1207,14 @@ function Workspace({
             <Calendar
               key={scheme + locale}
               current={month + "-01"}
+              minDate={booking ? todayDate : undefined}
+              disableAllTouchEventsForDisabledDays={booking}
               firstDay={1}
               markedDates={marks}
               theme={{
                 calendarBackground: colors.background,
                 dayTextColor: colors.foreground,
+                textDisabledColor: colors.mutedForeground,
                 monthTextColor: colors.foreground,
                 arrowColor: colors.primary,
                 selectedDayBackgroundColor: colors.primary,
@@ -1242,6 +1230,7 @@ function Workspace({
                 if (!booking) setDates([]);
               }}
               onDayPress={(d) => {
+                if (booking && d.dateString < today()) return;
                 if (recurring) {
                   setStartDate(d.dateString);
                   return;
@@ -1305,6 +1294,7 @@ function Workspace({
                     <>
                       <StudioDateField
                         label={label("bookingStart")}
+                        minDate={todayDate}
                         value={startDate}
                         onChange={setStartDate}
                       />
@@ -1335,6 +1325,7 @@ function Workspace({
               {(moving || trial) && dates[0] && (
                 <StudioDateField
                   label={label("newSessionDate")}
+                  minDate={todayDate}
                   value={dates[0]}
                   onChange={(date) => setDates([date])}
                 />
@@ -1352,6 +1343,7 @@ function Workspace({
                 <View className="flex-row flex-wrap gap-2">
                   {button("wholeMonth", () => setDates([]))}
                   {studio.manager &&
+                    dates[0] >= todayDate &&
                     button("planTrial", () => {
                       const day = dates[0]!;
                       choose();
@@ -1482,9 +1474,56 @@ function Workspace({
           )}
         </>
       )}
+      {confirmPayment && member && (
+        <ConfirmDialog
+          message={label("confirmRecordPayment")}
+          variant="default"
+          loading={busy}
+          disabled={busy}
+          onCancel={() => {
+            if (!busy) setConfirmPayment(false);
+          }}
+          onConfirm={() => {
+            setConfirmPayment(false);
+            void run(
+              "payment",
+              {
+                id: paymentId,
+                credits,
+                paid,
+                expires,
+                opening_used: opening,
+              },
+              () => {
+                if (router.canGoBack()) router.back();
+                else
+                  router.replace({
+                    pathname: "/studio/members/[memberId]",
+                    params: { org, memberId: member.id },
+                  });
+              },
+            );
+          }}
+        />
+      )}
       {!!message && <Text role="alert">{message}</Text>}
     </>,
-    editing && member ? (
+    tab === "payment" && member ? (
+      <Button
+        size="sm"
+        className="rounded-full bg-white"
+        loading={busy}
+        disabled={
+          busy ||
+          expires <= paid ||
+          !/^\d+$/.test(opening) ||
+          Number(opening) > credits
+        }
+        onPress={() => setConfirmPayment(true)}
+      >
+        <Text className="text-black">{label("recordAction")}</Text>
+      </Button>
+    ) : editing && member ? (
       <Button
         size="sm"
         className="rounded-full bg-white"
@@ -1504,6 +1543,7 @@ function Workspace({
             ? !trialName.trim() || trialName.trim().length > 100
             : !client || !packageId) ||
           !requestedDates.length ||
+          requestedDates.some((day) => day < todayDate) ||
           (!moving && requestedDates.length > available) ||
           !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)
         }
