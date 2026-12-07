@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Ellipsis, type LucideIcon } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { Button, palette, Text } from '@organizer/ui';
+import { Button, CardRows, palette, Text } from '@organizer/ui';
 import { AnchoredMenu } from '@/components/anchored-menu';
 import { ConfirmDialog } from '@/components/confirm-button';
 import { useTheme } from '@/providers/theme-provider';
@@ -29,14 +29,14 @@ export function DetailActionMenu({ actions, iconColor }: { actions: (Action | fa
           <Ellipsis size={18} color={iconColor ?? palette[scheme].foreground} />
         </Button>
       )}>
-        {(close) => available.map((action) => (
-          <Button key={action.label} variant="ghost" className="h-auto justify-start px-4 py-2" disabled={action.disabled}
+        {(close) => <CardRows className="gap-0">{available.map((action) => (
+          <Button key={action.label} variant="ghost" className="h-auto justify-start rounded-none px-4 py-2 web:focus-visible:ring-inset" disabled={action.disabled}
             onPress={() => { close(); if (action.confirm) setPending(action); else action.onPress(); }}>
             <action.icon size={18} color={action.danger ? palette[scheme].destructive : palette[scheme].foreground}
               style={action.rotate ? { transform: [{ rotate: '180deg' }] } : undefined} />
             <Text wrapLongWords className={action.danger ? 'shrink text-destructive' : 'shrink'}>{action.label}</Text>
           </Button>
-        ))}
+        ))}</CardRows>}
       </AnchoredMenu>
       {pending && <ConfirmDialog message={pending.confirm} onCancel={() => setPending(undefined)}
         onConfirm={() => { setPending(undefined); pending.onPress(); }} />}

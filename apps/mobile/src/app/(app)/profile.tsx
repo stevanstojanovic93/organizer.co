@@ -9,7 +9,7 @@ import { launchImageLibraryAsync } from 'expo-image-picker';
 import { useTranslation } from 'react-i18next';
 import { Camera, Check, CreditCard, Plus, Settings, Shield, Trash2, Wrench } from 'lucide-react-native';
 
-import { Button, Card, Input, palette, Text } from '@organizer/ui';
+import { Button, Card, CardRows, Input, palette, Text } from '@organizer/ui';
 import { NavigationCard, NavigationRow } from '@/components/navigation-card';
 import { AnchoredMenu } from '@/components/anchored-menu';
 import { ChoiceDropdown } from '@/components/choice-dropdown';
@@ -160,20 +160,22 @@ function Accounts({ email, name, avatarPath, onAdd }: {
       )}
     >
       {(closeMenu) => (
-        <View className="gap-1 pt-2">
-          <View className="min-h-11 flex-row items-center gap-2 rounded-md bg-accent px-3 py-2">
-            <View className="min-w-0 flex-1">
-              <Text wrapLongWords className="font-semibold">{email}</Text>
-              <Text variant="muted">{t('currentAccount')}</Text>
+        <View>
+          <CardRows className="gap-0">
+            <View className="min-h-11 flex-row items-center gap-2 bg-accent px-3 py-2">
+              <View className="min-w-0 flex-1">
+                <Text wrapLongWords className="font-semibold">{email}</Text>
+                <Text variant="muted">{t('currentAccount')}</Text>
+              </View>
+              <Check size={18} color={palette[scheme].foreground} />
             </View>
-            <Check size={18} color={palette[scheme].foreground} />
-          </View>
-          {accounts.filter(({ id }) => id !== session?.user.id).map(({ id, email: accountEmail }) => (
-            <Button key={id} variant="ghost" className="h-auto justify-start px-3 py-2" disabled={!!switching}
-              loading={switching === id} onPress={() => void select(id, closeMenu)}>
-              <Text wrapLongWords className="min-w-0 flex-1">{accountEmail}</Text>
-            </Button>
-          ))}
+            {accounts.filter(({ id }) => id !== session?.user.id).map(({ id, email: accountEmail }) => (
+              <Button key={id} variant="ghost" className="h-auto justify-start rounded-none px-3 py-2" disabled={!!switching}
+                loading={switching === id} onPress={() => void select(id, closeMenu)}>
+                <Text wrapLongWords className="min-w-0 flex-1">{accountEmail}</Text>
+              </Button>
+            ))}
+          </CardRows>
           {error ? <Text role="alert" className="px-3 text-destructive">{t('accountError')}</Text> : null}
         </View>
       )}

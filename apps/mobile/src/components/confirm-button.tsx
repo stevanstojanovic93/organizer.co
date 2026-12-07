@@ -1,3 +1,4 @@
+import { CancelButton } from '@/components/cancel-button';
 import { useState, type ReactNode } from 'react';
 import { Modal, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -92,9 +93,9 @@ export function ConfirmDialog({
         >
           <Text wrapLongWords>{prompt}</Text>
           <View className="flex-row flex-wrap justify-end gap-2">
-            <Button variant="outline" onPress={onCancel}>
-              <Text>{cancelLabel ?? t('actions.cancel')}</Text>
-            </Button>
+            {cancelLabel ? (
+              <Button variant="outline" onPress={onCancel}><Text>{cancelLabel}</Text></Button>
+            ) : <CancelButton onPress={onCancel} />}
             <Button variant={variant} loading={loading} disabled={disabled} onPress={onConfirm}>
               <Text>{confirmLabel ?? t('actions.confirm')}</Text>
             </Button>

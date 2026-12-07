@@ -1,3 +1,4 @@
+import { CancelButton } from '@/components/cancel-button';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { AppState, FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, type ListRenderItem, type ViewProps } from 'react-native';
 import { randomUUID } from '@/lib/random-uuid';
@@ -245,12 +246,8 @@ function ConversationScreen({ kind, id }: { kind: ConversationKind; id: string }
 
   type Outgoing = Parameters<typeof send.mutate>[0] & { status?: 'failed' | 'sent' };
   const [outgoing, setOutgoing] = useState<Outgoing[]>([]);
-  useEffect(() => {
-    setOutgoing((items) => items.some((item) => byId.has(item.id))
-      ? items.filter((item) => !byId.has(item.id))
-      : items);
-  }, [byId]);
   const pending = outgoing.filter((item) => !byId.has(item.id));
+  if (pending.length !== outgoing.length) setOutgoing(pending);
   const transmit = (item: Outgoing) => {
     setOutgoing((items) => [...items.filter((entry) => entry.id !== item.id), { ...item, status: undefined }]);
     const mark = (status: 'failed' | 'sent') => setOutgoing((items) =>
@@ -325,6 +322,8 @@ function ConversationScreen({ kind, id }: { kind: ConversationKind; id: string }
 
   const selectedMessage = messageMenuId ? byId.get(messageMenuId) : undefined;
   const messageMenu = selectedMessage?.deleted_at ? undefined : selectedMessage;
+  const { isSuccess: reportSent, isPending: reportPending, mutate: submitMessageReport } = report;
+  const { isSuccess: userReportSent, isPending: userReportPending, error: userReportError, mutate: submitUserReport } = userReport;
   const renderMessage = useCallback<ListRenderItem<ChatRow>>(({ item: { message, parent, createdAt, dayStart } }) => {
     const mine = message.author_id === me;
     const status = mine && createdAt <= seenThrough ? 'read'
@@ -347,30 +346,28 @@ function ConversationScreen({ kind, id }: { kind: ConversationKind; id: string }
         onHide={hide.mutate}
       >
         {reporting?.id === message.id ? (
-          report.isSuccess ? (
+          reportSent ? (
             <Text variant="muted">{t('common:report.sent')}</Text>
           ) : (
             <View className="w-72 gap-2">
               <Input value={reason} onChangeText={setReason} placeholder={t('chat:reportReason')} aria-label={t('chat:reportReason')} maxLength={500} />
               <View className="flex-row gap-2">
-                <Button size="sm" className="flex-1" disabled={!reason.trim()} loading={report.isPending} onPress={() => report.mutate({ message, reason })}>
+                <Button size="sm" className="flex-1" disabled={!reason.trim()} loading={reportPending} onPress={() => submitMessageReport({ message, reason })}>
                   <Text>{t('common:report.send')}</Text>
                 </Button>
-                <Button size="sm" variant="outline" className="flex-1" onPress={() => setReporting(null)}>
-                  <Text>{t('common:actions.cancel')}</Text>
-                </Button>
+                <CancelButton onPress={() => setReporting(null)} />
               </View>
             </View>
           )
         ) : reportingMessageId === message.id && organizationId ? (
           <ReportForm
             label={t('common:report.person')}
-            loading={userReport.isPending}
-            error={userReport.error}
-            done={userReport.isSuccess}
+            loading={userReportPending}
+            error={userReportError}
+            done={userReportSent}
             onCancel={() => setReportingMessageId(null)}
             onSubmit={(reason) =>
-              userReport.mutate({
+              submitUserReport({
                 orgId: organizationId,
                 subjectType: 'user',
                 subjectId: message.author_id,
@@ -382,9 +379,9 @@ function ConversationScreen({ kind, id }: { kind: ConversationKind; id: string }
       </ChatMessageRow>
     );
   }, [me, seenThrough, deliveredThrough, today, scheme, t, hide.isPending, hide.mutate,
-    del.isPending, openMessageMenu, replyToMessage, deleteFromChat, reporting, report.isSuccess,
-    report.isPending, report.mutate, reason, reportingMessageId, organizationId,
-    userReport.isPending, userReport.error, userReport.isSuccess, userReport.mutate]);
+    del.isPending, openMessageMenu, replyToMessage, deleteFromChat, reporting, reportSent,
+    reportPending, submitMessageReport, reason, reportingMessageId, organizationId,
+    userReportPending, userReportError, userReportSent, submitUserReport]);
 
   return (
     <SafeAreaView className="min-h-0 flex-1 bg-background web:overflow-hidden">
@@ -499,10 +496,7 @@ function ConversationScreen({ kind, id }: { kind: ConversationKind; id: string }
                         ) : null}
                       </>
                     )}
-                    <Button variant="ghost" className="h-auto justify-start px-3 py-2"
-                      onPress={() => setMessageMenuId(null)}>
-                      <Text>{t('common:actions.cancel')}</Text>
-                    </Button>
+                    <CancelButton variant="ghost" onPress={() => setMessageMenuId(null)} />
                   </View>
                 </View>
               ) : null}

@@ -34,7 +34,7 @@ Primary outlined buttons use the neutral foreground and border tokens. Existing 
 Use Medium for standard actions, Small for compact controls, and Big when an action needs greater prominence. The shared button keeps a minimum 44 px touch height, including for Small. Use 18 px action icons with these sizes and preserve the shared 8 px icon-to-text gap. Match the icon color to the text color for the selected variant. Use equal horizontal padding for text buttons. For a label with a leading or trailing action icon, the shared button compensates for the icon’s internal whitespace by reducing the outer inset on that side by 2 px. Keep icon-only content centered.
 
 - **Text only** uses the action label.
-- **Icon only** uses `size="icon"` and a localized accessible name.
+- **Icon only** uses `size="icon"` and a localized accessible name. Use the shared `CancelButton` for generic Cancel actions. It displays an X with a localized accessible name. Use explicit labels for domain actions and confirmation choices such as Cancel session and No.
 - **Text + icon left** puts the icon before the label. Use this for actions such as Add and Publish.
 - **Text + icon right** puts the icon after the label. Use this for controls that open a menu or reveal more options.
 
@@ -52,7 +52,7 @@ When asked for a card, use the shared `Card` with a visible title and a divider 
 
 Use 24 px (`gap-6`) between consecutive form field groups and between the last field group and its actions in every card. Preserve that spacing when fields or actions sit inside a nested `CardContent` or `View`. Keep each label and its control together with a compact gap (4–8 px).
 
-Size action popup menus to their longest item and align them with the trigger.
+Size action popup menus to their longest item and align them with the trigger. Separate adjacent dropdown items with a straight, full-width horizontal divider using the border token. Place dividers between rows and keep row edges square.
 
 ### Profile avatars
 

@@ -290,21 +290,23 @@ function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
                 >
                   {(closeMenu) => (
                     <View role="radiogroup" aria-label={t('settings:admin.changeRole')}>
-                      {roleOptions(isOwner, t).map(({ value, label }) => (
-                        <Button
-                          key={value}
-                          role="radio"
-                          aria-checked={value === m.role}
-                          variant={value === m.role ? 'secondary' : 'ghost'}
-                          className="justify-start"
-                          onPress={() => {
-                            closeMenu();
-                            if (value !== m.role) setRole.mutate({ userId: m.userId, role: value });
-                          }}
-                        >
-                          <Text>{label}</Text>
-                        </Button>
-                      ))}
+                      <CardRows className="gap-0">
+                        {roleOptions(isOwner, t).map(({ value, label }) => (
+                          <Button
+                            key={value}
+                            role="radio"
+                            aria-checked={value === m.role}
+                            variant={value === m.role ? 'secondary' : 'ghost'}
+                            className="justify-start rounded-none"
+                            onPress={() => {
+                              closeMenu();
+                              if (value !== m.role) setRole.mutate({ userId: m.userId, role: value });
+                            }}
+                          >
+                            <Text>{label}</Text>
+                          </Button>
+                        ))}
+                      </CardRows>
                     </View>
                   )}
                 </AnchoredMenu>

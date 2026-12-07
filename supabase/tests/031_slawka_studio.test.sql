@@ -1,6 +1,6 @@
 begin;
 \ir helpers/fixtures.psql
-select plan(31);
+select plan(42);
 delete from private.platform_superowner;
 insert into private.platform_superowner(user_id) values(tests.uid('admin@acme.test'));
 select tests.login('owner@acme.test');
@@ -53,7 +53,7 @@ select is((select count(*) from private.studio_packages where client=:'renewal_c
 update private.studio_packages set paid=:'local_day'::date-28,expires=:'local_day' where client=:'renewal_client' and paid=:'local_day';
 select private.studio_reminders();
 select private.studio_reminders();
-select is((select count(*) from private.studio_packages where client=:'renewal_client' and expires=(:'local_day'::date+interval '1 month')::date and price=9250 and credits=8),1::bigint,'cron records one renewal at the last price across retries');
+select is((select count(*) from private.studio_packages where client=:'renewal_client' and expires=private.studio_default_renewal_on(:'local_day',8)+1 and price=9250 and credits=8),1::bigint,'cron records one renewal at the last price across retries');
 insert into private.studio_sessions(org,trial_name,starts,minutes,status) values
   (:'org','Cancelled',now()-interval '4 hours',60,'cancelled'),
   (:'org','Moved',now()+interval '7 days',60,'booked'),
@@ -62,11 +62,32 @@ select private.studio_reminders();
 select is((select status from private.studio_sessions where org=:'org' and trial_name='Cancelled'),'cancelled','expired cancellation preserved');
 select is((select status from private.studio_sessions where org=:'org' and trial_name='Moved'),'booked','future session remains booked');
 select ok(exists(select from public.notifications where organization_id=:'org' and type='studio_upcoming' and payload->>'client_name'='Reminder'),'custom reminder window applies to upcoming training');
+select is(private.studio_default_renewal_on('2026-12-07',8),'2027-01-01'::date,'Monday purchase defaults to Friday of the fourth week');
+select is(private.studio_default_renewal_on('2026-12-08',8),'2027-01-08'::date,'partial first week defaults to Friday of the fifth week');
+select tests.login('owner@acme.test');
+select gen_random_uuid() as date_package \gset
+select public.studio_change(:'org','payment',jsonb_build_object('id',:'date_package','client',:'client','credits',8,'opening_used',7,'paid',:'local_day','expires',:'local_day'::date+29,'planned_renewal_on',:'local_day'::date+28));
+select public.studio_change(:'org','renewal_reminder',jsonb_build_object('client',:'client','id',:'date_package','date',:'local_day'::date+27));
+select public.studio_change(:'org','book',jsonb_build_object('client',:'client','package',:'date_package','minutes',60,'starts',jsonb_build_array((:'local_day'::date+10)::text||' 06:00')));
+select (select item->>'id' from jsonb_array_elements(public.studio_snapshot(:'org')->'sessions') item where item->>'package'=:'date_package') as final_session \gset
+select is((select item->>'renewal_on' from jsonb_array_elements(public.studio_snapshot(:'org')->'packages') item where item->>'id'=:'date_package'),(:'local_day'::date+10)::text,'final training becomes the payment renewal date');
+select is((select item->>'reminder_on' from jsonb_array_elements(public.studio_snapshot(:'org')->'packages') item where item->>'id'=:'date_package'),(:'local_day'::date+10)::text,'final training updates the owner reminder');
+select public.studio_change(:'org','move',jsonb_build_object('client',:'client','package',:'date_package','session',:'final_session','minutes',60,'starts',jsonb_build_array((:'local_day'::date+11)::text||' 06:00')));
+select is((select item->>'reminder_on' from jsonb_array_elements(public.studio_snapshot(:'org')->'packages') item where item->>'id'=:'date_package'),(:'local_day'::date+11)::text,'moving final training updates the reminder');
+select public.studio_change(:'org','cancelled',jsonb_build_object('client',:'client','package',:'date_package','session',:'final_session'));
+select is((select item->>'renewal_on' from jsonb_array_elements(public.studio_snapshot(:'org')->'packages') item where item->>'id'=:'date_package'),(:'local_day'::date+28)::text,'cancelling final training restores the planned renewal');
+reset role;
 select (select id from private.studio_sessions where org=:'org' and trial_name='Reminder') as upcoming_session \gset
 select tests.login('owner@acme.test');
 select public.studio_change(:'org','session_note',jsonb_build_object('session',:'upcoming_session','note','Bring a mat'));
 select is((select session->>'note' from jsonb_array_elements(public.studio_snapshot(:'org')->'sessions') session where session->>'id'=:'upcoming_session'),'Bring a mat','owner can add a note to an upcoming training');
 select throws_ok(format('select public.studio_change(%L,%L,%L)',:'org','session_note',jsonb_build_object('session',:'upcoming_session','note','Overwrite')),'P0001','invalid session note','existing session note is preserved');
+select throws_ok(format('select public.edit_studio_session_note(%L,%L,%L,%L)',:'org',:'session','Late note',''),'P0001','session note unavailable or changed','owner cannot edit a completed session note');
+select public.edit_studio_session_note(:'org',:'upcoming_session','Updated note','Bring a mat');
+select is((select session->>'note' from jsonb_array_elements(public.studio_snapshot(:'org')->'sessions') session where session->>'id'=:'upcoming_session'),'Updated note','owner can edit an existing note');
+select throws_ok(format('select public.edit_studio_session_note(%L,%L,%L,%L)',:'org',:'upcoming_session','Stale change','Bring a mat'),'P0001','session note unavailable or changed','stale edits preserve the current note');
+select public.edit_studio_session_note(:'org',:'upcoming_session','','Updated note');
+select is((select session->>'note' from jsonb_array_elements(public.studio_snapshot(:'org')->'sessions') session where session->>'id'=:'upcoming_session'),'','owner can clear the note');
 select public.studio_change(:'org','renewal_reminder',jsonb_build_object('client',:'client','id',:'custom_package','date',:'local_day'));
 select ok(public.studio_snapshot(:'org')->'packages' @> jsonb_build_array(jsonb_build_object('id',:'custom_package','owner_reminder_on',:'local_day')),'owner reminder date is persisted');
 reset role;
@@ -81,9 +102,10 @@ select tests.login('mem1@acme.test');
 select public.accept_invitation(:'token');
 select is(public.studio_snapshot(:'org')->'clients'->0->>'id',:'client','invitation links original record');
 select is(public.studio_snapshot(:'org')->'clients'->0->>'note',null::text,'private note hidden');
-select is(jsonb_array_length(public.studio_snapshot(:'org')->'packages'),3,'member sees package history');
+select is(jsonb_array_length(public.studio_snapshot(:'org')->'packages'),4,'member sees package history');
 select throws_ok(format('select public.studio_change(%L,%L,%L)',:'org','book',:'booking'),'P0002',null,'member cannot write');
 select throws_ok(format('select public.studio_change(%L,%L,%L)',:'org','edit_payment',:'custom_payment'),'P0002',null,'member cannot edit a payment');
 select throws_ok(format('select public.studio_change(%L,%L,%L)',:'org','renewal_reminder',jsonb_build_object('client',:'client','id',:'custom_package','date',:'local_day')),'P0002',null,'member cannot change the owner reminder');
+select throws_ok(format('select public.edit_studio_session_note(%L,%L,%L,%L)',:'org',:'upcoming_session','Unauthorized',''),'42501','studio owner required','member cannot edit the private note');
 select * from finish();
 rollback;

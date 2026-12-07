@@ -70,7 +70,7 @@ export function AnchoredMenu({ renderTrigger, children, sectionTitle, menuWidth,
               onPress={closeMenu}
             />
             {panelAnchor ? <View
-              className="absolute rounded-lg border border-foreground/25 bg-card shadow-xl"
+              className="absolute overflow-hidden rounded-lg border border-foreground/25 bg-card shadow-xl"
               style={{
                 ...(fitContent && alignEnd
                   ? {

@@ -1,3 +1,4 @@
+import { CancelButton } from '@/components/cancel-button';
 import { DetailActionMenu } from '@/components/detail-action-menu';
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -160,9 +161,7 @@ export default function TribeScreen() {
           {me.status === 'requested' ? (
             <View className="gap-2">
               <Text>{t('tribes:requested')}</Text>
-              <Button variant="outline" onPress={() => leave.mutate(undefined)} loading={leave.isPending}>
-                <Text>{t('common:actions.cancel')}</Text>
-              </Button>
+              <CancelButton onPress={() => leave.mutate(undefined)} loading={leave.isPending} />
             </View>
           ) : null}
           {error ? (
@@ -353,20 +352,20 @@ function Members({
                       )}
                     >
                       {(closeMenu) => isLeader ? (
-                        <View className="gap-1">
-                          <Button variant="ghost" className="justify-start" onPress={() => {
+                        <CardRows className="gap-0">
+                          <Button variant="ghost" className="justify-start rounded-none" onPress={() => {
                             closeMenu();
                             setRole.mutate({ userId: m.userId, role: m.role === 'moderator' ? 'member' : 'moderator' });
                           }}>
                             <Text>{m.role === 'moderator' ? t('tribes:makeMember') : t('tribes:makeModerator')}</Text>
                           </Button>
-                          <Button variant="ghost" className="justify-start" onPress={() => {
+                          <Button variant="ghost" className="justify-start rounded-none" onPress={() => {
                             closeMenu();
                             setConfirmation({ variant: 'outline', onConfirm: () => transfer.mutate(m.userId) });
                           }}>
                             <Text>{t('tribes:makeLeader')}</Text>
                           </Button>
-                        </View>
+                        </CardRows>
                       ) : null}
                     </AnchoredMenu>
                   ) : null}

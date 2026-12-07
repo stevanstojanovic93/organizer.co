@@ -1,10 +1,11 @@
+import { CancelButton } from '@/components/cancel-button';
 import { useStudio } from '@/lib/studio';
 import { useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Bell } from 'lucide-react-native';
-import { Button, palette, Text } from '@organizer/ui';
+import { Button, CardRows, palette, Text } from '@organizer/ui';
 import { AnchoredMenu } from '@/components/anchored-menu';
 import { Dialog } from '@/components/dialog';
 import { SubjectThumbnail } from '@/components/subject-thumbnail';
@@ -17,7 +18,7 @@ import { useMyProfile } from '@/lib/profile';
 import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
 
-export function HeaderAccountActions({ action }: { action?: ReactNode } = {}) {
+export function HeaderAccountActions({ leadingAction }: { leadingAction?: ReactNode } = {}) {
   const { t } = useTranslation('common');
   const { scheme } = useTheme();
   const unread = useUnreadCount();
@@ -25,6 +26,7 @@ export function HeaderAccountActions({ action }: { action?: ReactNode } = {}) {
 
   return (
     <View className="flex-row items-center gap-2">
+      {leadingAction}
       {pathname !== '/notifications' ? <Button size="icon" variant="ghost" className="relative overflow-visible rounded-full"
         aria-label={unread ? `${t('nav.inbox')} (${unread})` : t('nav.inbox')}
         onPress={() => router.navigate('/notifications')}>
@@ -39,7 +41,6 @@ export function HeaderAccountActions({ action }: { action?: ReactNode } = {}) {
           </View>
         ) : null}
       </Button> : null}
-      {action}
       <ProfileMenu />
     </View>
   );
@@ -90,18 +91,16 @@ function ProfileMenu() {
           <UserAvatar userId={userId} path={profile.data?.profile?.avatar_path ?? null} name={profile.data?.profile?.display_name || session?.user.email} size={headerAvatarSize} presenceSize={10} />
         </Pressable>
       )}>
-        {(close) => <View className="gap-2 px-1 pb-2 pt-3">
-          <Button variant="ghost" className="justify-start" onPress={() => { close(); router.push('/profile'); }}>
+        {(close) => <CardRows className="gap-0">
+          <Button variant="ghost" className="justify-start rounded-none" onPress={() => { close(); router.push('/profile'); }}>
             <Text>{t('orgs.goToProfile')}</Text>
           </Button>
-          {current ? <>
-            <View className="mx-2 border-t border-border" />
-            {canSwitch ? <Pressable
+          {current ? (canSwitch ? <Pressable
               role="button"
               aria-haspopup="dialog"
               aria-label={`${t('orgs.switchOrganization')}, ${current.name}`}
               onPress={() => { close(); setSelectedId(current.id); setShowOrganizations(true); }}
-              className="flex-row items-center gap-2 rounded-lg px-3 py-2 active:bg-muted web:hover:bg-muted web:focus-visible:ring-2 web:focus-visible:ring-ring"
+              className="flex-row items-center gap-2 px-3 py-2 active:bg-muted web:hover:bg-muted web:focus-visible:ring-2 web:focus-visible:ring-ring"
             >
               <SubjectThumbnail kind="organization" coverPath={logos.get(current.id)} />
               <View className="min-w-0 flex-1 gap-0.5">
@@ -109,16 +108,15 @@ function ProfileMenu() {
                 <Text variant="muted" className="text-xs">{t('orgs.current')}</Text>
               </View>
             </Pressable> : (
-              <View className="flex-row items-center gap-2 rounded-lg px-3 py-2">
+              <View className="flex-row items-center gap-2 px-3 py-2">
                 <SubjectThumbnail kind="organization" coverPath={logos.get(current.id)} />
                 <View className="min-w-0 flex-1 gap-0.5">
                   <Text className="font-semibold" wrapLongWords>{current.name}</Text>
                   <Text variant="muted" className="text-xs">{t('orgs.current')}</Text>
                 </View>
               </View>
-            )}
-          </> : null}
-        </View>}
+            )) : null}
+        </CardRows>}
       </AnchoredMenu>
       {showOrganizations ? (
         <Dialog
@@ -127,7 +125,7 @@ function ProfileMenu() {
           onClose={closeOrganizations}
           initialFocus={() => optionRefs.current.get(selected?.id ?? '')}
           footer={<>
-            <Button variant="outline" onPress={closeOrganizations}><Text>{t('actions.cancel')}</Text></Button>
+            <CancelButton onPress={closeOrganizations} />
             <Button
               disabled={!selected || selected.id === current?.id}
               onPress={() => { if (selected && selected.id !== current?.id) switchOrg(selected.id); closeOrganizations(); }}

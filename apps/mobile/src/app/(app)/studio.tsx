@@ -1,3 +1,4 @@
+import { CancelButton } from "@/components/cancel-button";
 import { formatWholeAmount } from "@/lib/format";
 import { UserAvatar } from "@/components/user-avatar";
 import { TimePicker } from "@/components/time-picker";
@@ -6,10 +7,8 @@ import { AnchoredMenu } from "@/components/anchored-menu";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   CalendarDays,
-  CalendarClock,
   CheckCheck,
   Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
@@ -18,20 +17,15 @@ import {
   Pencil,
   Plus,
   Trash2,
+  Users,
   X,
 } from "lucide-react-native";
-import { FloatingAction } from "@/components/floating-action";
 import { BottomNav } from "@/components/bottom-nav";
 import { DetailActionMenu } from "@/components/detail-action-menu";
 import { ReadOnlyField } from "@/components/read-only-field";
 import i18nInstance from "@/lib/i18n";
 import { useEffect, useState, type ReactNode } from "react";
-import {
-  PanResponder,
-  Pressable,
-  View,
-  useWindowDimensions,
-} from "react-native";
+import { PanResponder, Pressable, View } from "react-native";
 import {
   router,
   useLocalSearchParams,
@@ -96,23 +90,8 @@ syncCalendarLocale(i18nInstance.language || "en");
 const today = () => studioDate(new Date());
 const mint = "#A8DBC6";
 const tangerine = "#FFAB72";
-const memberColors = [mint, tangerine];
-
-function trainingColor(color?: string | null) {
-  if (!color) return mint;
-  // Map the retired palette to the closest of the two booking choices.
-  return [
-    tangerine,
-    "#DC2626",
-    "#EA580C",
-    "#D97706",
-    "#CA8A04",
-    "#DB2777",
-    "#E11D48",
-    "#92400E",
-  ].includes(color)
-    ? tangerine
-    : mint;
+function trainingColor(localTime: string) {
+  return localTime < "12:00" ? mint : tangerine;
 }
 
 function addDays(day: string, offset: number) {
@@ -120,18 +99,18 @@ function addDays(day: string, offset: number) {
   date.setUTCDate(date.getUTCDate() + offset);
   return date.toISOString().slice(0, 10);
 }
+const calendarDateAreaHeight = 28;
 const studioSessionMinutes = 60;
-function nextMonth(day: string) {
-  const date = new Date(day + "T12:00:00Z");
-  if (!Number.isFinite(date.getTime())) return "";
-  const last = new Date(
-    Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 2, 0, 12),
-  );
-  last.setUTCDate(Math.min(last.getUTCDate(), date.getUTCDate()));
-  return last.toISOString().slice(0, 10);
+function defaultRenewalDate(paid: string, credits: number) {
+  const weekday = new Date(paid + "T12:00:00Z").getUTCDay();
+  const daysToFriday = (5 - weekday + 7) % 7;
+  const daysToMonday = (1 - weekday + 7) % 7;
+  return addDays(paid, credits === 1 ? daysToFriday : daysToMonday + 25);
 }
 function useStudioPlanner() {
   const [booking, setBooking] = useState(false);
+  const [scheduleSheet, setScheduleSheet] = useState(false);
+  const [dateSelection, setDateSelection] = useState(false);
   const [trialName, setTrialName] = useState<string>();
   const [moving, setMoving] = useState("");
   const [dates, setDates] = useState<string[]>([]);
@@ -141,6 +120,8 @@ function useStudioPlanner() {
 
   function toggle() {
     setBooking((open) => !open);
+    setScheduleSheet(false);
+    setDateSelection(false);
     setTrialName(undefined);
     setMoving("");
     setDates([]);
@@ -152,6 +133,10 @@ function useStudioPlanner() {
   return {
     booking,
     setBooking,
+    scheduleSheet,
+    setScheduleSheet,
+    dateSelection,
+    setDateSelection,
     trialName,
     setTrialName,
     moving,
@@ -174,6 +159,11 @@ type StudioToast =
 export default function StudioScreen() {
   const pathname = usePathname();
   const planner = useStudioPlanner();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
   const [editing, setEditing] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
@@ -246,7 +236,7 @@ export default function StudioScreen() {
     query.data?.sessions.some(
       (session) =>
         session.status === "booked" &&
-        Date.parse(session.starts) > Date.now() &&
+        Date.parse(session.starts) > now &&
         (session.client === member.id ||
           query.data?.packages.some(
             (pack) => pack.id === session.package && pack.client === member.id,
@@ -290,32 +280,13 @@ export default function StudioScreen() {
     children: ReactNode,
     saveAction?: ReactNode,
     saving = false,
+    fitMonth = false,
   ) => (
     <View className="min-h-0 flex-1">
       <Screen
+        scroll={!fitMonth}
+        className={fitMonth ? "min-h-0 flex-1 gap-0 pb-3 pt-3" : undefined}
         hideWebScrollIndicator={pathname === "/studio"}
-        floatingAction={
-          showPlanner ? (
-            <FloatingAction
-              label={t(
-                planner.booking ? "common:actions.close" : "studio.plan",
-              )}
-              icon={planner.booking ? X : CalendarDays}
-              onPress={planner.toggle}
-            />
-          ) : (
-            !paymentPage &&
-            member &&
-            !editing && (
-              <FloatingAction
-                label={t("common:orgs.chat")}
-                icon={MessageCircle}
-                loading={pendingAction}
-                onPress={() => void memberAction("chat")}
-              />
-            )
-          )
-        }
         footer={
           query.data?.manager && !member && !paymentPage && !creatingMember ? (
             <BottomNav />
@@ -339,11 +310,17 @@ export default function StudioScreen() {
                         (membersPage ? t("studio.memberList") : "SLAWKA"))
             }
             showBack={pathname !== "/studio" && pathname !== "/studio/members"}
-            showProfile={!editing && !paymentPage && !listPage && !membersPage}
+            showProfile={
+              !editing &&
+              !paymentPage &&
+              !listPage &&
+              !membersPage &&
+              !showPlanner
+            }
             actions={
               listPage && query.data?.manager ? (
                 <HeaderAccountActions
-                  action={
+                  leadingAction={
                     <Button
                       size="icon"
                       variant="default"
@@ -368,7 +345,8 @@ export default function StudioScreen() {
                 member &&
                 query.data?.manager ? (
                 <Button
-                  size="sm"
+                  size="icon"
+                  aria-label={t("common:actions.edit")}
                   variant="default"
                   onPress={() => setEditing(true)}
                 >
@@ -377,51 +355,108 @@ export default function StudioScreen() {
                     color={palette[scheme].primaryForeground}
                     aria-hidden
                   />
-                  <Text>{t("common:actions.edit")}</Text>
                 </Button>
               ) : recordingPayment || (viewingPayment && editing) ? (
                 saveAction
-              ) : paymentPage ? undefined : showPlanner && planner.booking ? (
-                saveAction
+              ) : paymentPage ? undefined : showPlanner ? (
+                <HeaderAccountActions
+                  leadingAction={
+                    <>
+                      {planner.booking && !planner.scheduleSheet && (
+                        <Button
+                          size="icon"
+                          variant="default"
+                          aria-label={t("common:actions.close")}
+                          onPress={planner.toggle}
+                        >
+                          <X
+                            size={18}
+                            color={palette[scheme].primaryForeground}
+                            aria-hidden
+                          />
+                        </Button>
+                      )}
+                      <Button
+                        size="icon"
+                        variant="default"
+                        aria-label={t(
+                          planner.booking
+                            ? planner.moving
+                              ? "studio.move"
+                              : planner.trialName !== undefined
+                                ? "studio.planTrial"
+                                : "studio.chooseMember"
+                            : "studio.chooseMember",
+                        )}
+                        onPress={() => {
+                          if (!planner.booking) planner.toggle();
+                          planner.setScheduleSheet(true);
+                        }}
+                      >
+                        {!planner.moving && planner.trialName === undefined ? (
+                          <Users
+                            size={18}
+                            color={palette[scheme].primaryForeground}
+                            aria-hidden
+                          />
+                        ) : (
+                          <CalendarDays
+                            size={18}
+                            color={palette[scheme].primaryForeground}
+                            aria-hidden
+                          />
+                        )}
+                      </Button>
+                      {planner.dateSelection && saveAction}
+                    </>
+                  }
+                />
               ) : editing ? (
                 <View className="flex-row items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="rounded-full"
-                    disabled={saving}
-                    onPress={leaveEditing}
-                  >
-                    <Text>{t("common:actions.cancel")}</Text>
-                  </Button>
+                  <CancelButton disabled={saving} onPress={leaveEditing} />
                   {saveAction}
                 </View>
               ) : (
                 member && (
-                  <DetailActionMenu
-                    actions={[
-                      {
-                        label: t("common:actions.edit"),
-                        icon: Pencil,
-                        onPress: () => setEditing(true),
-                      },
-                      {
-                        label: t("common:actions.delete"),
-                        icon: Trash2,
-                        danger: true,
-                        disabled: pendingAction,
-                        confirm: t(
-                          hasUpcoming
-                            ? "studio.confirmDeleteUpcoming"
-                            : "studio.confirmDeleteMember",
-                        ),
-                        onPress: () =>
-                          void memberAction(
-                            hasUpcoming ? "delete_confirmed" : "delete",
+                  <View className="flex-row items-center gap-2">
+                    <Button
+                      size="icon"
+                      variant="default"
+                      aria-label={t("common:orgs.chat")}
+                      loading={pendingAction}
+                      onPress={() => void memberAction("chat")}
+                    >
+                      <MessageCircle
+                        size={18}
+                        color={palette[scheme].primaryForeground}
+                        aria-hidden
+                      />
+                    </Button>
+                    <DetailActionMenu
+                      actions={[
+                        {
+                          label: t("common:actions.edit"),
+                          icon: Pencil,
+                          onPress: () => setEditing(true),
+                        },
+                        {
+                          label: t("common:actions.delete"),
+                          icon: Trash2,
+                          danger: true,
+                          disabled: pendingAction,
+                          confirm: t(
+                            hasUpcoming
+                              ? "studio.confirmDeleteUpcoming"
+                              : "studio.confirmDeleteMember",
                           ),
-                      },
-                    ]}
-                  />
+                          onPress: () =>
+                            void memberAction(
+                              hasUpcoming ? "delete_confirmed" : "delete",
+                            ),
+                        },
+                      ]}
+                    />
+                  </View>
                 )
               )
             }
@@ -519,6 +554,7 @@ export default function StudioScreen() {
       onMemberSaved={finishEditing}
       renderScreen={renderScreen}
       planner={planner}
+      now={now}
       member={member}
       paymentPrice={recordingPayment ? params.amount : undefined}
       paymentCredits={paymentCredits}
@@ -630,6 +666,7 @@ function Workspace({
   onSavingEdit,
   onMemberSaved,
   planner,
+  now,
 }: {
   org: string;
   member?: Client;
@@ -640,6 +677,7 @@ function Workspace({
     children: ReactNode,
     saveAction?: ReactNode,
     saving?: boolean,
+    fitMonth?: boolean,
   ) => ReactNode;
   initialTab: string;
   editing: boolean;
@@ -647,6 +685,7 @@ function Workspace({
   onSavingEdit: (saving: boolean) => void;
   onMemberSaved: () => void;
   planner: ReturnType<typeof useStudioPlanner>;
+  now: number;
   studio: Studio;
   refresh: () => Promise<unknown>;
   onToast: (kind: StudioToast) => void;
@@ -678,7 +717,6 @@ function Workspace({
   const packagePrice = (size: number) =>
     agreedPrice(size) ?? standardPrice(size);
   const existingPayment = studio.packages.find((p) => p.id === viewedPaymentId);
-  const [color, setColor] = useState<string | null>(null);
   const [credits, setCredits] = useState(
       existingPayment?.credits ?? paymentCredits ?? packageCredits ?? 8,
     ),
@@ -687,7 +725,10 @@ function Workspace({
     );
   const [paid, setPaid] = useState(() => existingPayment?.paid ?? today()),
     [expires, setExpires] = useState(
-      () => existingPayment?.expires ?? nextMonth(today()),
+      () =>
+        existingPayment?.renewal_on ??
+        existingPayment?.expires ??
+        defaultRenewalDate(today(), credits),
     ),
     [opening, setOpening] = useState(
       String(existingPayment?.opening_used ?? 0),
@@ -698,6 +739,10 @@ function Workspace({
   const {
     booking,
     setBooking,
+    scheduleSheet,
+    setScheduleSheet,
+    dateSelection,
+    setDateSelection,
     trialName,
     setTrialName,
     moving,
@@ -715,21 +760,26 @@ function Workspace({
   const [weekStart, setWeekStart] = useState<string>();
   const [day, setDay] = useState<string>();
   const [previewId, setPreviewId] = useState<string>();
-  const [noteSessionId, setNoteSessionId] = useState<string>();
+  const [confirmCancellation, setConfirmCancellation] = useState(false);
   const [noteDraft, setNoteDraft] = useState("");
-  const { height } = useWindowDimensions();
+  const [savedPreviewNote, setSavedPreviewNote] = useState("");
+  const [calendarHeight, setCalendarHeight] = useState(0);
+  const [cellHeight, setCellHeight] = useState(0);
+  const fitMonth = tab === "calendar" && (booking || !day);
 
-  useEffect(() => {
-    if (booking) return;
-    setClient(member?.id ?? "");
-    setPackageId("");
-    setColor(null);
-    setTime("09:00");
-    setMessage("");
-  }, [booking, member?.id]);
   const [packageId, setPackageId] = useState("");
-  const [message, setMessage] = useState(""),
-    [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [previousBooking, setPreviousBooking] = useState(booking);
+  if (previousBooking !== booking) {
+    setPreviousBooking(booking);
+    if (!booking) {
+      setClient(member?.id ?? "");
+      setPackageId("");
+      setTime("09:00");
+      setMessage("");
+    }
+  }
   const mail = useSendInviteEmail();
   const selected = studio.clients.find((c) => c.id === client);
   const packs = studio.packages.filter((p) => p.client === client);
@@ -774,8 +824,6 @@ function Workspace({
   );
   function choose(c?: Client) {
     setClient(c?.id ?? "");
-    setColor(c ? trainingColor(c.color) : null);
-    setDates([]);
     setName(c?.name ?? "");
     setPhone(c?.phone ?? "");
     setNote(c?.note ?? "");
@@ -848,7 +896,7 @@ function Workspace({
         !validPrice ||
         priceAmount !== existingPayment.price ||
         paid !== existingPayment.paid ||
-        expires !== existingPayment.expires ||
+        expires !== (existingPayment.renewal_on ?? existingPayment.expires) ||
         Number(opening) !== existingPayment.opening_used
       : !!member &&
         editing &&
@@ -870,7 +918,15 @@ function Workspace({
         price: priceDraft ? priceAmount : viewedPaymentId ? priceFor : null,
         credits,
         paid,
-        expires,
+        expires:
+          existingPayment &&
+          expires === (existingPayment.renewal_on ?? existingPayment.expires)
+            ? existingPayment.expires
+            : addDays(expires, 1),
+        ...(existingPayment &&
+        expires === (existingPayment.renewal_on ?? existingPayment.expires)
+          ? {}
+          : { planned_renewal_on: expires }),
         opening_used: opening,
       },
       () => {
@@ -914,7 +970,7 @@ function Workspace({
     }
   }
 
-  async function cancelOwnSession(sessionId: string) {
+  async function cancelOwnSession(sessionId: string, after?: () => void) {
     if (busy) return;
     setBusy(true);
     setMessage("");
@@ -925,6 +981,7 @@ function Workspace({
       });
       if (error) throw error;
       await refresh();
+      after?.();
       onToast("saved");
     } catch {
       setMessage(label("failed"));
@@ -936,7 +993,6 @@ function Workspace({
   const picker = (
     <ChoiceDropdown
       label={label("chooseClient")}
-      dividers
       value={client}
       options={studio.clients
         .filter((c) => !c.archived)
@@ -966,6 +1022,7 @@ function Workspace({
   const clock = (value: string) =>
     new Date(value).toLocaleTimeString("sr-Latn", {
       timeZone: "Europe/Belgrade",
+      hourCycle: "h23",
       hour: "2-digit",
       minute: "2-digit",
     });
@@ -1047,9 +1104,7 @@ function Workspace({
     sessionsByDay.set(date, sessions);
   }
   const preview = studio.sessions.find((session) => session.id === previewId);
-  const noteSession = studio.sessions.find(
-    (session) => session.id === noteSessionId,
-  );
+
   const week = weekStart
     ? Array.from({ length: 7 }, (_, index) => addDays(weekStart, index))
     : [];
@@ -1083,23 +1138,20 @@ function Workspace({
     setDay(date);
   }
 
-  function renderSession(session: Session) {
+  function showSession(session: Session) {
+    setMessage("");
+    setNoteDraft(session.note ?? "");
+    setSavedPreviewNote(session.note ?? "");
+    setConfirmCancellation(false);
+    setPreviewId(session.id);
+  }
+
+  function renderSession(session: Session, openable = false) {
     const client = sessionClient(session);
     const attendee = attendeeName(session);
     if (!attendee) return null;
-    const booked = session.status === "booked" && !client?.archived;
-    const upcoming = booked && Date.parse(session.starts) > Date.now();
-    const args = {
-      client: client?.id ?? null,
-      package: session.package,
-      session: session.id,
-    };
-    return (
-      <View
-        key={session.id}
-        className="flex-row items-center gap-3 rounded-xl px-3 py-2"
-        style={{ backgroundColor: trainingColor(client?.color) }}
-      >
+    const content = (
+      <>
         <UserAvatar
           userId=""
           path={client?.avatar_path ?? null}
@@ -1111,76 +1163,184 @@ function Workspace({
           <Text wrapLongWords className="font-semibold text-zinc-900">
             {attendee}
           </Text>
-          <Text className="text-zinc-800">
-            {clock(session.starts)} · {label(session.status)}
-            {session.trial_name ? ` · ${label("trialBadge")}` : ""}
-          </Text>
-          {!!session.note && (
+          {openable ? (
+            <Text className="text-zinc-800">
+              {clock(session.starts)} · {label(session.status)}
+              {session.trial_name ? ` · ${label("trialBadge")}` : ""}
+            </Text>
+          ) : session.trial_name ? (
+            <Text className="text-zinc-800">{label("trialBadge")}</Text>
+          ) : null}
+          {openable && !!session.note && (
             <Text wrapLongWords className="text-zinc-900">
               {session.note}
             </Text>
           )}
         </View>
-        <DetailActionMenu
-          iconColor="#27272a"
-          actions={[
-            studio.manager &&
-              upcoming &&
-              !session.note?.trim() && {
-                label: label("addSessionNote"),
-                icon: Pencil,
-                disabled: busy,
-                onPress: () => {
-                  setPreviewId(undefined);
-                  setNoteDraft("");
-                  setNoteSessionId(session.id);
-                },
-              },
-            studio.manager &&
-              booked && {
-                label: label("move"),
-                icon: CalendarClock,
-                disabled: busy,
-                onPress: () => {
-                  setPreviewId(undefined);
-                  choose(client);
-                  setPackageId(session.package ?? "unpaid");
-                  setTrialName(session.trial_name ?? undefined);
-                  setBooking(true);
-                  setMoving(session.id);
-                  setDates([dateOf(session.starts)]);
-                  setTime(clock(session.starts));
-                  setEventNote(session.note ?? "");
-                },
-              },
-            studio.manager &&
-              booked && {
-                label: label("held"),
-                icon: CheckCheck,
-                disabled: busy,
-                onPress: () =>
-                  void run(session.package ? "held" : "standalone_held", args),
-              },
-            (studio.manager ? booked : upcoming) && {
-              label: label("cancel"),
-              icon: X,
-              danger: true,
-              disabled: busy,
-              confirm: label("confirmCancelSession"),
-              onPress: () =>
-                studio.manager
-                  ? void run(
-                      session.package ? "cancelled" : "standalone_cancelled",
-                      args,
-                    )
-                  : void cancelOwnSession(session.id),
-            },
-          ]}
-        />
+      </>
+    );
+    const style = { backgroundColor: trainingColor(clock(session.starts)) };
+    const className = "flex-row items-center gap-3 rounded-xl px-3 py-2";
+    return openable ? (
+      <Pressable
+        key={session.id}
+        role="button"
+        className={className}
+        style={style}
+        onPress={() => showSession(session)}
+      >
+        {content}
+      </Pressable>
+    ) : (
+      <View className={className} style={style}>
+        {content}
       </View>
     );
   }
+
+  function canSelectDate(date: string) {
+    return (
+      date >= todayDate &&
+      (!selectedPackage ||
+        (date >= selectedPackage.paid &&
+          date < selectedPackage.expires &&
+          (moving || !existingDays.has(date))))
+    );
+  }
+
+  function closeScheduleSheet() {
+    if (busy) return;
+    if (dateSelection || trial || moving) setScheduleSheet(false);
+    else planner.toggle();
+  }
+
+  function scheduleDate(date: string) {
+    if (!canSelectDate(date)) return;
+    if (recurring) {
+      setStartDate(date);
+      return;
+    }
+    setDates((previous) => {
+      if (previous.includes(date))
+        return previous.filter((selectedDay) => selectedDay !== date);
+      if (moving || trial) return [date];
+      if (previous.length >= available) return previous;
+      return [...previous, date].sort();
+    });
+  }
+
+  function reschedule(session: Session) {
+    setPreviewId(undefined);
+    choose(sessionClient(session));
+    const date = dateOf(session.starts);
+    setMonth(date.slice(0, 7));
+    setPackageId(session.package ?? "unpaid");
+    setTrialName(session.trial_name ?? undefined);
+    setBooking(true);
+    setMoving(session.id);
+    setDates([date]);
+    setTime(clock(session.starts));
+    setEventNote(session.note ?? "");
+    setScheduleSheet(true);
+  }
+
+  const previewBooked =
+    !!preview &&
+    preview.status === "booked" &&
+    !sessionClient(preview)?.archived;
+  const previewUpcoming =
+    previewBooked && !!preview && Date.parse(preview.starts) > now;
+  const canEditPreviewNote = studio.manager && preview?.status === "booked";
+  const previewNoteChanged = noteDraft.trim() !== savedPreviewNote.trim();
+  const previewArgs = preview && {
+    client: sessionClient(preview)?.id ?? null,
+    package: preview.package,
+    session: preview.id,
+  };
+  const closePreview = () => setPreviewId(undefined);
+  async function savePreviewNote(sessionId: string) {
+    const value = noteDraft.trim();
+    if (
+      busy ||
+      !canEditPreviewNote ||
+      !previewNoteChanged ||
+      value.length > 2000
+    )
+      return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const { error } = await supabase.rpc("edit_studio_session_note", {
+        p_org: org,
+        p_session: sessionId,
+        p_note: value,
+        p_expected_note: savedPreviewNote,
+      });
+      if (error) throw error;
+      setSavedPreviewNote(value);
+      await refresh();
+      onToast("saved");
+    } catch {
+      setMessage(label("failed"));
+    } finally {
+      setBusy(false);
+    }
+  }
   const locale = i18n.language;
+  const saveBookingAction = (iconOnly = false) => (
+    <Button
+      size={iconOnly ? "icon" : "default"}
+      aria-label={iconOnly ? label("save") : undefined}
+      loading={busy}
+      disabled={
+        (trial
+          ? !trialName.trim() || trialName.trim().length > 100
+          : !client || !packageId) ||
+        !requestedDates.length ||
+        requestedDates.some((day) => !canSelectDate(day)) ||
+        (!moving && requestedDates.length > available) ||
+        !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)
+      }
+      onPress={() =>
+        void run(
+          moving
+            ? standalone
+              ? "standalone_move"
+              : "move"
+            : standalone
+              ? "standalone_book"
+              : "book",
+          {
+            session: moving || null,
+            client: trial ? null : client,
+            package: standalone ? null : packageId,
+            trial_name: trial ? trialName.trim() : null,
+            starts: requestedDates.map((day) => day + " " + time),
+            minutes:
+              studio.sessions.find((session) => session.id === moving)
+                ?.minutes ?? studioSessionMinutes,
+            note: eventNote,
+          },
+          () => {
+            setBooking(false);
+            setScheduleSheet(false);
+            setDateSelection(false);
+            setTrialName(undefined);
+            setMoving("");
+            setDates([]);
+            setWeekdays([]);
+            setStartDate(today());
+          },
+        )
+      }
+    >
+      {iconOnly ? (
+        <CheckCheck size={18} color={colors.primaryForeground} aria-hidden />
+      ) : (
+        <Text>{label("save")}</Text>
+      )}
+    </Button>
+  );
   return renderScreen(
     <>
       {tab === "payment" && member && (
@@ -1201,6 +1361,7 @@ function Workspace({
               onChange={(value) => {
                 if (value && value !== credits) {
                   setCredits(value);
+                  setExpires(defaultRenewalDate(paid, value));
                   setPrice(undefined);
                 }
               }}
@@ -1222,7 +1383,7 @@ function Workspace({
             value={paid}
             onChange={(value) => {
               setPaid(value);
-              setExpires(nextMonth(value));
+              setExpires(defaultRenewalDate(value, credits));
             }}
           />
           <StudioDateField
@@ -1230,7 +1391,7 @@ function Workspace({
             value={expires}
             minDate={paid}
             onChange={(value) => {
-              if (value > paid) setExpires(value);
+              if (value >= paid) setExpires(value);
             }}
           />
           {field("opening", opening, setOpening)}
@@ -1261,32 +1422,6 @@ function Workspace({
                     ),
                   !name.trim() || !phone.trim(),
                 )}
-            </Card>
-          )}
-          {member && !editing && reminderPackage && (
-            <Card>
-              <CardTitle divided>{label("renewalReminder")}</CardTitle>
-              <StudioDateField
-                label={label("renewalReminderDate")}
-                value={
-                  reminderPackage.owner_reminder_on ??
-                  nextMonth(reminderPackage.paid)
-                }
-                onChange={(date) =>
-                  void run("renewal_reminder", { id: reminderPackage.id, date })
-                }
-              />
-            </Card>
-          )}
-          {member && !editing && (
-            <Card>
-              <CardTitle divided>{label("autoRenew")}</CardTitle>
-              <Text>{label(member.auto_renew ? "renewOn" : "renewOff")}</Text>
-              {button(
-                member.auto_renew ? "stopRenew" : "startRenew",
-                () =>
-                  void run("set_auto_renew", { enabled: !member.auto_renew }),
-              )}
             </Card>
           )}
           {member && !editing && (
@@ -1446,10 +1581,11 @@ function Workspace({
                 <CardTitle className="grow text-xl">
                   {label("paymentHistory")}
                 </CardTitle>
-                {member && editing && (
+                {member && studio.manager && (
                   <Button
-                    variant="outline"
-                    size="sm"
+                    variant="default"
+                    size="icon"
+                    aria-label={label("record")}
                     className="ml-auto"
                     disabled={busy}
                     onPress={() =>
@@ -1466,8 +1602,11 @@ function Workspace({
                       })
                     }
                   >
-                    <Plus size={18} color={colors.foreground} aria-hidden />
-                    <Text>{label("record")}</Text>
+                    <Plus
+                      size={18}
+                      color={colors.primaryForeground}
+                      aria-hidden
+                    />
                   </Button>
                 )}
               </CardHeader>
@@ -1506,6 +1645,33 @@ function Workspace({
               )}
             </Card>
           )}
+          {member && !editing && reminderPackage && (
+            <Card>
+              <CardTitle divided>{label("renewalReminder")}</CardTitle>
+              <StudioDateField
+                label={label("renewalReminderDate")}
+                value={
+                  reminderPackage.reminder_on ??
+                  reminderPackage.renewal_on ??
+                  reminderPackage.expires
+                }
+                onChange={(date) =>
+                  void run("renewal_reminder", { id: reminderPackage.id, date })
+                }
+              />
+            </Card>
+          )}
+          {member && !editing && (
+            <Card>
+              <CardTitle divided>{label("autoRenew")}</CardTitle>
+              <Text>{label(member.auto_renew ? "renewOn" : "renewOff")}</Text>
+              {button(
+                member.auto_renew ? "stopRenew" : "startRenew",
+                () =>
+                  void run("set_auto_renew", { enabled: !member.auto_renew }),
+              )}
+            </Card>
+          )}
         </>
       )}
       {tab === "paymentDetails" &&
@@ -1532,7 +1698,7 @@ function Workspace({
                 />
                 <ReadOnlyField
                   label={label("expires")}
-                  value={formatStudioDate(p.expires)}
+                  value={formatStudioDate(p.renewal_on ?? p.expires)}
                 />
                 <ReadOnlyField label={label("held")} value={String(held)} />
                 <ReadOnlyField label={label("booked")} value={String(booked)} />
@@ -1548,6 +1714,11 @@ function Workspace({
         ))}
       {tab === "calendar" && (
         <>
+          {booking && (dateSelection || trial || moving) && (
+            <Text variant="label" className="pb-2 text-center">
+              {label("chooseDates")}
+            </Text>
+          )}
           {!booking && day ? (
             <View className="gap-3">
               <View className="flex-row items-center justify-between gap-2">
@@ -1608,130 +1779,244 @@ function Workspace({
                   </Button>
                 ))}
               </View>
-              <Text variant="label">{formatStudioDate(day)}</Text>
+              <Text variant="label" className="text-center">
+                {new Intl.DateTimeFormat(locale, {
+                  weekday: "long",
+                  timeZone: "UTC",
+                }).format(new Date(day + "T12:00:00Z"))}
+                {" · "}
+                {formatStudioDate(day)}
+              </Text>
             </View>
           ) : (
-            <View className="gap-2">
-              {booking && selected && (
-                <Text
-                  wrapLongWords
-                  accessibilityLiveRegion="polite"
-                  className="text-right font-semibold"
+            <View className="min-h-0 flex-1">
+              <Card className="min-h-0 flex-1 gap-0 overflow-hidden p-0 sm:p-0">
+                <View
+                  className={fitMonth ? "min-h-0 flex-1" : "gap-2"}
+                  onLayout={
+                    fitMonth
+                      ? (event) =>
+                          setCalendarHeight(
+                            Math.floor(event.nativeEvent.layout.height),
+                          )
+                      : undefined
+                  }
                 >
-                  {t("studio.chooseSessionFor", { name: selected.name })}
-                </Text>
-              )}
-              <Calendar
-                key={scheme + locale + String(booking)}
-                current={month + "-01"}
-                minDate={booking ? todayDate : undefined}
-                disableAllTouchEventsForDisabledDays={booking}
-                firstDay={1}
-                markedDates={marks}
-                dayComponent={
-                  booking
-                    ? undefined
-                    : ({ date }) => {
+                  {(!fitMonth || calendarHeight > 0) && (
+                    <Calendar
+                      style={fitMonth ? { height: calendarHeight } : undefined}
+                      key={
+                        scheme +
+                        locale +
+                        String(booking) +
+                        String(dateSelection)
+                      }
+                      current={month + "-01"}
+                      minDate={booking ? todayDate : undefined}
+                      disableAllTouchEventsForDisabledDays={booking}
+                      firstDay={1}
+                      markedDates={marks}
+                      dayComponent={({ date }) => {
                         if (!date) return null;
                         const day = date.dateString;
+                        const highlighted =
+                          booking && requestedDates.includes(day);
+                        const disabledDay =
+                          booking &&
+                          (!canSelectDate(day) ||
+                            (!dateSelection && !trial && !moving));
+                        const weekday = new Date(
+                          day + "T12:00:00Z",
+                        ).getUTCDay();
+                        const daysToNextMonday =
+                          weekday === 0 ? 1 : 8 - weekday;
+                        const lastRow =
+                          addDays(day, daysToNextMonday).slice(0, 7) > month;
                         const sessions = (sessionsByDay.get(day) ?? []).filter(
                           (session) =>
                             session.status === "booked" &&
-                            Date.parse(session.starts) > Date.now(),
+                            Date.parse(session.starts) > now,
+                        );
+                        const chipCount = Math.max(
+                          0,
+                          Math.floor(
+                            (cellHeight - calendarDateAreaHeight) / 29,
+                          ),
+                        );
+                        const hiddenCount = Math.max(
+                          0,
+                          sessions.length - chipCount,
                         );
                         return (
                           <View
-                            className="w-full flex-1 gap-1 border border-border px-0.5 pb-1"
-                            style={{
-                              minHeight: Math.max(
-                                72,
-                                Math.floor((height - 245) / 6),
-                              ),
-                            }}
+                            className="w-full flex-1 overflow-hidden border-border px-0.5"
+                            style={
+                              highlighted
+                                ? {
+                                    borderWidth: 2,
+                                    borderColor: colors.featureForeground,
+                                  }
+                                : {
+                                    borderRightWidth: weekday === 0 ? 0 : 1,
+                                    borderBottomWidth: lastRow ? 0 : 1,
+                                  }
+                            }
+                            onLayout={(event) =>
+                              setCellHeight(
+                                Math.floor(event.nativeEvent.layout.height),
+                              )
+                            }
                           >
                             <Pressable
-                              className="absolute inset-0 items-center pt-1"
+                              className="absolute inset-0 flex-row items-start justify-center gap-1 pt-0.5"
                               role="button"
                               aria-label={formatStudioDate(day)}
-                              onPress={() => openDay(day)}
+                              disabled={disabledDay}
+                              aria-pressed={booking ? highlighted : undefined}
+                              onPress={() =>
+                                booking ? scheduleDate(day) : openDay(day)
+                              }
                             >
                               <Text
                                 className={
-                                  day === todayDate ? "font-bold" : undefined
+                                  disabledDay
+                                    ? "text-muted-foreground"
+                                    : day === todayDate
+                                      ? "font-bold"
+                                      : undefined
                                 }
                               >
                                 {date.day}
                               </Text>
+                              {hiddenCount > 0 && (
+                                <Text className="text-xs text-muted-foreground">
+                                  +{hiddenCount}
+                                </Text>
+                              )}
                             </Pressable>
-                            <View pointerEvents="none" className="h-7" />
-                            {sessions.map((session) => (
+                            <View
+                              pointerEvents="none"
+                              style={{ height: calendarDateAreaHeight }}
+                            />
+                            {sessions.slice(0, chipCount).map((session) => (
                               <Pressable
                                 key={session.id}
                                 role="button"
-                                className="min-h-9 w-full justify-center rounded px-0.5"
+                                className="mb-px h-7 w-full justify-center rounded px-0.5"
                                 style={{
                                   backgroundColor: trainingColor(
-                                    sessionClient(session)?.color,
+                                    clock(session.starts),
                                   ),
                                 }}
                                 aria-label={`${attendeeName(session)}, ${clock(session.starts)}`}
-                                onPress={() => setPreviewId(session.id)}
+                                onPress={() =>
+                                  booking
+                                    ? scheduleDate(day)
+                                    : showSession(session)
+                                }
                               >
                                 <Text
                                   numberOfLines={1}
-                                  className="text-xs font-semibold text-zinc-900"
+                                  className="text-xs font-semibold leading-[13px] text-zinc-900"
                                 >
                                   {attendeeName(session)}
                                 </Text>
-                                <Text className="text-xs text-zinc-900">
+                                <Text className="text-xs leading-[13px] text-zinc-900">
                                   {clock(session.starts)}
                                 </Text>
                               </Pressable>
                             ))}
                           </View>
                         );
-                      }
-                }
-                theme={{
-                  calendarBackground: colors.background,
-                  dayTextColor: colors.foreground,
-                  textDisabledColor: colors.mutedForeground,
-                  monthTextColor: colors.foreground,
-                  arrowColor: colors.primary,
-                  selectedDayBackgroundColor: colors.primary,
-                  selectedDayTextColor: colors.primaryForeground,
-                  todayBackgroundColor: colors.feature,
-                  todayTextColor: colors.featureForeground,
-                  todayDotColor: colors.featureForeground,
-                  dotColor: colors.primary,
-                  selectedDotColor: colors.primaryForeground,
-                }}
-                onMonthChange={(d) => {
-                  setMonth(d.dateString.slice(0, 7));
-                  if (!booking) setDates([]);
-                }}
-                onDayPress={(d) => {
-                  if (booking && d.dateString < today()) return;
-                  if (recurring) {
-                    setStartDate(d.dateString);
-                    return;
-                  }
-                  setDates((prev) => {
-                    if (!booking || moving || trial) return [d.dateString];
-                    if (prev.includes(d.dateString))
-                      return prev.filter((day) => day !== d.dateString);
-                    if (prev.length >= available) return prev;
-                    return [...prev, d.dateString];
-                  });
-                }}
-              />
+                      }}
+                      theme={{
+                        ...(fitMonth
+                          ? {
+                              "stylesheet.calendar.main": {
+                                container: {
+                                  paddingHorizontal: 0,
+                                  backgroundColor: colors.card,
+                                },
+                                monthView: {
+                                  flex: 1,
+                                  borderTopColor: colors.border,
+                                  borderTopWidth: 1,
+                                },
+                                week: {
+                                  flex: 1,
+                                  minHeight: 0,
+                                  flexDirection: "row",
+                                },
+                              },
+                            }
+                          : { weekVerticalMargin: 0 }),
+                        calendarBackground: colors.card,
+                        dayTextColor: colors.foreground,
+                        textDisabledColor: colors.mutedForeground,
+                        monthTextColor: colors.foreground,
+                        arrowColor: colors.primary,
+                        selectedDayBackgroundColor: colors.primary,
+                        selectedDayTextColor: colors.primaryForeground,
+                        todayBackgroundColor: colors.feature,
+                        todayTextColor: colors.featureForeground,
+                        todayDotColor: colors.featureForeground,
+                        dotColor: colors.primary,
+                        selectedDotColor: colors.primaryForeground,
+                      }}
+                      onMonthChange={(d) => {
+                        setMonth(d.dateString.slice(0, 7));
+                        if (!booking) setDates([]);
+                      }}
+                    />
+                  )}
+                </View>
+              </Card>
             </View>
           )}
-          {booking && studio.manager ? (
-            <Card>
-              <CardTitle divided className="text-xl">
-                {label(moving ? "move" : trial ? "planTrial" : "plan")}
-              </CardTitle>
+          {booking && scheduleSheet && studio.manager && (
+            <Dialog
+              presentation="bottom"
+              title={label(moving ? "move" : trial ? "planTrial" : "plan")}
+              closeLabel={t("common:actions.close")}
+              onClose={closeScheduleSheet}
+              contentClassName="gap-6 p-5"
+              footer={
+                <>
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onPress={closeScheduleSheet}
+                  >
+                    <Text>{t("common:actions.close")}</Text>
+                  </Button>
+                  {trial || moving ? (
+                    saveBookingAction()
+                  ) : (
+                    <Button
+                      disabled={!client || !packageId || available === 0}
+                      onPress={() => {
+                        setDates((previous) =>
+                          previous.filter(canSelectDate).slice(0, available),
+                        );
+                        if (selectedPackage) {
+                          const firstEligibleDay =
+                            selectedPackage.paid > todayDate
+                              ? selectedPackage.paid
+                              : todayDate;
+                          const firstVisibleDay =
+                            dates.find(canSelectDate) ?? firstEligibleDay;
+                          setMonth(firstVisibleDay.slice(0, 7));
+                        }
+                        setDateSelection(true);
+                        setScheduleSheet(false);
+                      }}
+                    >
+                      <Text>{label("nextBookingStep")}</Text>
+                    </Button>
+                  )}
+                </>
+              }
+            >
               {trial ? (
                 field("trialName", trialName, setTrialName)
               ) : (
@@ -1742,66 +2027,6 @@ function Workspace({
                     </Text>
                     {moving ? <Text>{selected?.name}</Text> : picker}
                   </View>
-                  {selected && (
-                    <View className="gap-1">
-                      <Text variant="label">{label("memberColor")}</Text>
-                      <AnchoredMenu
-                        renderTrigger={({ open, onPress }) => (
-                          <Button
-                            variant="outline"
-                            aria-label={label("memberColor")}
-                            aria-expanded={open}
-                            contentClassName="flex-1"
-                            onPress={onPress}
-                          >
-                            {color && (
-                              <View
-                                className="h-5 w-5 rounded-full"
-                                style={{ backgroundColor: color }}
-                              />
-                            )}
-                            <Text className="flex-1">
-                              {color
-                                ? label(color === mint ? "mint" : "tangerine")
-                                : label("chooseColor")}
-                            </Text>
-                            <ChevronDown size={18} color={colors.foreground} />
-                          </Button>
-                        )}
-                      >
-                        {(close) => (
-                          <View className="flex-row flex-wrap">
-                            {memberColors.map((swatch) => (
-                              <Button
-                                key={swatch}
-                                size="icon"
-                                variant="ghost"
-                                aria-label={label(
-                                  swatch === mint ? "mint" : "tangerine",
-                                )}
-                                accessibilityState={{
-                                  selected: color === swatch,
-                                }}
-                                onPress={() => {
-                                  setColor(swatch);
-                                  close();
-                                }}
-                              >
-                                <View
-                                  className="h-6 w-6 items-center justify-center rounded-full"
-                                  style={{ backgroundColor: swatch }}
-                                >
-                                  {color === swatch && (
-                                    <Check size={18} color="white" />
-                                  )}
-                                </View>
-                              </Button>
-                            ))}
-                          </View>
-                        )}
-                      </AnchoredMenu>
-                    </View>
-                  )}
                   {!moving && (
                     <View className="gap-2">
                       <Text variant="label">{label("package")}</Text>
@@ -1810,7 +2035,6 @@ function Workspace({
                         label={label("package")}
                         value={packageId}
                         onChange={(v) => {
-                          if ((v ?? "") !== packageId) setDates([]);
                           setWeekdays([]);
                           setPackageId(v ?? "");
                         }}
@@ -1880,8 +2104,10 @@ function Workspace({
                 onChange={setTime}
               />
               {field("eventNote", eventNote, setEventNote, true)}
-            </Card>
-          ) : (
+              {!!message && <Text role="alert">{message}</Text>}
+            </Dialog>
+          )}
+          {!booking && (
             <>
               {day && (
                 <View className="flex-row flex-wrap gap-2">
@@ -1891,7 +2117,9 @@ function Workspace({
                       choose();
                       setTrialName("");
                       setMoving("");
+                      setMonth(day.slice(0, 7));
                       setBooking(true);
+                      setScheduleSheet(true);
                       setDates([day]);
                       setTime("09:00");
                       setEventNote("");
@@ -1903,54 +2131,145 @@ function Workspace({
                   {!sessionsByDay.get(day)?.length && (
                     <Text variant="muted">{label("noSessionsOnDay")}</Text>
                   )}
-                  {sessionsByDay.get(day)?.map(renderSession)}
+                  {sessionsByDay
+                    .get(day)
+                    ?.map((session) => renderSession(session, true))}
                 </View>
               )}
             </>
           )}
         </>
       )}
-      {preview && (
+      {preview && previewArgs && (
         <Dialog
+          presentation="bottom"
           title={label("trainingPreview")}
           closeLabel={t("common:actions.close")}
-          onClose={() => setPreviewId(undefined)}
-          contentClassName="gap-4 p-4"
-        >
-          <ReadOnlyField
-            label={label("sessionDateTime")}
-            value={`${formatStudioDate(dateOf(preview.starts))} · ${clock(preview.starts)}`}
-          />
-          <ReadOnlyField
-            label={label("sessionDuration")}
-            value={t("studio.durationMinutes", { count: preview.minutes })}
-          />
-          {renderSession(preview)}
-        </Dialog>
-      )}
-      {noteSession && (
-        <Dialog
-          title={label("addSessionNote")}
-          closeLabel={t("common:actions.close")}
-          onClose={() => setNoteSessionId(undefined)}
-          contentClassName="p-4"
+          onClose={closePreview}
+          contentClassName="gap-6 p-5"
+          headerAction={
+            canEditPreviewNote &&
+            previewNoteChanged && (
+              <Button
+                size="icon"
+                aria-label={label("save")}
+                loading={busy}
+                disabled={noteDraft.trim().length > 2000}
+                onPress={() => void savePreviewNote(preview.id)}
+              >
+                <CheckCheck
+                  size={18}
+                  color={colors.primaryForeground}
+                  aria-hidden
+                />
+              </Button>
+            )
+          }
           footer={
-            <Button
-              loading={busy}
-              disabled={!noteDraft.trim() || noteDraft.trim().length > 2000}
-              onPress={() =>
-                void run(
-                  "session_note",
-                  { session: noteSession.id, note: noteDraft },
-                  () => setNoteSessionId(undefined),
-                )
-              }
-            >
-              <Text>{label("save")}</Text>
-            </Button>
+            confirmCancellation ? (
+              <>
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onPress={() => setConfirmCancellation(false)}
+                >
+                  <Text>{t("common:no")}</Text>
+                </Button>
+                <Button
+                  variant="destructive"
+                  loading={busy}
+                  onPress={() => {
+                    if (studio.manager)
+                      void run(
+                        preview.package ? "cancelled" : "standalone_cancelled",
+                        previewArgs,
+                        closePreview,
+                      );
+                    else void cancelOwnSession(preview.id, closePreview);
+                  }}
+                >
+                  <Text>{t("common:yes")}</Text>
+                </Button>
+              </>
+            ) : (
+              <>
+                {(studio.manager ? previewBooked : previewUpcoming) && (
+                  <Button
+                    variant="destructiveOutline"
+                    size="sm"
+                    disabled={busy}
+                    onPress={() => setConfirmCancellation(true)}
+                  >
+                    <Text>{label("cancel")}</Text>
+                  </Button>
+                )}
+                {studio.manager && previewBooked && (
+                  <>
+                    <Button
+                      size="sm"
+                      disabled={busy}
+                      onPress={() =>
+                        void run(
+                          preview.package ? "held" : "standalone_held",
+                          previewArgs,
+                          closePreview,
+                        )
+                      }
+                    >
+                      <Text>{label("held")}</Text>
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={busy}
+                      onPress={() => reschedule(preview)}
+                    >
+                      <Text>{label("move")}</Text>
+                    </Button>
+                  </>
+                )}
+              </>
+            )
           }
         >
-          {field("eventNote", noteDraft, setNoteDraft, true)}
+          {renderSession(preview)}
+          <ReadOnlyField
+            label={label("sessionDate")}
+            value={formatStudioDate(dateOf(preview.starts))}
+          />
+          <View className="flex-row gap-3">
+            <View className="min-w-0 flex-1">
+              <ReadOnlyField
+                label={label("sessionStart")}
+                value={clock(preview.starts)}
+              />
+            </View>
+            <View className="min-w-0 flex-1">
+              <ReadOnlyField
+                label={label("sessionStatus")}
+                value={label(preview.status)}
+              />
+            </View>
+          </View>
+          {studio.manager &&
+            (canEditPreviewNote ? (
+              field("eventNote", noteDraft, setNoteDraft, true)
+            ) : (
+              <View className="gap-1">
+                <Text variant="label">{label("eventNote")}</Text>
+                <Input
+                  aria-label={label("eventNote")}
+                  value={preview.note ?? ""}
+                  multiline
+                  editable={false}
+                  className="min-h-24 py-3 opacity-100"
+                  style={{ textAlignVertical: "top" }}
+                />
+              </View>
+            ))}
+          {confirmCancellation && (
+            <Text role="alert">{label("confirmCancelSession")}</Text>
+          )}
           {!!message && <Text role="alert">{message}</Text>}
         </Dialog>
       )}
@@ -1973,14 +2292,14 @@ function Workspace({
     </>,
     tab === "payment" && member ? (
       <Button
-        size="sm"
-        className="rounded-full bg-white"
+        size="icon"
+        aria-label={label(viewedPaymentId ? "save" : "recordAction")}
         loading={busy}
         disabled={
           busy ||
           !validPrice ||
           (price !== undefined && !priceDraft) ||
-          expires <= paid ||
+          expires < paid ||
           !/^\d+$/.test(opening) ||
           Number(opening) > credits
         }
@@ -1988,69 +2307,22 @@ function Workspace({
           viewedPaymentId ? savePayment() : setConfirmPayment(true)
         }
       >
-        <Text className="text-black">
-          {label(viewedPaymentId ? "save" : "recordAction")}
-        </Text>
+        <CheckCheck size={18} color={colors.primaryForeground} aria-hidden />
       </Button>
     ) : editing && member ? (
       <Button
-        size="sm"
-        className="rounded-full bg-white"
+        size="icon"
+        aria-label={label("save")}
         loading={busy}
         disabled={!name.trim() || !phone.trim() || !validPrice}
         onPress={() => void saveMember()}
       >
-        <Text className="text-black">{label("save")}</Text>
+        <CheckCheck size={18} color={colors.primaryForeground} aria-hidden />
       </Button>
-    ) : tab === "calendar" && booking && studio.manager ? (
-      <Button
-        size="sm"
-        className="rounded-full bg-white"
-        loading={busy}
-        disabled={
-          (trial
-            ? !trialName.trim() || trialName.trim().length > 100
-            : !client || !packageId) ||
-          !requestedDates.length ||
-          requestedDates.some((day) => day < todayDate) ||
-          (!moving && requestedDates.length > available) ||
-          !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)
-        }
-        onPress={() =>
-          void run(
-            moving
-              ? standalone
-                ? "standalone_move"
-                : "move"
-              : standalone
-                ? "standalone_book"
-                : "book",
-            {
-              session: moving || null,
-              client: trial ? null : client,
-              color: trial ? null : color,
-              package: standalone ? null : packageId,
-              trial_name: trial ? trialName.trim() : null,
-              starts: requestedDates.map((day) => day + " " + time),
-              minutes:
-                studio.sessions.find((session) => session.id === moving)
-                  ?.minutes ?? studioSessionMinutes,
-              note: eventNote,
-            },
-            () => {
-              setBooking(false);
-              setTrialName(undefined);
-              setMoving("");
-              setDates([]);
-              setWeekdays([]);
-              setStartDate(today());
-            },
-          )
-        }
-      >
-        <Text className="text-black">{label("save")}</Text>
-      </Button>
+    ) : booking && dateSelection ? (
+      saveBookingAction(true)
     ) : undefined,
     busy,
+    fitMonth,
   );
 }

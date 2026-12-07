@@ -1,3 +1,4 @@
+import { CancelButton } from '@/components/cancel-button';
 import { useState } from 'react';
 import { Platform, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -198,9 +199,7 @@ export function EmailSignIn({ onClose }: { onClose?: () => void }) {
         </CardContent>
       </Card>
       {adding ? (
-        <Button variant="ghost" disabled={verifying || formState.isSubmitting || signingInWithGoogle} onPress={onClose}>
-          <Text>{t('common:actions.cancel')}</Text>
-        </Button>
+        <CancelButton className="self-center" variant="ghost" disabled={verifying || formState.isSubmitting || signingInWithGoogle} onPress={onClose} />
       ) : null}
     </Screen>
   );

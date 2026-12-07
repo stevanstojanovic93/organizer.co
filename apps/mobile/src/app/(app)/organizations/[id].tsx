@@ -1,3 +1,4 @@
+import { CancelButton } from '@/components/cancel-button';
 import { FloatingAction } from '@/components/floating-action';
 import { DetailActionMenu } from '@/components/detail-action-menu';
 import { useState } from 'react';
@@ -289,7 +290,7 @@ export default function OrganizationDetail() {
           onClose={() => { if (!action.isPending) setDialog(undefined); }}
           contentClassName="gap-3 p-4"
           footer={<>
-            <Button variant="outline" disabled={action.isPending} onPress={() => setDialog(undefined)}><Text>{t('common:actions.cancel')}</Text></Button>
+            <CancelButton disabled={action.isPending} onPress={() => setDialog(undefined)} />
             <Button variant="destructiveOutline" disabled={!candidates.some((person) => person.userId === successor)}
               loading={action.isPending} onPress={() => void submit()}><Text>{t('common:actions.confirm')}</Text></Button>
           </>}

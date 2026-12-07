@@ -6,4 +6,4 @@ onlyBuiltDependencies:
   - '@sentry/cli'
 
 overrides:
-  cross-spawn@7: 7.1.0
+  cross-spawn@7: 7.1.1

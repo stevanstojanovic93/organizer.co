@@ -1367,6 +1367,10 @@ export type Database = {
       delete_message: { Args: { p_message: string }; Returns: undefined };
       delete_organization: { Args: { p_org: string }; Returns: undefined };
       dismiss_conversation: { Args: { p_conversation: string; p_through: string | null }; Returns: undefined };
+      edit_studio_session_note: {
+        Args: { p_expected_note: string; p_note: string; p_org: string; p_session: string };
+        Returns: undefined;
+      };
       handle_message_report: {
         Args: {
           p_report: string;

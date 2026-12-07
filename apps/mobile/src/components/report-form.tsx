@@ -1,3 +1,4 @@
+import { CancelButton } from '@/components/cancel-button';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -78,9 +79,9 @@ export function ReportForm({
             </ScrollView>
           )}
           <View className="flex-row flex-wrap justify-end gap-2">
-            <Button variant="outline" disabled={loading} onPress={close}>
-              <Text>{t(done ? 'common:actions.done' : 'common:actions.cancel')}</Text>
-            </Button>
+            {done ? (
+              <Button variant="outline" onPress={close}><Text>{t('common:actions.done')}</Text></Button>
+            ) : <CancelButton disabled={loading} onPress={close} />}
             {done ? null : (
               <Button disabled={!reason.trim()} loading={loading} onPress={() => onSubmit(reason)}>
                 <Text>{t('common:report.send')}</Text>
