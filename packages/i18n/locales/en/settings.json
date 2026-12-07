@@ -176,6 +176,15 @@
     "iosInstructions": "Open the Share menu and choose Add to Home Screen."
   },
   "studio": {
+    "autoRenew": "Automatic renewal",
+    "renewOn": "Each month a new payment is recorded at the last package price.",
+    "renewOff": "Automatic renewal is off.",
+    "stopRenew": "Stop renewal",
+    "startRenew": "Resume renewal",
+    "reminderLead": "Training reminder",
+    "chooseColor": "Choose a color",
+    "memberColor": "Member color",
+    "colorNumber": "Color {number}",
     "image": "Studio image",
     "sessionsOnDate": "Sessions for {date}",
     "newSessionDate": "New session date",

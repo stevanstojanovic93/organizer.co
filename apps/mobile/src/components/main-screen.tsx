@@ -99,6 +99,7 @@ function BackButton({ fallback = '/', onBack }: { fallback?: Href; onBack?: () =
 
 /** A secondary screen with an accessible back arrow and profile shortcut. */
 export function SubHeader({
+  className,
   title,
   titleHref,
   subtitle,
@@ -110,6 +111,7 @@ export function SubHeader({
   showProfile = true,
   alignTop = false,
 }: {
+  className?: string;
   title?: string;
   titleHref?: Href;
   subtitle?: string;
@@ -133,7 +135,7 @@ export function SubHeader({
   ) : null;
 
   return (
-    <HeaderFrame className={cn('flex-row justify-between', alignTop ? 'items-start' : 'items-center')}>
+    <HeaderFrame className={cn('flex-row justify-between', alignTop ? 'items-start' : 'items-center', className)}>
       {showBack && <BackButton fallback={fallback} onBack={onBack} />}
       {titleContent && (titleHref ? (
         <Link href={titleHref} asChild>

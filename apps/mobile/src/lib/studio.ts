@@ -11,6 +11,8 @@ export interface Client {
   note: string | null;
   linked: boolean;
   avatar_path?: string | null;
+  color?: string | null;
+  auto_renew: boolean;
   archived?: boolean;
   package_credits?: number | null;
 }
@@ -35,6 +37,7 @@ export interface Session {
 }
 export interface Studio {
   manager: boolean;
+  reminder_minutes: number;
   capacity: number;
   discount: number;
   clients: Client[];
@@ -46,6 +49,7 @@ export function useStudio(org?: string) {
   return useQuery({
     queryKey: ["studio", org],
     enabled: !!org,
+    refetchInterval: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("studio_snapshot", {
         p_org: org!,

@@ -1,6 +1,6 @@
 begin;
 \ir helpers/fixtures.psql
-select plan(12);
+select plan(25);
 delete from private.platform_superowner;
 insert into private.platform_superowner(user_id) values(tests.uid('admin@acme.test'));
 select tests.login('owner@acme.test');
@@ -24,6 +24,44 @@ select public.studio_snapshot(:'org')->'sessions'->0->>'id' as session \gset
 select public.studio_change(:'org','held',jsonb_build_object('client',:'client','package',:'package','session',:'session'));
 select is(public.studio_snapshot(:'org')->'sessions'->0->>'status','held','attendance recorded');
 select public.studio_change(:'org','invite',jsonb_build_object('client',:'client','email','mem1@acme.test')) as token \gset
+select is(public.studio_snapshot(:'org')->>'reminder_minutes','30','default reminder is thirty minutes');
+select public.save_studio_settings(:'org','{"discount":10,"capacity":1,"reminder_minutes":60}');
+select is(public.studio_snapshot(:'org')->>'reminder_minutes','60','studio reminder saved');
+select gen_random_uuid() as custom_package \gset
+select jsonb_build_object('id',:'custom_package','client',:'client','credits',8,'paid',current_date,'expires',current_date+30,'price',8750,'opening_used',0) as custom_payment \gset
+select public.studio_change(:'org','payment',:'custom_payment');
+select ok(public.studio_snapshot(:'org')->'prices' @> '[{"credits":8,"price":8750}]','custom payment price remembered for this member');
+select public.studio_change(:'org','edit_payment',:'custom_payment'::jsonb || '{"price":8500}');
+select ok(public.studio_snapshot(:'org')->'packages' @> '[{"price":8500}]','existing payment can be corrected');
+select public.studio_change(:'org','standalone_book',jsonb_build_object('client',:'client','minutes',60,'color','#2563EB','starts',jsonb_build_array((current_date-2)::text||' 09:00')));
+select is(public.studio_snapshot(:'org')->'clients'->0->>'color','#2563EB','calendar color saved on member');
+reset role;
+select private.studio_reminders();
+select tests.login('owner@acme.test');
+select is(public.studio_snapshot(:'org')->'sessions'->0->>'status','held','expired booked training completed');
+select public.studio_change(:'org','client','{"name":"Mila","phone":"456"}') as renewal_client \gset
+select (now() at time zone 'Europe/Belgrade')::date as local_day \gset
+select public.studio_change(:'org','payment',jsonb_build_object('id',gen_random_uuid(),'client',:'renewal_client','credits',8,'price',9250,'paid',:'local_day'::date-28,'expires',:'local_day'));
+select public.studio_change(:'org','set_auto_renew',jsonb_build_object('client',:'renewal_client','enabled',false));
+reset role;
+select private.studio_reminders();
+select is((select count(*) from private.studio_packages where client=:'renewal_client'),1::bigint,'stopped membership does not renew');
+select tests.login('owner@acme.test');
+select public.studio_change(:'org','set_auto_renew',jsonb_build_object('client',:'renewal_client','enabled',true));
+reset role;
+select is((select count(*) from private.studio_packages where client=:'renewal_client' and paid=:'local_day' and credits=8 and price=9250 and opening_used=0),1::bigint,'resuming an expired membership records the new payment');
+update private.studio_packages set paid=:'local_day'::date-28,expires=:'local_day' where client=:'renewal_client' and paid=:'local_day';
+select private.studio_reminders();
+select private.studio_reminders();
+select is((select count(*) from private.studio_packages where client=:'renewal_client' and expires=(:'local_day'::date+interval '1 month')::date and price=9250 and credits=8),1::bigint,'cron records one renewal at the last price across retries');
+insert into private.studio_sessions(org,trial_name,starts,minutes,status) values
+  (:'org','Cancelled',now()-interval '4 hours',60,'cancelled'),
+  (:'org','Moved',now()+interval '7 days',60,'booked'),
+  (:'org','Reminder',now()+interval '45 minutes',15,'booked');
+select private.studio_reminders();
+select is((select status from private.studio_sessions where org=:'org' and trial_name='Cancelled'),'cancelled','expired cancellation preserved');
+select is((select status from private.studio_sessions where org=:'org' and trial_name='Moved'),'booked','future session remains booked');
+select ok(exists(select from public.notifications where organization_id=:'org' and type='studio_upcoming' and payload->>'client_name'='Reminder'),'custom reminder window applies to upcoming training');
 select tests.login('other@globex.test');
 select is(public.studio_snapshot(:'org'),null::jsonb,'other tenant cannot read');
 select throws_ok(format('select public.studio_change(%L,%L,%L)',:'org','book',:'booking'),'P0002',null,'other tenant cannot write');
@@ -31,7 +69,8 @@ select tests.login('mem1@acme.test');
 select public.accept_invitation(:'token');
 select is(public.studio_snapshot(:'org')->'clients'->0->>'id',:'client','invitation links original record');
 select is(public.studio_snapshot(:'org')->'clients'->0->>'note',null::text,'private note hidden');
-select is(jsonb_array_length(public.studio_snapshot(:'org')->'packages'),2,'member sees package history');
+select is(jsonb_array_length(public.studio_snapshot(:'org')->'packages'),3,'member sees package history');
 select throws_ok(format('select public.studio_change(%L,%L,%L)',:'org','book',:'booking'),'P0002',null,'member cannot write');
+select throws_ok(format('select public.studio_change(%L,%L,%L)',:'org','edit_payment',:'custom_payment'),'P0002',null,'member cannot edit a payment');
 select * from finish();
 rollback;

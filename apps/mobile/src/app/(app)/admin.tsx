@@ -74,6 +74,7 @@ function StudioSettings({ orgId, studio }: {
   const [draft, setDraft] = useState<CoverInput>();
   const image = draft === undefined ? organization?.logo_path ?? null : draft;
   const [capacity, setCapacity] = useState(String(studio.capacity));
+  const [reminder, setReminder] = useState(studio.reminder_minutes ?? 30);
   const [discount, setDiscount] = useState(studio.discount);
   const save = useMutation({
     mutationFn: async () => {
@@ -83,7 +84,7 @@ function StudioSettings({ orgId, studio }: {
       if (logo !== undefined) setDraft(logo);
       const { error } = await supabase.rpc('save_studio_settings', {
         p_org: orgId,
-        p_args: { capacity: Number(capacity), discount, ...(logo !== undefined ? { logo_path: logo } : {}) },
+        p_args: { capacity: Number(capacity), discount, reminder_minutes: reminder, ...(logo !== undefined ? { logo_path: logo } : {}) },
       });
       if (error) throw error;
     },
@@ -116,6 +117,12 @@ function StudioSettings({ orgId, studio }: {
         <ChoiceDropdown required label={t('studio.discount')} value={discount}
           options={[0, 10, 15].map((value) => ({ value, label: `${value}%` }))}
           onChange={(value) => { setDiscount(value ?? 0); save.reset(); }} />
+      </View>
+      <View className="gap-2">
+        <Text variant="label">{t('studio.reminderLead')}</Text>
+        <ChoiceDropdown required label={t('studio.reminderLead')} value={reminder}
+          options={[5, 10, 15, 30, 60, 120].map(value => ({ value, label: `${value} min` }))}
+          onChange={value => { setReminder(value ?? 30); save.reset(); }} />
       </View>
       {save.isError ? <Text role="alert" className="text-destructive">{t('studio.failed')}</Text> : null}
       {save.isSuccess ? <Text role="status">{t('studio.saved')}</Text> : null}

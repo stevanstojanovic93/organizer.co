@@ -26,12 +26,12 @@ Primary outlined buttons use the neutral foreground and border tokens. Existing 
 
 | Size | Button size | Height and padding |
 | --- | --- | --- |
-| Small | `sm` | 36 px nominal, 12 px horizontal padding |
+| Small | `sm` | 36 px nominal, 16 px horizontal padding |
 | Medium | `default` | 44 px, 20 px horizontal padding |
 | Big | `lg` | 48 px, 32 px horizontal padding |
 | Icon only | `icon` | 44 × 44 px |
 
-Use Medium for standard actions, Small for compact controls, and Big when an action needs greater prominence. The shared button keeps a minimum 44 px touch height, including for Small. Use 18 px action icons with these sizes and preserve the shared 8 px icon-to-text gap. Match the icon color to the text color for the selected variant.
+Use Medium for standard actions, Small for compact controls, and Big when an action needs greater prominence. The shared button keeps a minimum 44 px touch height, including for Small. Use 18 px action icons with these sizes and preserve the shared 8 px icon-to-text gap. Match the icon color to the text color for the selected variant. Use equal horizontal padding for text buttons. For a label with a leading or trailing action icon, the shared button compensates for the icon’s internal whitespace by reducing the outer inset on that side by 2 px. Keep icon-only content centered.
 
 - **Text only** uses the action label.
 - **Icon only** uses `size="icon"` and a localized accessible name.

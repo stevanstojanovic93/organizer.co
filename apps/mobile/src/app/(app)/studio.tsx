@@ -8,6 +8,7 @@ import {
   CalendarClock,
   CheckCheck,
   Check,
+  ChevronDown,
   ChevronRight,
   CircleAlert,
   TriangleAlert,
@@ -79,6 +80,28 @@ i18nInstance.on("languageChanged", syncCalendarLocale);
 syncCalendarLocale(i18nInstance.language || "en");
 
 const today = () => studioDate(new Date());
+const memberColors = [
+  "#DC2626",
+  "#EA580C",
+  "#D97706",
+  "#CA8A04",
+  "#65A30D",
+  "#16A34A",
+  "#059669",
+  "#0D9488",
+  "#0891B2",
+  "#0284C7",
+  "#2563EB",
+  "#4F46E5",
+  "#7C3AED",
+  "#9333EA",
+  "#C026D3",
+  "#DB2777",
+  "#E11D48",
+  "#92400E",
+  "#475569",
+  "#18181B",
+];
 const studioSessionMinutes = 60;
 function nextMonth(day: string) {
   const date = new Date(day + "T12:00:00Z");
@@ -160,11 +183,13 @@ export default function StudioScreen() {
   const [actionFailed, setActionFailed] = useState(false);
   const informationalToast = toast?.kind === "chatRequiresAccount";
   const successToast = toast?.kind === "saved" || toast?.kind === "inviteSent";
+  const { scheme } = useTheme();
   const current = useMyOrg();
   const params = useLocalSearchParams<{
     org?: string;
     memberId?: string;
     section?: string;
+    amount?: string;
     credits?: string;
     paymentId?: string;
   }>();
@@ -172,8 +197,19 @@ export default function StudioScreen() {
   const query = useStudio(org);
   const { t } = useTranslation("settings");
   if (current.isLoading || query.isLoading) return <LoadingScreen />;
+  const creatingMember = pathname === "/studio/members/new";
+  const listPage =
+    pathname === "/studio/members" ||
+    (pathname === "/studio" &&
+      params.section === "members" &&
+      query.data?.manager);
+  const paymentClient = query.data?.packages.find(
+    (p) => p.id === params.paymentId,
+  )?.client;
   const member = query.data?.manager
-    ? query.data.clients.find((c) => c.id === params.memberId && !c.archived)
+    ? query.data.clients.find(
+        (c) => c.id === (paymentClient ?? params.memberId) && !c.archived,
+      )
     : undefined;
   const recordingPayment = pathname.endsWith("/payments/new");
   const viewingPayment = pathname.startsWith("/studio/payments/");
@@ -239,6 +275,7 @@ export default function StudioScreen() {
   ) => (
     <View className="min-h-0 flex-1">
       <Screen
+        hideWebScrollIndicator={pathname === "/studio"}
         floatingAction={
           showPlanner ? (
             <FloatingAction
@@ -262,26 +299,63 @@ export default function StudioScreen() {
           )
         }
         footer={
-          query.data?.manager && !member && !paymentPage ? (
+          query.data?.manager && !member && !paymentPage && !creatingMember ? (
             <BottomNav />
           ) : undefined
         }
         header={
           <SubHeader
+            className={listPage || pathname === "/studio" ? "pl-5 sm:pl-6" : undefined}
             title={
-              viewingPayment
-                ? t("studio.recordedPayment")
-                : recordingPayment
-                  ? t("studio.record")
-                  : editing
-                    ? t("studio.editingMember")
-                    : (member?.name ??
-                      (membersPage ? t("studio.memberList") : "SLAWKA"))
+              creatingMember
+                ? t("studio.newClient")
+                : viewingPayment
+                  ? t("studio.recordedPayment")
+                  : recordingPayment
+                    ? t("studio.record")
+                    : editing
+                      ? t("studio.editingMember")
+                      : (member?.name ??
+                        (membersPage ? t("studio.memberList") : "SLAWKA"))
             }
             showBack={pathname !== "/studio" && pathname !== "/studio/members"}
-            showProfile={!editing && !paymentPage}
+            showProfile={!editing && !paymentPage && !listPage && !membersPage}
             actions={
-              recordingPayment ? (
+              listPage && query.data?.manager ? (
+                <Button
+                  size="icon"
+                  variant="default"
+                  aria-label={t("studio.newClient")}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/studio/members/new",
+                      params: { org },
+                    })
+                  }
+                >
+                  <Plus
+                    size={18}
+                    color={palette[scheme].primaryForeground}
+                    aria-hidden
+                  />
+                </Button>
+              ) : viewingPayment &&
+                !editing &&
+                member &&
+                query.data?.manager ? (
+                <Button
+                  size="sm"
+                  variant="default"
+                  onPress={() => setEditing(true)}
+                >
+                  <Pencil
+                    size={18}
+                    color={palette[scheme].primaryForeground}
+                    aria-hidden
+                  />
+                  <Text>{t("common:actions.edit")}</Text>
+                </Button>
+              ) : recordingPayment || (viewingPayment && editing) ? (
                 saveAction
               ) : paymentPage ? undefined : showPlanner && planner.booking ? (
                 saveAction
@@ -329,19 +403,21 @@ export default function StudioScreen() {
             }
             onBack={editing ? leaveEditing : undefined}
             fallback={
-              paymentPage && params.memberId
-                ? {
-                    pathname: "/studio/members/[memberId]",
-                    params: { org, memberId: params.memberId },
-                  }
-                : params.memberId
-                  ? { pathname: "/studio/members", params: { org } }
-                  : viewingPayment
-                    ? {
-                        pathname: "/studio",
-                        params: { org, section: "members" },
-                      }
-                    : "/profile"
+              creatingMember
+                ? { pathname: "/studio/members", params: { org } }
+                : paymentPage && params.memberId
+                  ? {
+                      pathname: "/studio/members/[memberId]",
+                      params: { org, memberId: params.memberId },
+                    }
+                  : params.memberId
+                    ? { pathname: "/studio/members", params: { org } }
+                    : viewingPayment
+                      ? {
+                          pathname: "/studio",
+                          params: { org, section: "members" },
+                        }
+                      : "/profile"
             }
           />
         }
@@ -420,16 +496,21 @@ export default function StudioScreen() {
       renderScreen={renderScreen}
       planner={planner}
       member={member}
+      paymentPrice={recordingPayment ? params.amount : undefined}
       paymentCredits={paymentCredits}
       viewedPaymentId={params.paymentId}
       initialTab={
-        viewingPayment
-          ? "paymentDetails"
-          : recordingPayment
-            ? "payment"
-            : membersPage || params.section === "members"
-              ? "members"
-              : "calendar"
+        creatingMember
+          ? "newMember"
+          : viewingPayment
+            ? editing
+              ? "payment"
+              : "paymentDetails"
+            : recordingPayment
+              ? "payment"
+              : membersPage || params.section === "members"
+                ? "members"
+                : "calendar"
       }
       org={org}
       studio={query.data}
@@ -514,6 +595,7 @@ function Workspace({
   studio,
   refresh,
   onToast,
+  paymentPrice,
   paymentCredits,
   viewedPaymentId,
   renderScreen,
@@ -527,6 +609,7 @@ function Workspace({
 }: {
   org: string;
   member?: Client;
+  paymentPrice?: string;
   paymentCredits?: number;
   viewedPaymentId?: string;
   renderScreen: (
@@ -570,11 +653,21 @@ function Workspace({
     100;
   const packagePrice = (size: number) =>
     agreedPrice(size) ?? standardPrice(size);
-  const [credits, setCredits] = useState(paymentCredits ?? packageCredits ?? 8),
-    [price, setPrice] = useState<string>();
-  const [paid, setPaid] = useState(today),
-    [expires, setExpires] = useState(() => nextMonth(today())),
-    [opening, setOpening] = useState("0");
+  const existingPayment = studio.packages.find((p) => p.id === viewedPaymentId);
+  const [color, setColor] = useState<string | null>(null);
+  const [credits, setCredits] = useState(
+      existingPayment?.credits ?? paymentCredits ?? packageCredits ?? 8,
+    ),
+    [price, setPrice] = useState<string | undefined>(
+      existingPayment ? String(existingPayment.price) : paymentPrice,
+    );
+  const [paid, setPaid] = useState(() => existingPayment?.paid ?? today()),
+    [expires, setExpires] = useState(
+      () => existingPayment?.expires ?? nextMonth(today()),
+    ),
+    [opening, setOpening] = useState(
+      String(existingPayment?.opening_used ?? 0),
+    );
   const [paymentId] = useState(randomUUID);
   const [confirmPayment, setConfirmPayment] = useState(false);
   const [month, setMonth] = useState(today().slice(0, 7));
@@ -633,6 +726,7 @@ function Workspace({
   );
   function choose(c?: Client) {
     setClient(c?.id ?? "");
+    setColor(c?.color ?? null);
     setDates([]);
     setName(c?.name ?? "");
     setPhone(c?.phone ?? "");
@@ -701,16 +795,47 @@ function Workspace({
         ? priceAmount
         : null;
   const dirty =
-    !!member &&
-    editing &&
-    (name !== member.name ||
-      phone !== member.phone ||
-      note !== (member.note ?? "") ||
-      credits !== (packageCredits ?? 8) ||
-      !validPrice ||
-      customPrice !== (agreedPrice(credits) ?? null) ||
-      email !== "");
+    existingPayment && editing
+      ? credits !== existingPayment.credits ||
+        !validPrice ||
+        priceAmount !== existingPayment.price ||
+        paid !== existingPayment.paid ||
+        expires !== existingPayment.expires ||
+        Number(opening) !== existingPayment.opening_used
+      : !!member &&
+        editing &&
+        (name !== member.name ||
+          phone !== member.phone ||
+          note !== (member.note ?? "") ||
+          credits !== (packageCredits ?? 8) ||
+          !validPrice ||
+          customPrice !== (agreedPrice(credits) ?? null) ||
+          email !== "");
   useEffect(() => onDirty(dirty), [dirty, onDirty]);
+
+  function savePayment() {
+    if (!member) return;
+    void run(
+      viewedPaymentId ? "edit_payment" : "payment",
+      {
+        id: viewedPaymentId ?? paymentId,
+        price: priceDraft ? priceAmount : viewedPaymentId ? priceFor : null,
+        credits,
+        paid,
+        expires,
+        opening_used: opening,
+      },
+      () => {
+        if (viewedPaymentId) onMemberSaved();
+        else if (router.canGoBack()) router.back();
+        else
+          router.replace({
+            pathname: "/studio/members/[memberId]",
+            params: { org, memberId: member.id },
+          });
+      },
+    );
+  }
 
   async function saveMember() {
     if (!member || busy || !name.trim() || !phone.trim() || !validPrice) return;
@@ -762,8 +887,8 @@ function Workspace({
 
   const picker = (
     <ChoiceDropdown
-      label={label("client")}
-      placeholder={label("chooseClient")}
+      label={label("chooseClient")}
+      dividers
       value={client}
       options={studio.clients
         .filter((c) => !c.archived)
@@ -885,14 +1010,38 @@ function Workspace({
     <>
       {tab === "payment" && member && (
         <Card>
-          <ReadOnlyField
-            label={label("packageType")}
-            value={label(`packageType${credits}`)}
-          />
-          <ReadOnlyField
-            label={label("payment")}
-            value={formatAmount(priceFor)}
-          />
+          <CardTitle divided>
+            {label(viewedPaymentId ? "recordedPayment" : "record")}
+          </CardTitle>
+          <View className="gap-1">
+            <Text variant="label">{label("packageType")}</Text>
+            <ChoiceDropdown
+              required
+              label={label("packageType")}
+              value={credits}
+              options={[8, 12, 1].map((value) => ({
+                value,
+                label: label(`packageType${value}`),
+              }))}
+              onChange={(value) => {
+                if (value && value !== credits) {
+                  setCredits(value);
+                  setPrice(undefined);
+                }
+              }}
+            />
+          </View>
+          <View className="gap-1">
+            <Text variant="label">{label("payment")}</Text>
+            <Input
+              aria-label={label("payment")}
+              value={priceInput}
+              onChangeText={setPrice}
+              keyboardType="number-pad"
+              selectTextOnFocus
+              invalid={!validPrice}
+            />
+          </View>
           <StudioDateField
             label={label("paid")}
             value={paid}
@@ -912,9 +1061,9 @@ function Workspace({
           {field("opening", opening, setOpening)}
         </Card>
       )}
-      {tab === "members" && (
+      {(tab === "members" || tab === "newMember") && (
         <>
-          {studio.manager && (!member || editing) && (
+          {studio.manager && (tab === "newMember" || editing) && (
             <Card>
               <CardTitle divided className="text-xl">
                 {label(member ? "memberDetails" : "newClient")}
@@ -929,10 +1078,25 @@ function Workspace({
                     void run(
                       "client",
                       { client: null, name, phone, note },
-                      () => choose(),
+                      () =>
+                        router.replace({
+                          pathname: "/studio/members",
+                          params: { org },
+                        }),
                     ),
                   !name.trim() || !phone.trim(),
                 )}
+            </Card>
+          )}
+          {member && !editing && (
+            <Card>
+              <CardTitle divided>{label("autoRenew")}</CardTitle>
+              <Text>{label(member.auto_renew ? "renewOn" : "renewOff")}</Text>
+              {button(
+                member.auto_renew ? "stopRenew" : "startRenew",
+                () =>
+                  void run("set_auto_renew", { enabled: !member.auto_renew }),
+              )}
             </Card>
           )}
           {member && !editing && (
@@ -944,7 +1108,7 @@ function Workspace({
                 label={label("paymentStatus")}
                 value={label(
                   packs.some(
-                    (pack) => pack.paid <= today() && pack.expires >= today(),
+                    (pack) => pack.paid <= today() && pack.expires > today(),
                   )
                     ? "activePackage"
                     : "noActivePackage",
@@ -967,11 +1131,8 @@ function Workspace({
               <ReadOnlyField label={label("note")} value={member.note || "—"} />
             </Card>
           )}
-          {studio.manager && !member && (
+          {studio.manager && !member && tab === "members" && (
             <Card>
-              <CardTitle divided className="text-xl">
-                {label("memberList")}
-              </CardTitle>
               <CardRows>
                 {studio.clients
                   .filter((c) => !c.archived)
@@ -1108,6 +1269,9 @@ function Workspace({
                           org,
                           memberId: member.id,
                           credits: String(credits),
+                          ...(priceDraft && validPrice
+                            ? { amount: String(priceAmount) }
+                            : {}),
                         },
                       })
                     }
@@ -1255,9 +1419,73 @@ function Workspace({
               ) : (
                 <>
                   <View className="gap-2">
-                    <Text variant="label">{label("client")}</Text>
+                    <Text variant="label">
+                      {label(moving ? "client" : "chooseClient")}
+                    </Text>
                     {moving ? <Text>{selected?.name}</Text> : picker}
                   </View>
+                  {selected && (
+                    <View className="gap-1">
+                      <Text variant="label">{label("memberColor")}</Text>
+                      <AnchoredMenu
+                        renderTrigger={({ open, onPress }) => (
+                          <Button
+                            variant="outline"
+                            aria-label={label("memberColor")}
+                            aria-expanded={open}
+                            contentClassName="flex-1"
+                            onPress={onPress}
+                          >
+                            {color && (
+                              <View
+                                className="h-5 w-5 rounded-full"
+                                style={{ backgroundColor: color }}
+                              />
+                            )}
+                            <Text className="flex-1">
+                              {color
+                                ? t("studio.colorNumber", {
+                                    number: memberColors.indexOf(color) + 1,
+                                  })
+                                : label("chooseColor")}
+                            </Text>
+                            <ChevronDown size={18} color={colors.foreground} />
+                          </Button>
+                        )}
+                      >
+                        {(close) => (
+                          <View className="flex-row flex-wrap">
+                            {memberColors.map((swatch, index) => (
+                              <Button
+                                key={swatch}
+                                size="icon"
+                                variant="ghost"
+                                aria-label={t("studio.colorNumber", {
+                                  number: index + 1,
+                                })}
+                                accessibilityState={{
+                                  selected: color === swatch,
+                                }}
+                                onPress={() => {
+                                  setColor(swatch);
+                                  close();
+                                }}
+                              >
+                                <View
+                                  className="h-6 w-6 items-center justify-center rounded-full"
+                                  style={{ backgroundColor: swatch }}
+                                >
+                                  {color === swatch && (
+                                    <Check size={18} color="white" />
+                                  )}
+                                </View>
+                              </Button>
+                            ))}
+                          </View>
+                        )}
+                      </AnchoredMenu>
+                    </View>
+                  )}
                   {!moving && (
                     <View className="gap-2">
                       <Text variant="label">{label("package")}</Text>
@@ -1389,6 +1617,12 @@ function Workspace({
                           key={session.id}
                           className="flex-row items-center gap-3"
                         >
+                          {client?.color && (
+                            <View
+                              className="h-8 w-2 rounded-full"
+                              style={{ backgroundColor: client.color }}
+                            />
+                          )}
                           <UserAvatar
                             userId=""
                             path={client?.avatar_path ?? null}
@@ -1485,24 +1719,7 @@ function Workspace({
           }}
           onConfirm={() => {
             setConfirmPayment(false);
-            void run(
-              "payment",
-              {
-                id: paymentId,
-                credits,
-                paid,
-                expires,
-                opening_used: opening,
-              },
-              () => {
-                if (router.canGoBack()) router.back();
-                else
-                  router.replace({
-                    pathname: "/studio/members/[memberId]",
-                    params: { org, memberId: member.id },
-                  });
-              },
-            );
+            savePayment();
           }}
         />
       )}
@@ -1515,13 +1732,19 @@ function Workspace({
         loading={busy}
         disabled={
           busy ||
+          !validPrice ||
+          (price !== undefined && !priceDraft) ||
           expires <= paid ||
           !/^\d+$/.test(opening) ||
           Number(opening) > credits
         }
-        onPress={() => setConfirmPayment(true)}
+        onPress={() =>
+          viewedPaymentId ? savePayment() : setConfirmPayment(true)
+        }
       >
-        <Text className="text-black">{label("recordAction")}</Text>
+        <Text className="text-black">
+          {label(viewedPaymentId ? "save" : "recordAction")}
+        </Text>
       </Button>
     ) : editing && member ? (
       <Button
@@ -1559,6 +1782,7 @@ function Workspace({
             {
               session: moving || null,
               client: trial ? null : client,
+              color: trial ? null : color,
               package: standalone ? null : packageId,
               trial_name: trial ? trialName.trim() : null,
               starts: requestedDates.map((day) => day + " " + time),

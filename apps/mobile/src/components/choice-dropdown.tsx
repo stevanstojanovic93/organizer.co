@@ -24,6 +24,7 @@ export function ChoiceDropdown<T extends ChoiceValue, Extra extends ChoiceValue 
   label: string;
   extraGroup?: ChoiceGroup<Extra>;
   groupLabel?: string;
+  dividers?: boolean;
   fitContent?: boolean;
   triggerIcon?: ReactNode;
   hitSlop?: number;
@@ -43,9 +44,10 @@ export function ChoiceDropdown<T extends ChoiceValue, Extra extends ChoiceValue 
   const { scheme } = useTheme();
   const extra = props.extraGroup;
   const extraLabel = extra?.options.find((option) => option.value === extra.value)?.label;
-  const renderOption = (value: ChoiceValue, optionLabel: string, selected: boolean, onPress: () => void, multiple = false) => (
+  const renderOption = (value: ChoiceValue, optionLabel: string, selected: boolean, onPress: () => void, multiple = false, divider = false) => (
     <Pressable
       key={String(value)}
+      style={divider ? { borderBottomWidth: 1, borderBottomColor: palette[scheme].border } : undefined}
       role={multiple ? 'checkbox' : 'radio'}
       aria-checked={selected}
       className="min-h-11 flex-row items-center gap-2 rounded-md px-3 py-2 active:bg-muted web:focus-visible:ring-2 web:focus-visible:ring-ring"
@@ -84,7 +86,7 @@ export function ChoiceDropdown<T extends ChoiceValue, Extra extends ChoiceValue 
         <>
           {props.groupLabel ? <Text variant="label" className="px-3 pb-1 pt-2">{props.groupLabel}</Text> : null}
           <View role={props.multiple ? 'group' : 'radiogroup'} aria-label={props.groupLabel ?? label}>
-            {options.map((option) => {
+            {options.map((option, index) => {
               const selected = isSelected(option.value);
               return renderOption(option.value, option.label, selected, () => {
                 if (props.multiple) {
@@ -95,7 +97,7 @@ export function ChoiceDropdown<T extends ChoiceValue, Extra extends ChoiceValue 
                   props.onChange(selected && !props.required ? undefined : option.value);
                   closeMenu();
                 }
-              }, props.multiple);
+              }, props.multiple, props.dividers && index < options.length - 1);
             })}
           </View>
           {extra ? (

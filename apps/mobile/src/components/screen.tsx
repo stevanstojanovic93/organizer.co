@@ -31,6 +31,7 @@ export function Screen({
   refreshing,
   onRefresh,
   scroll = true,
+  hideWebScrollIndicator = false,
   customScroll = false,
   floatingAction,
   scrollRef,
@@ -44,6 +45,7 @@ export function Screen({
   refreshing?: boolean;
   onRefresh?: () => void;
   scroll?: boolean;
+  hideWebScrollIndicator?: boolean;
   customScroll?: boolean;
   floatingAction?: ReactNode;
   keyboardDismissMode?: ScrollViewProps['keyboardDismissMode'];
@@ -66,6 +68,7 @@ export function Screen({
       {customScroll ? children : scroll ? (
         <ScrollView
           ref={scrollRef}
+          showsVerticalScrollIndicator={!(isWeb && hideWebScrollIndicator)}
           automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
           keyboardDismissMode={keyboardDismissMode}
           keyboardShouldPersistTaps={keyboardShouldPersistTaps}
