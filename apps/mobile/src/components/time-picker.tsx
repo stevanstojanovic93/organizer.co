@@ -1,64 +1,43 @@
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Platform, View } from 'react-native';
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Clock } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Button, palette, Text } from '@organizer/ui';
-
 import { Dialog } from '@/components/dialog';
 import { useTheme } from '@/providers/theme-provider';
 
-const hours = options(24);
-const minutes = options(60);
+type TimePickerProps = { label: string; value: string; onChange: (time: string) => void };
 
-function options(count: number) {
-  return Array.from({ length: count }, (_, index) => String(index).padStart(2, '0'));
-}
-
-export function TimePicker({ label, value, onChange }: {
-  label: string;
-  value: string;
-  onChange: (time: string) => void;
-}) {
-  const { t } = useTranslation(['common', 'settings']);
+export function TimePicker({ label, value, onChange }: TimePickerProps) {
+  const { t } = useTranslation('common');
   const { scheme } = useTheme();
-  const [draft, setDraft] = useState<string>();
-  const [hour = '00', minute = '00'] = (draft ?? value).split(':');
-
-  const column = (title: string, values: string[], selected: string, choose: (part: string) => void) => (
-    <View className="flex-1 gap-2">
-      <Text variant="label">{title}</Text>
-      <ScrollView className="h-40" nestedScrollEnabled>
-        {values.map((part) => (
-          <Button key={part} size="sm" variant={part === selected ? 'default' : 'ghost'}
-            aria-pressed={part === selected} onPress={() => choose(part)}>
-            <Text>{part}</Text>
-          </Button>
-        ))}
-      </ScrollView>
-    </View>
-  );
-
+  const [draft, setDraft] = useState<Date>();
+  const [hour = 0, minute = 0] = value.split(':').map(Number);
+  const selected = new Date(2000, 0, 1, hour, minute);
+  const commit = (date: Date) => {
+    onChange([date.getHours(), date.getMinutes()].map(part => String(part).padStart(2, '0')).join(':'));
+    setDraft(undefined);
+  };
   return (
     <View className="gap-2">
       <Text variant="label">{label}</Text>
-      <Button variant="outline" aria-label={`${label}, ${value}`}
-        aria-expanded={draft !== undefined} contentClassName="flex-1 justify-between"
-        onPress={() => setDraft(value)}>
+      <Button variant="outline" aria-label={`${label}, ${value}`} aria-expanded={!!draft}
+        contentClassName="flex-1 justify-between" onPress={() => {
+          if (Platform.OS === 'android') {
+            DateTimePickerAndroid.open({ mode: 'time', is24Hour: true, value: selected, onValueChange: (_, date) => commit(date) });
+          } else {
+            setDraft(selected);
+          }
+        }}>
         <Text>{value}</Text>
         <Clock size={18} color={palette[scheme].foreground} aria-hidden />
       </Button>
-      {draft !== undefined && (
-        <Dialog title={label} closeLabel={t('common:actions.close')} onClose={() => setDraft(undefined)}
-          contentClassName="p-4"
-          footer={<Button onPress={() => { onChange(draft); setDraft(undefined); }}>
-            <Text>{t('common:actions.confirm')}</Text>
-          </Button>}>
-          <View className="flex-row gap-3">
-            {column(t('settings:studio.hour'), hours, hour, (part) => setDraft(`${part}:${minute}`))}
-            {column(t('settings:studio.minute'), minutes, minute, (part) => setDraft(`${hour}:${part}`))}
-          </View>
-        </Dialog>
-      )}
+      {draft && <Dialog title={label} closeLabel={t('actions.close')} onClose={() => setDraft(undefined)}
+        footer={<Button onPress={() => commit(draft)}><Text>{t('actions.confirm')}</Text></Button>}>
+        <DateTimePicker mode="time" display="spinner" value={draft} themeVariant={scheme}
+          onValueChange={(_, date) => setDraft(date)} />
+      </Dialog>}
     </View>
   );
 }

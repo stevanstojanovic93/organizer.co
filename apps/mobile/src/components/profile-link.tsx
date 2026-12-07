@@ -1,5 +1,5 @@
 import { useStudio } from '@/lib/studio';
-import { useRef, useState, type ComponentProps, type ComponentRef } from 'react';
+import { useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +17,7 @@ import { useMyProfile } from '@/lib/profile';
 import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
 
-export function HeaderAccountActions() {
+export function HeaderAccountActions({ action }: { action?: ReactNode } = {}) {
   const { t } = useTranslation('common');
   const { scheme } = useTheme();
   const unread = useUnreadCount();
@@ -39,6 +39,7 @@ export function HeaderAccountActions() {
           </View>
         ) : null}
       </Button> : null}
+      {action}
       <ProfileMenu />
     </View>
   );

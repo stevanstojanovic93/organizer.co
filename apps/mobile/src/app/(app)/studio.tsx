@@ -1,6 +1,7 @@
 import { formatWholeAmount } from "@/lib/format";
 import { UserAvatar } from "@/components/user-avatar";
 import { TimePicker } from "@/components/time-picker";
+import { Dialog } from "@/components/dialog";
 import { AnchoredMenu } from "@/components/anchored-menu";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -9,6 +10,7 @@ import {
   CheckCheck,
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   CircleAlert,
   TriangleAlert,
@@ -24,7 +26,12 @@ import { DetailActionMenu } from "@/components/detail-action-menu";
 import { ReadOnlyField } from "@/components/read-only-field";
 import i18nInstance from "@/lib/i18n";
 import { useEffect, useState, type ReactNode } from "react";
-import { View } from "react-native";
+import {
+  PanResponder,
+  Pressable,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import {
   router,
   useLocalSearchParams,
@@ -49,12 +56,19 @@ import {
 } from "@organizer/ui";
 import { NavigationRow } from "@/components/navigation-card";
 import { Screen } from "@/components/screen";
+import { HeaderAccountActions } from "@/components/profile-link";
 import { SubHeader } from "@/components/main-screen";
 import { ChoiceDropdown } from "@/components/choice-dropdown";
 import { LoadingScreen } from "@/components/loading-screen";
 import { useMyOrg } from "@/lib/org";
 import { useSendInviteEmail } from "@/lib/admin";
-import { studioDate, useStudio, type Client, type Studio } from "@/lib/studio";
+import {
+  studioDate,
+  useStudio,
+  type Client,
+  type Session,
+  type Studio,
+} from "@/lib/studio";
 import { supabase } from "@/lib/supabase";
 import { useTheme } from "@/providers/theme-provider";
 
@@ -80,28 +94,32 @@ i18nInstance.on("languageChanged", syncCalendarLocale);
 syncCalendarLocale(i18nInstance.language || "en");
 
 const today = () => studioDate(new Date());
-const memberColors = [
-  "#DC2626",
-  "#EA580C",
-  "#D97706",
-  "#CA8A04",
-  "#65A30D",
-  "#16A34A",
-  "#059669",
-  "#0D9488",
-  "#0891B2",
-  "#0284C7",
-  "#2563EB",
-  "#4F46E5",
-  "#7C3AED",
-  "#9333EA",
-  "#C026D3",
-  "#DB2777",
-  "#E11D48",
-  "#92400E",
-  "#475569",
-  "#18181B",
-];
+const mint = "#A8DBC6";
+const tangerine = "#FFAB72";
+const memberColors = [mint, tangerine];
+
+function trainingColor(color?: string | null) {
+  if (!color) return mint;
+  // Map the retired palette to the closest of the two booking choices.
+  return [
+    tangerine,
+    "#DC2626",
+    "#EA580C",
+    "#D97706",
+    "#CA8A04",
+    "#DB2777",
+    "#E11D48",
+    "#92400E",
+  ].includes(color)
+    ? tangerine
+    : mint;
+}
+
+function addDays(day: string, offset: number) {
+  const date = new Date(day + "T12:00:00Z");
+  date.setUTCDate(date.getUTCDate() + offset);
+  return date.toISOString().slice(0, 10);
+}
 const studioSessionMinutes = 60;
 function nextMonth(day: string) {
   const date = new Date(day + "T12:00:00Z");
@@ -305,7 +323,9 @@ export default function StudioScreen() {
         }
         header={
           <SubHeader
-            className={listPage || pathname === "/studio" ? "pl-5 sm:pl-6" : undefined}
+            className={
+              listPage || pathname === "/studio" ? "pl-5 sm:pl-6" : undefined
+            }
             title={
               creatingMember
                 ? t("studio.newClient")
@@ -322,23 +342,27 @@ export default function StudioScreen() {
             showProfile={!editing && !paymentPage && !listPage && !membersPage}
             actions={
               listPage && query.data?.manager ? (
-                <Button
-                  size="icon"
-                  variant="default"
-                  aria-label={t("studio.newClient")}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/studio/members/new",
-                      params: { org },
-                    })
+                <HeaderAccountActions
+                  action={
+                    <Button
+                      size="icon"
+                      variant="default"
+                      aria-label={t("studio.newClient")}
+                      onPress={() =>
+                        router.push({
+                          pathname: "/studio/members/new",
+                          params: { org },
+                        })
+                      }
+                    >
+                      <Plus
+                        size={18}
+                        color={palette[scheme].primaryForeground}
+                        aria-hidden
+                      />
+                    </Button>
                   }
-                >
-                  <Plus
-                    size={18}
-                    color={palette[scheme].primaryForeground}
-                    aria-hidden
-                  />
-                </Button>
+                />
               ) : viewingPayment &&
                 !editing &&
                 member &&
@@ -688,12 +712,36 @@ function Workspace({
     setWeekdays,
   } = planner;
   const [time, setTime] = useState("09:00");
+  const [weekStart, setWeekStart] = useState<string>();
+  const [day, setDay] = useState<string>();
+  const [previewId, setPreviewId] = useState<string>();
+  const [noteSessionId, setNoteSessionId] = useState<string>();
+  const [noteDraft, setNoteDraft] = useState("");
+  const { height } = useWindowDimensions();
+
+  useEffect(() => {
+    if (booking) return;
+    setClient(member?.id ?? "");
+    setPackageId("");
+    setColor(null);
+    setTime("09:00");
+    setMessage("");
+  }, [booking, member?.id]);
   const [packageId, setPackageId] = useState("");
   const [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
   const mail = useSendInviteEmail();
   const selected = studio.clients.find((c) => c.id === client);
   const packs = studio.packages.filter((p) => p.client === client);
+  const reminderPackage =
+    member &&
+    packs.reduce<(typeof packs)[number] | undefined>(
+      (latest, pack) =>
+        pack.paid <= today() && (!latest || pack.paid > latest.paid)
+          ? pack
+          : latest,
+      undefined,
+    );
   const field = (
     key: string,
     value: string,
@@ -726,7 +774,7 @@ function Workspace({
   );
   function choose(c?: Client) {
     setClient(c?.id ?? "");
-    setColor(c?.color ?? null);
+    setColor(c ? trainingColor(c.color) : null);
     setDates([]);
     setName(c?.name ?? "");
     setPhone(c?.phone ?? "");
@@ -990,20 +1038,147 @@ function Workspace({
       dotColor: colors.featureForeground,
     };
   }
-  const visibleSessions = new Map<string, typeof studio.sessions>();
-  if (tab === "calendar" && !booking) {
-    for (const session of studio.sessions) {
-      const day = dateOf(session.starts);
-      if (
-        session.status === "cancelled" ||
-        !day.startsWith(month) ||
-        (dates.length && !dates.includes(day))
-      )
-        continue;
-      const rows = visibleSessions.get(day) ?? [];
-      rows.push(session);
-      visibleSessions.set(day, rows);
-    }
+  const sessionsByDay = new Map<string, Session[]>();
+  for (const session of studio.sessions) {
+    if (session.status === "cancelled") continue;
+    const date = dateOf(session.starts);
+    const sessions = sessionsByDay.get(date) ?? [];
+    sessions.push(session);
+    sessionsByDay.set(date, sessions);
+  }
+  const preview = studio.sessions.find((session) => session.id === previewId);
+  const noteSession = studio.sessions.find(
+    (session) => session.id === noteSessionId,
+  );
+  const week = weekStart
+    ? Array.from({ length: 7 }, (_, index) => addDays(weekStart, index))
+    : [];
+  function moveDay(offset: number) {
+    if (!day || !weekStart) return;
+    const next = addDays(day, offset);
+    if (next < weekStart) setWeekStart(addDays(weekStart, -7));
+    if (next > addDays(weekStart, 6)) setWeekStart(addDays(weekStart, 7));
+    setDay(next);
+  }
+  const daySwipe = PanResponder.create({
+    onMoveShouldSetPanResponder: (_, gesture) =>
+      Math.abs(gesture.dx) > 16 &&
+      Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.5,
+    onPanResponderRelease: (_, gesture) => {
+      if (Math.abs(gesture.dx) > 35) moveDay(gesture.dx < 0 ? 1 : -1);
+    },
+  });
+  const sessionClient = (session: Session) =>
+    studio.clients.find(
+      (client) =>
+        client.id ===
+        (session.client ??
+          studio.packages.find((pack) => pack.id === session.package)?.client),
+    );
+  const attendeeName = (session: Session) =>
+    session.trial_name ?? sessionClient(session)?.name;
+
+  function openDay(date: string) {
+    setWeekStart(date);
+    setDay(date);
+  }
+
+  function renderSession(session: Session) {
+    const client = sessionClient(session);
+    const attendee = attendeeName(session);
+    if (!attendee) return null;
+    const booked = session.status === "booked" && !client?.archived;
+    const upcoming = booked && Date.parse(session.starts) > Date.now();
+    const args = {
+      client: client?.id ?? null,
+      package: session.package,
+      session: session.id,
+    };
+    return (
+      <View
+        key={session.id}
+        className="flex-row items-center gap-3 rounded-xl px-3 py-2"
+        style={{ backgroundColor: trainingColor(client?.color) }}
+      >
+        <UserAvatar
+          userId=""
+          path={client?.avatar_path ?? null}
+          name={attendee}
+          size={32}
+          presenceSize={0}
+        />
+        <View className="min-w-0 flex-1 gap-1">
+          <Text wrapLongWords className="font-semibold text-zinc-900">
+            {attendee}
+          </Text>
+          <Text className="text-zinc-800">
+            {clock(session.starts)} · {label(session.status)}
+            {session.trial_name ? ` · ${label("trialBadge")}` : ""}
+          </Text>
+          {!!session.note && (
+            <Text wrapLongWords className="text-zinc-900">
+              {session.note}
+            </Text>
+          )}
+        </View>
+        <DetailActionMenu
+          iconColor="#27272a"
+          actions={[
+            studio.manager &&
+              upcoming &&
+              !session.note?.trim() && {
+                label: label("addSessionNote"),
+                icon: Pencil,
+                disabled: busy,
+                onPress: () => {
+                  setPreviewId(undefined);
+                  setNoteDraft("");
+                  setNoteSessionId(session.id);
+                },
+              },
+            studio.manager &&
+              booked && {
+                label: label("move"),
+                icon: CalendarClock,
+                disabled: busy,
+                onPress: () => {
+                  setPreviewId(undefined);
+                  choose(client);
+                  setPackageId(session.package ?? "unpaid");
+                  setTrialName(session.trial_name ?? undefined);
+                  setBooking(true);
+                  setMoving(session.id);
+                  setDates([dateOf(session.starts)]);
+                  setTime(clock(session.starts));
+                  setEventNote(session.note ?? "");
+                },
+              },
+            studio.manager &&
+              booked && {
+                label: label("held"),
+                icon: CheckCheck,
+                disabled: busy,
+                onPress: () =>
+                  void run(session.package ? "held" : "standalone_held", args),
+              },
+            (studio.manager ? booked : upcoming) && {
+              label: label("cancel"),
+              icon: X,
+              danger: true,
+              disabled: busy,
+              confirm: label("confirmCancelSession"),
+              onPress: () =>
+                studio.manager
+                  ? void run(
+                      session.package ? "cancelled" : "standalone_cancelled",
+                      args,
+                    )
+                  : void cancelOwnSession(session.id),
+            },
+          ]}
+        />
+      </View>
+    );
   }
   const locale = i18n.language;
   return renderScreen(
@@ -1086,6 +1261,21 @@ function Workspace({
                     ),
                   !name.trim() || !phone.trim(),
                 )}
+            </Card>
+          )}
+          {member && !editing && reminderPackage && (
+            <Card>
+              <CardTitle divided>{label("renewalReminder")}</CardTitle>
+              <StudioDateField
+                label={label("renewalReminderDate")}
+                value={
+                  reminderPackage.owner_reminder_on ??
+                  nextMonth(reminderPackage.paid)
+                }
+                onChange={(date) =>
+                  void run("renewal_reminder", { id: reminderPackage.id, date })
+                }
+              />
             </Card>
           )}
           {member && !editing && (
@@ -1358,57 +1548,185 @@ function Workspace({
         ))}
       {tab === "calendar" && (
         <>
-          <View className="gap-2">
-            {booking && selected && (
-              <Text
-                wrapLongWords
-                accessibilityLiveRegion="polite"
-                className="text-right font-semibold"
-              >
-                {t("studio.chooseSessionFor", { name: selected.name })}
-              </Text>
-            )}
-            <Calendar
-              key={scheme + locale}
-              current={month + "-01"}
-              minDate={booking ? todayDate : undefined}
-              disableAllTouchEventsForDisabledDays={booking}
-              firstDay={1}
-              markedDates={marks}
-              theme={{
-                calendarBackground: colors.background,
-                dayTextColor: colors.foreground,
-                textDisabledColor: colors.mutedForeground,
-                monthTextColor: colors.foreground,
-                arrowColor: colors.primary,
-                selectedDayBackgroundColor: colors.primary,
-                selectedDayTextColor: colors.primaryForeground,
-                todayBackgroundColor: colors.feature,
-                todayTextColor: colors.featureForeground,
-                todayDotColor: colors.featureForeground,
-                dotColor: colors.primary,
-                selectedDotColor: colors.primaryForeground,
-              }}
-              onMonthChange={(d) => {
-                setMonth(d.dateString.slice(0, 7));
-                if (!booking) setDates([]);
-              }}
-              onDayPress={(d) => {
-                if (booking && d.dateString < today()) return;
-                if (recurring) {
-                  setStartDate(d.dateString);
-                  return;
+          {!booking && day ? (
+            <View className="gap-3">
+              <View className="flex-row items-center justify-between gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onPress={() => {
+                    setMonth(day.slice(0, 7));
+                    setDay(undefined);
+                  }}
+                >
+                  <ChevronLeft
+                    size={18}
+                    color={colors.foreground}
+                    aria-hidden
+                  />
+                  <Text>{label("wholeMonth")}</Text>
+                </Button>
+                <View className="flex-row">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={label("previousDay")}
+                    onPress={() => moveDay(-1)}
+                  >
+                    <ChevronLeft
+                      size={18}
+                      color={colors.foreground}
+                      aria-hidden
+                    />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={label("nextDay")}
+                    onPress={() => moveDay(1)}
+                  >
+                    <ChevronRight
+                      size={18}
+                      color={colors.foreground}
+                      aria-hidden
+                    />
+                  </Button>
+                </View>
+              </View>
+              <View className="flex-row gap-1">
+                {week.map((date) => (
+                  <Button
+                    key={date}
+                    size="sm"
+                    variant={day === date ? "default" : "outline"}
+                    className="flex-1 px-0"
+                    aria-label={formatStudioDate(date)}
+                    aria-pressed={day === date}
+                    onPress={() => setDay(date)}
+                  >
+                    <Text>{Number(date.slice(-2))}</Text>
+                  </Button>
+                ))}
+              </View>
+              <Text variant="label">{formatStudioDate(day)}</Text>
+            </View>
+          ) : (
+            <View className="gap-2">
+              {booking && selected && (
+                <Text
+                  wrapLongWords
+                  accessibilityLiveRegion="polite"
+                  className="text-right font-semibold"
+                >
+                  {t("studio.chooseSessionFor", { name: selected.name })}
+                </Text>
+              )}
+              <Calendar
+                key={scheme + locale + String(booking)}
+                current={month + "-01"}
+                minDate={booking ? todayDate : undefined}
+                disableAllTouchEventsForDisabledDays={booking}
+                firstDay={1}
+                markedDates={marks}
+                dayComponent={
+                  booking
+                    ? undefined
+                    : ({ date }) => {
+                        if (!date) return null;
+                        const day = date.dateString;
+                        const sessions = (sessionsByDay.get(day) ?? []).filter(
+                          (session) =>
+                            session.status === "booked" &&
+                            Date.parse(session.starts) > Date.now(),
+                        );
+                        return (
+                          <View
+                            className="w-full flex-1 gap-1 border border-border px-0.5 pb-1"
+                            style={{
+                              minHeight: Math.max(
+                                72,
+                                Math.floor((height - 245) / 6),
+                              ),
+                            }}
+                          >
+                            <Pressable
+                              className="absolute inset-0 items-center pt-1"
+                              role="button"
+                              aria-label={formatStudioDate(day)}
+                              onPress={() => openDay(day)}
+                            >
+                              <Text
+                                className={
+                                  day === todayDate ? "font-bold" : undefined
+                                }
+                              >
+                                {date.day}
+                              </Text>
+                            </Pressable>
+                            <View pointerEvents="none" className="h-7" />
+                            {sessions.map((session) => (
+                              <Pressable
+                                key={session.id}
+                                role="button"
+                                className="min-h-9 w-full justify-center rounded px-0.5"
+                                style={{
+                                  backgroundColor: trainingColor(
+                                    sessionClient(session)?.color,
+                                  ),
+                                }}
+                                aria-label={`${attendeeName(session)}, ${clock(session.starts)}`}
+                                onPress={() => setPreviewId(session.id)}
+                              >
+                                <Text
+                                  numberOfLines={1}
+                                  className="text-xs font-semibold text-zinc-900"
+                                >
+                                  {attendeeName(session)}
+                                </Text>
+                                <Text className="text-xs text-zinc-900">
+                                  {clock(session.starts)}
+                                </Text>
+                              </Pressable>
+                            ))}
+                          </View>
+                        );
+                      }
                 }
-                setDates((prev) => {
-                  if (!booking || moving || trial) return [d.dateString];
-                  if (prev.includes(d.dateString))
-                    return prev.filter((day) => day !== d.dateString);
-                  if (prev.length >= available) return prev;
-                  return [...prev, d.dateString];
-                });
-              }}
-            />
-          </View>
+                theme={{
+                  calendarBackground: colors.background,
+                  dayTextColor: colors.foreground,
+                  textDisabledColor: colors.mutedForeground,
+                  monthTextColor: colors.foreground,
+                  arrowColor: colors.primary,
+                  selectedDayBackgroundColor: colors.primary,
+                  selectedDayTextColor: colors.primaryForeground,
+                  todayBackgroundColor: colors.feature,
+                  todayTextColor: colors.featureForeground,
+                  todayDotColor: colors.featureForeground,
+                  dotColor: colors.primary,
+                  selectedDotColor: colors.primaryForeground,
+                }}
+                onMonthChange={(d) => {
+                  setMonth(d.dateString.slice(0, 7));
+                  if (!booking) setDates([]);
+                }}
+                onDayPress={(d) => {
+                  if (booking && d.dateString < today()) return;
+                  if (recurring) {
+                    setStartDate(d.dateString);
+                    return;
+                  }
+                  setDates((prev) => {
+                    if (!booking || moving || trial) return [d.dateString];
+                    if (prev.includes(d.dateString))
+                      return prev.filter((day) => day !== d.dateString);
+                    if (prev.length >= available) return prev;
+                    return [...prev, d.dateString];
+                  });
+                }}
+              />
+            </View>
+          )}
           {booking && studio.manager ? (
             <Card>
               <CardTitle divided className="text-xl">
@@ -1444,9 +1762,7 @@ function Workspace({
                             )}
                             <Text className="flex-1">
                               {color
-                                ? t("studio.colorNumber", {
-                                    number: memberColors.indexOf(color) + 1,
-                                  })
+                                ? label(color === mint ? "mint" : "tangerine")
                                 : label("chooseColor")}
                             </Text>
                             <ChevronDown size={18} color={colors.foreground} />
@@ -1455,14 +1771,14 @@ function Workspace({
                       >
                         {(close) => (
                           <View className="flex-row flex-wrap">
-                            {memberColors.map((swatch, index) => (
+                            {memberColors.map((swatch) => (
                               <Button
                                 key={swatch}
                                 size="icon"
                                 variant="ghost"
-                                aria-label={t("studio.colorNumber", {
-                                  number: index + 1,
-                                })}
+                                aria-label={label(
+                                  swatch === mint ? "mint" : "tangerine",
+                                )}
                                 accessibilityState={{
                                   selected: color === swatch,
                                 }}
@@ -1563,17 +1879,15 @@ function Workspace({
                 value={time}
                 onChange={setTime}
               />
-              {!trial && field("eventNote", eventNote, setEventNote, true)}
+              {field("eventNote", eventNote, setEventNote, true)}
             </Card>
           ) : (
             <>
-              {dates[0] && (
+              {day && (
                 <View className="flex-row flex-wrap gap-2">
-                  {button("wholeMonth", () => setDates([]))}
                   {studio.manager &&
-                    dates[0] >= todayDate &&
+                    day >= todayDate &&
                     button("planTrial", () => {
-                      const day = dates[0]!;
                       choose();
                       setTrialName("");
                       setMoving("");
@@ -1584,129 +1898,61 @@ function Workspace({
                     })}
                 </View>
               )}
-              {Array.from(visibleSessions, ([day, sessions]) => (
-                <Card key={day}>
-                  <CardTitle divided className="text-xl">
-                    {t("studio.sessionsOnDate", {
-                      date: formatStudioDate(day),
-                    })}
-                  </CardTitle>
-                  <CardRows>
-                    {sessions.map((session) => {
-                      const pack = studio.packages.find(
-                        ({ id }) => id === session.package,
-                      );
-                      const client = studio.clients.find(
-                        ({ id }) => id === (session.client ?? pack?.client),
-                      );
-                      const attendee = session.trial_name ?? client?.name;
-                      if (!attendee) return null;
-                      const booked =
-                        session.status === "booked" && !client?.archived;
-                      const canCancel =
-                        booked &&
-                        (studio.manager ||
-                          Date.parse(session.starts) > Date.now());
-                      const args = {
-                        client: client?.id ?? null,
-                        package: pack?.id ?? null,
-                        session: session.id,
-                      };
-                      return (
-                        <View
-                          key={session.id}
-                          className="flex-row items-center gap-3"
-                        >
-                          {client?.color && (
-                            <View
-                              className="h-8 w-2 rounded-full"
-                              style={{ backgroundColor: client.color }}
-                            />
-                          )}
-                          <UserAvatar
-                            userId=""
-                            path={client?.avatar_path ?? null}
-                            name={attendee}
-                            size={32}
-                            presenceSize={0}
-                          />
-                          <View className="min-w-0 flex-1 gap-1">
-                            <Text wrapLongWords className="font-semibold">
-                              {attendee}
-                            </Text>
-                            <Text variant="muted">
-                              {clock(session.starts)} · {label(session.status)}
-                            </Text>
-                            {session.note ? (
-                              <Text wrapLongWords>{session.note}</Text>
-                            ) : null}
-                          </View>
-                          {session.trial_name && (
-                            <View className="rounded-full bg-muted px-2 py-1">
-                              <Text variant="muted" className="text-xs">
-                                {label("trialBadge")}
-                              </Text>
-                            </View>
-                          )}
-                          <DetailActionMenu
-                            actions={[
-                              studio.manager &&
-                                booked && {
-                                  label: label("move"),
-                                  icon: CalendarClock,
-                                  disabled: busy,
-                                  onPress: () => {
-                                    choose(client);
-                                    setPackageId(pack?.id ?? "unpaid");
-                                    setTrialName(
-                                      session.trial_name ?? undefined,
-                                    );
-                                    setBooking(true);
-                                    setMoving(session.id);
-                                    setDates([day]);
-                                    setTime(clock(session.starts));
-                                    setEventNote(session.note ?? "");
-                                  },
-                                },
-                              studio.manager &&
-                                booked && {
-                                  label: label("held"),
-                                  icon: CheckCheck,
-                                  disabled: busy,
-                                  onPress: () =>
-                                    void run(
-                                      pack ? "held" : "standalone_held",
-                                      args,
-                                    ),
-                                },
-                              canCancel && {
-                                label: label("cancel"),
-                                icon: X,
-                                danger: true,
-                                disabled: busy,
-                                confirm: label("confirmCancelSession"),
-                                onPress: () => {
-                                  if (studio.manager)
-                                    void run(
-                                      pack
-                                        ? "cancelled"
-                                        : "standalone_cancelled",
-                                      args,
-                                    );
-                                  else void cancelOwnSession(session.id);
-                                },
-                              },
-                            ]}
-                          />
-                        </View>
-                      );
-                    })}
-                  </CardRows>
-                </Card>
-              ))}
+              {day && (
+                <View {...daySwipe.panHandlers} className="gap-4">
+                  {!sessionsByDay.get(day)?.length && (
+                    <Text variant="muted">{label("noSessionsOnDay")}</Text>
+                  )}
+                  {sessionsByDay.get(day)?.map(renderSession)}
+                </View>
+              )}
             </>
           )}
         </>
+      )}
+      {preview && (
+        <Dialog
+          title={label("trainingPreview")}
+          closeLabel={t("common:actions.close")}
+          onClose={() => setPreviewId(undefined)}
+          contentClassName="gap-4 p-4"
+        >
+          <ReadOnlyField
+            label={label("sessionDateTime")}
+            value={`${formatStudioDate(dateOf(preview.starts))} · ${clock(preview.starts)}`}
+          />
+          <ReadOnlyField
+            label={label("sessionDuration")}
+            value={t("studio.durationMinutes", { count: preview.minutes })}
+          />
+          {renderSession(preview)}
+        </Dialog>
+      )}
+      {noteSession && (
+        <Dialog
+          title={label("addSessionNote")}
+          closeLabel={t("common:actions.close")}
+          onClose={() => setNoteSessionId(undefined)}
+          contentClassName="p-4"
+          footer={
+            <Button
+              loading={busy}
+              disabled={!noteDraft.trim() || noteDraft.trim().length > 2000}
+              onPress={() =>
+                void run(
+                  "session_note",
+                  { session: noteSession.id, note: noteDraft },
+                  () => setNoteSessionId(undefined),
+                )
+              }
+            >
+              <Text>{label("save")}</Text>
+            </Button>
+          }
+        >
+          {field("eventNote", noteDraft, setNoteDraft, true)}
+          {!!message && <Text role="alert">{message}</Text>}
+        </Dialog>
       )}
       {confirmPayment && member && (
         <ConfirmDialog

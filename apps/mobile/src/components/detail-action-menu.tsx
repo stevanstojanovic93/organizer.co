@@ -16,7 +16,7 @@ type Action = {
   disabled?: boolean;
 };
 
-export function DetailActionMenu({ actions }: { actions: (Action | false)[] }) {
+export function DetailActionMenu({ actions, iconColor }: { actions: (Action | false)[]; iconColor?: string }) {
   const { t } = useTranslation('common');
   const { scheme } = useTheme();
   const [pending, setPending] = useState<Action>();
@@ -26,7 +26,7 @@ export function DetailActionMenu({ actions }: { actions: (Action | false)[] }) {
     <>
       <AnchoredMenu fitContent alignEnd renderTrigger={({ open, onPress }) => (
         <Button variant="ghost" size="icon" aria-label={t('moreActions')} aria-expanded={open} onPress={onPress}>
-          <Ellipsis size={18} color={palette[scheme].foreground} />
+          <Ellipsis size={18} color={iconColor ?? palette[scheme].foreground} />
         </Button>
       )}>
         {(close) => available.map((action) => (

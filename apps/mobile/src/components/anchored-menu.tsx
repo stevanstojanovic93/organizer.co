@@ -1,4 +1,4 @@
-import { useState, type ComponentRef, type ReactNode } from 'react';
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@organizer/ui';
@@ -16,8 +16,18 @@ export function AnchoredMenu({ renderTrigger, children, sectionTitle, menuWidth,
   const [trigger, setTrigger] = useState<ComponentRef<typeof View> | null>(null);
   const [anchor, setAnchor] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
+  const [overlay, setOverlay] = useState<{ x: number; y: number; width: number; height: number }>();
+  const overlayRef = useRef<ComponentRef<typeof View>>(null);
+  const closeMenu = () => {
+    setAnchor(null);
+    setOverlay(undefined);
+  };
+  const measureOverlay = () => {
+    overlayRef.current?.measureInWindow((x, y, width, height) => {
+      if (width > 0 && height > 0) setOverlay({ x, y, width, height });
+    });
+  };
   const insets = useSafeAreaInsets();
-  const closeMenu = () => setAnchor(null);
   const openMenu = () => {
     trigger?.measureInWindow((x, y, width, height) => {
       if (width > 0 && height > 0) setAnchor({ x, y, width, height });
@@ -25,14 +35,21 @@ export function AnchoredMenu({ renderTrigger, children, sectionTitle, menuWidth,
   };
 
   const menuGap = 6;
-  const anchorBottom = anchor ? anchor.y + anchor.height : 0;
-  const spaceAbove = (anchor?.y ?? 0) - insets.top - menuGap;
-  const spaceBelow = windowHeight - anchorBottom - insets.bottom - menuGap;
+  const panelAnchor = anchor && overlay && {
+    ...anchor,
+    x: anchor.x - overlay.x,
+    y: anchor.y - overlay.y,
+  };
+  const viewportWidth = overlay?.width ?? windowWidth;
+  const viewportHeight = overlay?.height ?? windowHeight;
+  const anchorBottom = panelAnchor ? panelAnchor.y + panelAnchor.height : 0;
+  const spaceAbove = (panelAnchor?.y ?? 0) - insets.top - menuGap;
+  const spaceBelow = viewportHeight - anchorBottom - insets.bottom - menuGap;
   const openAbove = spaceBelow < maxHeight && spaceAbove > spaceBelow;
 
   const panelWidth = menuWidth
-    ? Math.min(menuWidth, windowWidth - insets.left - insets.right - menuGap * 2)
-    : anchor?.width;
+    ? Math.min(menuWidth, viewportWidth - insets.left - insets.right - menuGap * 2)
+    : panelAnchor?.width;
 
   const items = anchor ? children(closeMenu) : null;
   const footer = anchor ? renderFooter?.(closeMenu) : null;
@@ -44,7 +61,7 @@ export function AnchoredMenu({ renderTrigger, children, sectionTitle, menuWidth,
       </View>
       {anchor ? (
         <Modal visible transparent statusBarTranslucent onRequestClose={closeMenu}>
-          <View className="flex-1" accessibilityViewIsModal>
+          <View ref={overlayRef} collapsable={false} onLayout={measureOverlay} className="flex-1" accessibilityViewIsModal>
             <Pressable
               accessible={false}
               importantForAccessibility="no"
@@ -52,24 +69,24 @@ export function AnchoredMenu({ renderTrigger, children, sectionTitle, menuWidth,
               className="absolute inset-0"
               onPress={closeMenu}
             />
-            <View
+            {panelAnchor ? <View
               className="absolute rounded-lg border border-foreground/25 bg-card shadow-xl"
               style={{
                 ...(fitContent && alignEnd
                   ? {
-                      right: Math.max(insets.right + menuGap, windowWidth - anchor.x - anchor.width),
-                      maxWidth: Math.max(0, Math.min(anchor.x + anchor.width, windowWidth - insets.right - menuGap) - insets.left - menuGap),
+                      right: Math.max(insets.right + menuGap, viewportWidth - panelAnchor.x - panelAnchor.width),
+                      maxWidth: Math.max(0, Math.min(panelAnchor.x + panelAnchor.width, viewportWidth - insets.right - menuGap) - insets.left - menuGap),
                     }
                   : {
                       left: menuWidth
-                        ? Math.max(insets.left + menuGap, anchor.x + anchor.width - (panelWidth ?? anchor.width))
-                        : anchor.x,
+                        ? Math.max(insets.left + menuGap, panelAnchor.x + panelAnchor.width - (panelWidth ?? panelAnchor.width))
+                        : panelAnchor.x,
                       width: fitContent ? undefined : panelWidth,
-                      maxWidth: fitContent ? windowWidth - anchor.x - insets.right - menuGap : undefined,
+                      maxWidth: fitContent ? viewportWidth - panelAnchor.x - insets.right - menuGap : undefined,
                     }),
                 maxHeight: Math.min(maxHeight, Math.max(0, openAbove ? spaceAbove : spaceBelow)),
                 ...(openAbove
-                  ? { bottom: windowHeight - anchor.y + menuGap }
+                  ? { bottom: viewportHeight - panelAnchor.y + menuGap }
                   : { top: anchorBottom + menuGap }),
               }}
             >
@@ -88,7 +105,7 @@ export function AnchoredMenu({ renderTrigger, children, sectionTitle, menuWidth,
                   {footer}
                 </View>
               ) : null}
-            </View>
+            </View> : null}
           </View>
         </Modal>
       ) : null}

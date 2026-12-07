@@ -17,6 +17,7 @@
     "@organizer/i18n": "workspace:*",
     "@organizer/schemas": "workspace:*",
     "@organizer/ui": "workspace:*",
+    "@react-native-community/datetimepicker": "9.2.1",
     "@sentry/react-native": "~8.28.0",
     "@supabase/supabase-js": "^2.119.2",
     "@tanstack/react-query": "^5.108.2",

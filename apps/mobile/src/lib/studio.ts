@@ -24,6 +24,7 @@ export interface StudioPackage {
   price: number;
   paid: string;
   expires: string;
+  owner_reminder_on?: string | null;
 }
 export interface Session {
   id: string;
