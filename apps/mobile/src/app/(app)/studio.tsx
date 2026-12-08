@@ -17,7 +17,7 @@ import {
   Pencil,
   Plus,
   Trash2,
-  Users,
+  UserRoundPlus,
   X,
 } from "lucide-react-native";
 import { BottomNav } from "@/components/bottom-nav";
@@ -394,7 +394,7 @@ export default function StudioScreen() {
                         }}
                       >
                         {!planner.moving && planner.trialName === undefined ? (
-                          <Users
+                          <UserRoundPlus
                             size={18}
                             color={palette[scheme].primaryForeground}
                             aria-hidden
@@ -1834,8 +1834,9 @@ function Workspace({
                           addDays(day, daysToNextMonday).slice(0, 7) > month;
                         const sessions = (sessionsByDay.get(day) ?? []).filter(
                           (session) =>
-                            session.status === "booked" &&
-                            Date.parse(session.starts) > now,
+                            session.status === "held" ||
+                            (session.status === "booked" &&
+                              Date.parse(session.starts) > now),
                         );
                         const chipCount = Math.max(
                           0,
