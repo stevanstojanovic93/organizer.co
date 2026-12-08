@@ -97,12 +97,18 @@ Roles inside a tribe or an activity apply on top of the org role:
 - The person becomes a **member** with status `active` straight away, or
 - status `pending` if the org has `require_member_approval` turned on. A pending person gains access to the organization once a moderator approves them. Rejecting deletes the membership.
 
-**Invitation.** An admin or owner invites an email address with a role (member, moderator, admin or guest; never owner):
+### Organization invitations
 
-1. Create a single-use link from **Profile → Administration → Invitations**. Copy the link or choose **Email the invitation**. The server stores the token hash and expires the link after seven days. Pending invitations can be revoked.
-2. The invitee signs in with that same email and accepts.
-3. A new membership becomes active with the invited role. An existing membership is activated with its existing role.
-4. Wrong email, expired or already-used link → "invitation is invalid or expired" or "sent to another email address".
+Owners can open **Organization → Members → +** to invite a member. The filled plus button opens the **Invitation** bottom sheet. Enter an email address and select **Send**. Successful delivery closes the sheet and shows a confirmation toast. A delivery error stays in the sheet so the owner can retry. Owners and admins can also invite people through **Profile → Administration → Invitations**, where they can select the role.
+
+| Recipient | Delivery and acceptance |
+| --- | --- |
+| Confirmed Organizer account | The invitation appears in the recipient’s Inbox. Registered devices with push enabled can also receive “Pozvani ste u organizaciju {name}”. Opening either notification displays a confirmation dialog. Accepting makes the organization available in the organization switcher. |
+| New email address | Supabase prepares an unconfirmed account and sends an email with the subject “Pozivnica”. The message names the inviter and organization and uses the inviter’s language for its body and button. Selecting **Prihvati pozivnicu** (English **Accept invitation**) confirms the email, signs the recipient in and accepts the invitation in the same flow. |
+
+Invitations expire after seven days, can be revoked while pending and can be accepted once by the matching email address. A new membership receives the invited role. Reactivating an existing membership preserves its role. Other active memberships remain available in the switcher.
+
+The delivery function checks the sender’s access to the invitation, then calls the service-only `notify_existing_invitee` RPC. Retrying delivery of the same token reuses the existing Inbox notification while it is present. The email callback and the confirmation dialog both use `accept_invitation` to activate membership. [Delivery function](../supabase/functions/send-invite/index.ts) · [Email callback](../apps/mobile/src/app/auth-callback.tsx) · [Database tests](../supabase/tests/032_organization_invitation_delivery.test.sql)
 
 **No organization.** Signed-in users without an active organization land on Groups. Users with no memberships can create an organization from Groups or Settings. Creating an organization makes them its owner on the Free plan, and they can then create groups. Organization names are reserved across the platform after normalizing case and whitespace.
 
@@ -209,6 +215,7 @@ Hosts are notified when someone joins or requests a spot. A new request after a 
 | --- | --- |
 | New chat message in a group or activity | Sender, conversation, full message text, and attachment name when present |
 | Request to join a group or activity | Group or activity name and requester |
+| Organization invitation for a confirmed account | Organization name and a link to the acceptance dialog |
 | New member joins a group or new participant joins an activity | Group or activity name and new member or participant |
 | Group join request accepted or declined | Group name and decision |
 | Activity join request accepted or declined | Activity title and decision |
@@ -420,7 +427,7 @@ The database also supports editing your own food orders, editing organization se
 
 Follow the [README’s local setup](../README.md#local-development). The seed creates demo sign-in accounts. Create an organization as one demo user, then invite the others to assign the roles you need. Local sign-in emails arrive in Mailpit at `http://localhost:54324`.
 
-1. As owner, invite a member and a moderator. In separate sessions, sign in with the matching emails and accept the invitations. Confirm the organization role on Profile.
+1. As owner, use **Members → +** to invite a confirmed account in another organization. Check the success toast, open the notification as the recipient, accept and switch between both organizations. Repeat with a fresh email address. Open the invitation from Mailpit in a signed-out browser and verify the inviter, organization, button, resulting session and active membership.
 2. Create an open group and an approval-required group. As the member, join the first and request the second. As leader, accept the request and open group chat from both sessions.
 3. Publish an activity with room for the host and one participant. Join with a second user, waitlist a third, and have the second leave. Check that the third is promoted and can enter the chat.
 4. Publish a private activity with one invitee. Check visibility with another colleague, then have the invitee invite them. Check the newly invited colleague’s Inbox.
