@@ -147,6 +147,10 @@
     "title": "Podsetnik za trening",
     "body": "Imate zakazan trening kod {subject_name}."
   },
+  "studio_repeat_schedule": {
+    "title": "Ponovi raspored treninga",
+    "body": "Ponovo zakazati treninge za {client_name} po istom rasporedu?"
+  },
   "studio_renewal": {
     "title": "SLAWKA",
     "body": "Vreme je za obnovu paketa za {client_name}."
