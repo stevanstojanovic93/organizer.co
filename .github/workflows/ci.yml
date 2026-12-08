@@ -96,14 +96,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Fail on high or critical advisories
         run: pnpm audit --audit-level high --prod
-      - uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           languages: javascript-typescript
       # The scan always runs. Results are uploaded to GitHub code scanning only when it is
       # enabled for the repo (private repos need GitHub Code Security); set the repository
       # variable CODE_SCANNING_ENABLED=true once it is. Until then the SARIF is kept as a
       # build artifact and the job fails on any error-level finding.
-      - uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           upload: ${{ vars.CODE_SCANNING_ENABLED == 'true' && 'always' || 'never' }}
           output: codeql-results
