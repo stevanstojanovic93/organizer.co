@@ -1316,6 +1316,10 @@ export type Database = {
         Args: { p_tribe: string; p_users: string[] };
         Returns: number;
       };
+      answer_studio_repeat_offer: {
+        Args: { p_accept: boolean; p_org: string; p_package: string; p_record_payment?: boolean };
+        Returns: boolean;
+      };
       archive_tribe: {
         Args: { p_reason?: string; p_tribe: string };
         Returns: undefined;
@@ -1366,6 +1370,7 @@ export type Database = {
       };
       delete_message: { Args: { p_message: string }; Returns: undefined };
       delete_organization: { Args: { p_org: string }; Returns: undefined };
+      delete_studio_payment: { Args: { p_org: string; p_payment: string }; Returns: undefined };
       dismiss_conversation: { Args: { p_conversation: string; p_through: string | null }; Returns: undefined };
       edit_studio_session_note: {
         Args: { p_expected_note: string; p_note: string; p_org: string; p_session: string };
@@ -1426,6 +1431,14 @@ export type Database = {
       };
       leave_activity: { Args: { p_activity: string }; Returns: undefined };
       leave_tribe: { Args: { p_tribe: string }; Returns: undefined };
+      list_studio_repeat_offers: {
+        Args: { p_org: string };
+        Returns: { client_name: string; credits: number; package_id: string }[];
+      };
+      mark_studio_sessions_paid: {
+        Args: { p_client: string; p_credits: number; p_org: string; p_sessions: string[] };
+        Returns: string;
+      };
       open_organization_chat: { Args: { p_org: string }; Returns: undefined };
       organization_action: {
         Args: {
