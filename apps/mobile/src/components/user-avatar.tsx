@@ -10,6 +10,11 @@ import { useTheme } from '@/providers/theme-provider';
 
 export const headerAvatarSize = 44;
 
+export function avatarInitials(name?: string) {
+  return name?.trim().split(/\s+/).slice(0, 2)
+    .map((part) => Array.from(part)[0] ?? '').join('').toLocaleUpperCase();
+}
+
 export function UserAvatar({ userId, path, size, label, name, fallback, presenceSize = 5, cornerRadius = size / 2 }: {
   userId: string;
   path: string | null;
@@ -26,8 +31,7 @@ export function UserAvatar({ userId, path, size, label, name, fallback, presence
   const { data: url } = useAvatarUrl(path);
   const [failedUrl, setFailedUrl] = useState<string>();
 
-  const initials = name?.trim().split(/\s+/).slice(0, 2)
-    .map((part) => Array.from(part)[0] ?? '').join('').toLocaleUpperCase();
+  const initials = avatarInitials(name);
   const dotInset = Math.round(cornerRadius * (1 - Math.SQRT1_2) - presenceSize / 2);
 
   return (

@@ -1,8 +1,10 @@
+import { CancelButton } from '@/components/cancel-button';
+import { DetailActionMenu } from '@/components/detail-action-menu';
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
-import { Link, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Check, Ellipsis, LogOut, MessageCircle, Pencil, Trash2 } from 'lucide-react-native';
+import { Check, Ellipsis, LogOut, MessageCircle, Plus, Pencil, Trash2 } from 'lucide-react-native';
 
 import { Badge, Button, Card, CardRows, CardTitle, Input, palette, Text } from '@organizer/ui';
 import { AnchoredMenu } from '@/components/anchored-menu';
@@ -13,7 +15,8 @@ import { ConfirmButton, ConfirmDialog } from '@/components/confirm-button';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SubHeader } from '@/components/main-screen';
 import { MemberSelectionMenu } from '@/components/member-selection-menu';
-import { ReportForm, ReportablePerson } from '@/components/report-form';
+import { PersonRow } from '@/components/person-row';
+import { ReportForm } from '@/components/report-form';
 import { Screen } from '@/components/screen';
 import { CoverImage } from '@/components/cover-image';
 import { SubjectThumbnail } from '@/components/subject-thumbnail';
@@ -51,11 +54,9 @@ export default function TribeScreen() {
   const archive = useArchiveTribe(id);
   const update = useUpdateTribe(id);
   const report = useReport();
-  const userReport = useReport();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const [editing, setEditing] = useState(false);
   const [message, setMessage] = useState('');
-  const [reportingUserId, setReportingUserId] = useState<string | null>(null);
 
   if (query.isLoading) return <LoadingScreen />;
   const data = query.data;
@@ -86,72 +87,33 @@ export default function TribeScreen() {
 
   const renderScreen = (form?: ReactNode, saveAction?: ReactNode, formFeedback?: ReactNode) => (
     <Screen
+      refreshing={!editing && (query.isRefetching || (isMember && !!orgId && feed.isRefetching))}
+      onRefresh={editing ? undefined : () => {
+        void query.refetch();
+        if (isMember && orgId) void feed.refetch();
+      }}
       header={
         <SubHeader
           title={editing ? t('tribes:edit') : tribe.name}
           titleAccessory={editing ? undefined : <SubjectThumbnail kind="tribe" />}
+          actions={!editing && <DetailActionMenu actions={[
+            isLeader && { label: t('common:actions.edit'), icon: Pencil, onPress: () => { setEditing(true); scrollRef.current?.scrollTo({ y: 0, animated: false }); } },
+            canPost && { label: t('common:actions.addActivity'), icon: Plus, onPress: () => router.push({ pathname: '/(app)/activities/new', params: { tribeId: tribe.id } }) },
+            canLeave && { label: t('common:actions.leave'), icon: LogOut, rotate: true, danger: true, confirm: t('tribes:confirmLeave'), disabled: leave.isPending, onPress: () => leave.mutate(undefined) },
+            canDelete && { label: t('tribes:delete'), icon: Trash2, danger: true, confirm: t('common:confirmDelete'), disabled: archive.isPending, onPress: () => archive.mutate(undefined, { onSuccess: () => router.replace('/tribes') }) },
+          ]} />}
           fallback="/tribes"
           showProfile={false}
         />
       }
-      className={canPost && !editing ? 'pb-16' : undefined}
+      floatingAction={!editing && canChat && <FloatingAction icon={MessageCircle} label={t('activities:chat')}
+        href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'tribe', id: tribe.id } }} />}
       scrollRef={scrollRef}
       footer={editing ? (
         <BottomActionBar center={saveAction} feedback={formFeedback} />
-      ) : isLeader || canChat || canDelete || canLeave ? (
-        <View className="relative z-10 shrink-0">
-          {canPost ? (
-            <FloatingAction href={{ pathname: '/(app)/activities/new', params: { tribeId: tribe.id } }}
-              label={t('common:actions.addActivity')} />
-          ) : null}
-          <BottomActionBar
-            center={canChat ? (
-              <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'tribe', id: tribe.id } }} asChild>
-                <Button size="icon" className="rounded-full" aria-label={t('activities:chat')}>
-                  <MessageCircle size={18} color={palette[scheme].primaryForeground} />
-                </Button>
-              </Link>
-            ) : null}
-            leading={
-              <>
-                {canDelete ? (
-                  <ConfirmButton
-                    triggerIconLabel={t('tribes:delete')}
-                    loading={archive.isPending}
-                    onConfirm={() => archive.mutate(undefined, { onSuccess: () => router.replace('/tribes') })}
-                  >
-                    <Trash2 size={18} color={palette[scheme].destructive} />
-                  </ConfirmButton>
-                ) : null}
-                {canLeave ? (
-                  <ConfirmButton triggerIconLabel={t('common:actions.leave')} onConfirm={() => leave.mutate(undefined)} loading={leave.isPending}>
-                    <LogOut size={18} color={palette[scheme].destructive} style={{ transform: [{ rotate: '180deg' }] }} />
-                  </ConfirmButton>
-                ) : null}
-              </>
-            }
-            feedback={actionError ? (
-              <Text role="alert" className="text-destructive">{t(errorMessageKey(actionError))}</Text>
-            ) : null}
-          >
-            {isLeader ? (
-              <Button
-                variant="outline"
-                className="border-foreground/35"
-                size="icon"
-                aria-label={t('common:actions.edit')}
-                onPress={() => {
-                  setEditing(true);
-                  scrollRef.current?.scrollTo({ y: 0, animated: false });
-                }}
-              >
-                <Pencil size={18} color={palette[scheme].foreground} />
-              </Button>
-            ) : null}
-          </BottomActionBar>
-        </View>
       ) : undefined}
     >
+      {actionError ? <Text role="alert" className="text-destructive">{t(errorMessageKey(actionError))}</Text> : null}
       {form ?? (
         <Card className="gap-4">
           <CoverImage cover={tribe.cover_path} className="aspect-[2.4] rounded-2xl" />
@@ -199,9 +161,7 @@ export default function TribeScreen() {
           {me.status === 'requested' ? (
             <View className="gap-2">
               <Text>{t('tribes:requested')}</Text>
-              <Button variant="outline" onPress={() => leave.mutate(undefined)} loading={leave.isPending}>
-                <Text>{t('common:actions.cancel')}</Text>
-              </Button>
+              <CancelButton onPress={() => leave.mutate(undefined)} loading={leave.isPending} />
             </View>
           ) : null}
           {error ? (
@@ -214,25 +174,7 @@ export default function TribeScreen() {
 
       {(isLeader || isMod) && requests.length ? <Requests tribeId={tribe.id} requests={requests} /> : null}
 
-      {orgId || isMember ? (
-        <Members
-          data={data}
-          members={active}
-          reportPerson={orgId ? {
-            currentUserId: me.userId,
-            selectedUserId: reportingUserId,
-            onSelect: (userId) => {
-              userReport.reset();
-              setReportingUserId(userId);
-            },
-            onCancel: () => setReportingUserId(null),
-            onSubmit: (userId, reason) => userReport.mutate({ orgId, subjectType: 'user', subjectId: userId, reason }),
-            loading: userReport.isPending,
-            error: userReport.error,
-            done: userReport.isSuccess,
-          } : undefined}
-        />
-      ) : null}
+      {orgId || isMember ? <Members data={data} members={active} /> : null}
 
       {(isLeader || isMod) && orgId ? <AddMembers data={data} orgId={orgId} /> : null}
 
@@ -327,11 +269,9 @@ const VISIBLE_MEMBER_ROWS = 7;
 function Members({
   data,
   members,
-  reportPerson,
 }: {
   data: TribeDetail;
   members: TribeMember[];
-  reportPerson?: Omit<Parameters<typeof ReportablePerson>[0], 'userId' | 'displayName'>;
 }) {
   const { t } = useTranslation(['tribes', 'errors']);
   const setRole = useSetTribeRole(data.tribe.id);
@@ -369,20 +309,20 @@ function Members({
                 } : undefined}
               >
                 <View className="flex-row items-center gap-2">
-                  <ReportablePerson
+                  <PersonRow
                     userId={m.userId}
                     displayName={m.displayName}
                     avatarPath={m.avatarPath}
-                    {...reportPerson}
-                    nameAccessory={m.role !== 'member' ? (
+                    nameAccessory={(
                       <Badge variant="secondary" className="self-center">
                         <Text>{t(`tribes:roles.${m.role}`)}</Text>
                       </Badge>
-                    ) : null}
+                    )}
                   />
                   {canManage ? (
                     <AnchoredMenu
-                      menuWidth={240}
+                      fitContent
+                      alignEnd
                       renderTrigger={({ open, onPress }) => (
                         <Button
                           size="icon"
@@ -412,20 +352,20 @@ function Members({
                       )}
                     >
                       {(closeMenu) => isLeader ? (
-                        <View className="gap-1">
-                          <Button variant="ghost" className="justify-start" onPress={() => {
+                        <CardRows className="gap-0">
+                          <Button variant="ghost" className="justify-start rounded-none" onPress={() => {
                             closeMenu();
                             setRole.mutate({ userId: m.userId, role: m.role === 'moderator' ? 'member' : 'moderator' });
                           }}>
                             <Text>{m.role === 'moderator' ? t('tribes:makeMember') : t('tribes:makeModerator')}</Text>
                           </Button>
-                          <Button variant="ghost" className="justify-start" onPress={() => {
+                          <Button variant="ghost" className="justify-start rounded-none" onPress={() => {
                             closeMenu();
                             setConfirmation({ variant: 'outline', onConfirm: () => transfer.mutate(m.userId) });
                           }}>
                             <Text>{t('tribes:makeLeader')}</Text>
                           </Button>
-                        </View>
+                        </CardRows>
                       ) : null}
                     </AnchoredMenu>
                   ) : null}

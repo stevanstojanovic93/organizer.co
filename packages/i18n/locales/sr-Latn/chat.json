@@ -1,6 +1,7 @@
 {
   "dismissKeyboard": "Sakrij tastaturu",
   "list": {
+    "direct": "Privatni razgovor",
     "select": "Izaberi čet",
     "empty": "Kada se pridružiš grupi ili aktivnosti, njen razgovor će se pojaviti ovde.",
     "noMessages": "Još nema poruka",
@@ -28,6 +29,7 @@
   "attachDocument": "Dodaj dokument",
   "removeAttachment": "Ukloni prilog",
   "downloadAttachment": "Preuzmi {name}",
+  "retrySend": "Pokušaj ponovo da pošalješ",
   "sendingAttachment": "Šalje se…",
   "attachmentError": "Dodavanje priloga nije uspelo. Izaberi fotografiju ili PDF, Word ili tekstualni fajl do 5 MB.",
   "send": "Pošalji",

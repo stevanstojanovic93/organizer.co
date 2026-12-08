@@ -4,7 +4,8 @@ import { Redirect, router, Stack, usePathname } from 'expo-router';
 import { LoadingScreen } from '@/components/loading-screen';
 import { Onboarding } from '@/components/onboarding';
 import { PushProvider } from '@/components/push-settings';
-import { useMemberships } from '@/lib/org';
+import { useStudio } from "@/lib/studio";
+import { useMyOrg, useMemberships } from '@/lib/org';
 import { useNotificationsRealtime } from '@/lib/notifications';
 import { useSuperowner } from '@/lib/platform';
 import { PresenceProvider } from '@/providers/presence-provider';
@@ -36,6 +37,9 @@ export default function AppLayout() {
 function SignedIn({ pathname, switched }: { pathname: string; switched: boolean }) {
   useNotificationsRealtime();
   const memberships = useMemberships();
+  const current = useMyOrg();
+  const studio = useStudio(current.data?.role === 'owner' ? current.data.id : undefined);
+  const studioRoute = pathname === '/' || /^\/(activities|tribes)(\/|$)/.test(pathname);
   const hasActiveOrg = memberships.data?.some((m) => m.status === 'active');
   const activityDetail = /^\/activities\/[0-9a-f-]{36}$/i.test(pathname);
   const superowner = useSuperowner(!hasActiveOrg && activityDetail);
@@ -54,6 +58,8 @@ function SignedIn({ pathname, switched }: { pathname: string; switched: boolean 
 
   if (memberships.isLoading || (!hasActiveOrg && activityDetail && superowner.isLoading)) return <LoadingScreen />;
   if (!restoringProfile && !hasActiveOrg && pathname === '/') return <Redirect href="/(app)/tribes" />;
+  if (studioRoute && studio.isLoading) return <LoadingScreen />;
+  if (!restoringProfile && studioRoute && studio.data?.manager) return <Redirect href="/studio" />;
   const isStandaloneRoute =
     (activityDetail && superowner.data === true) ||
     pathname === '/tribes' ||

@@ -39,7 +39,12 @@
   },
   "privateDetailsHint": "Only people who are going can see this.",
   "waitlisted": "You're on the waitlist. We'll let you know if a spot frees up.",
+  "acceptInvite": "Accept",
+  "declineInvite": "Decline",
+  "inviteDeclined": "Invitation declined.",
+  "requestToJoin": "Ask to join",
   "requestSent": "Request sent. The host will decide.",
+  "confirmLeave": "Leave this activity?",
   "confirmedBanner": "It's on: {going} of {max} going",
   "cancelConfirm": "Cancel this activity? Everyone going will be notified.",
   "schedule": {
@@ -47,6 +52,12 @@
     "active": "Active"
   },
   "create": {
+    "notifyAudience": "Who to notify",
+    "notifyNobody": "Nobody",
+    "notifyOffice": "Office · {name}",
+    "notifyTeam": "Team · {name}",
+    "notifyOrganization": "Notify the organization",
+    "notifyOrganizationHint": "Send a push to organization members who have notifications enabled. A recurring series sends one notification.",
     "optionalEnd": "Ends (optional)",
     "endHint": "Leave this blank to keep the activity until someone deletes it.",
     "endBeforeStart": "The end time must be at or after the start.",
@@ -95,6 +106,7 @@
     "invited": "Invited",
     "accept": "Accept",
     "decline": "Decline",
+    "participant": "Participant",
     "participantsTitle": "Participants",
     "revokeInvite": "Revoke invitation for {name}",
     "confirmRevokeInvite": "Revoke the invitation for {name}?",
@@ -117,6 +129,7 @@
     "private": "Private"
   },
   "feed": {
+    "joined": "Activities I joined",
     "imGoing": "I'm going",
     "later": "Later",
     "noDate": "No fixed time",
@@ -128,6 +141,7 @@
     "saved": "Changes saved",
     "delete": "Delete activity",
     "coHosts": "Organizer team",
+    "coHost": "Co-organizer",
     "mainOrganizer": "Lead organizer",
     "addCoHost": "Add organizers",
     "removeCoHost": "Remove {name} from the organizer team"
@@ -161,8 +175,6 @@
     "weekly": "Weekly",
     "monthly": "Monthly",
     "weekdays": "Selected days",
-    "count": "Number of occurrences, including the first",
-    "invalidCount": "Enter a number from 2 to {max}.",
     "startRequired": "Choose a date and time for the first occurrence.",
     "invalidWeekdays": "Select days of the week, including the day of the first occurrence.",
     "days": {

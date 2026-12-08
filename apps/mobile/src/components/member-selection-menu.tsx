@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown } from 'lucide-react-native';
 
-import { Button, cn, palette, Text } from '@organizer/ui';
+import { Button, palette, Text } from '@organizer/ui';
 import { AnchoredMenu } from '@/components/anchored-menu';
 import { MemberPicker } from '@/components/member-picker';
 import { useOffices } from '@/lib/admin';
@@ -36,7 +36,7 @@ export function MemberSelectionMenu({ orgId, label, submitLabel, triggerClassNam
       <AnchoredMenu
         maxHeight={400}
         renderTrigger={({ open, onPress }) => (
-          <Button variant="outline" className={cn('justify-between', triggerClassName)} aria-expanded={open} disabled={pending} onPress={onPress}>
+          <Button variant="outline" className={triggerClassName} contentClassName="flex-1 justify-between" aria-expanded={open} disabled={pending} onPress={onPress}>
             <Text>{label}</Text>
             <ChevronDown size={18} color={palette[scheme].foreground} />
           </Button>

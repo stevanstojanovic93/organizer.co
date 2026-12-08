@@ -14,9 +14,10 @@ export function NavigationCard({ children }: { children: ReactNode }) {
   );
 }
 
-export function NavigationRow({ href, icon: Icon, label, push }: {
+export function NavigationRow({ href, icon: Icon, leading, label, push }: {
   href: Href;
-  icon: LucideIcon;
+  icon?: LucideIcon;
+  leading?: ReactNode;
   label: string;
   push?: boolean;
 }) {
@@ -25,10 +26,10 @@ export function NavigationRow({ href, icon: Icon, label, push }: {
 
   return (
     <Link href={href} push={push} asChild>
-      <Button role="link" variant="ghost" className="h-auto min-h-touch justify-start gap-3 rounded-2xl p-2">
-        <View className="h-9 w-9 items-center justify-center rounded-xl bg-feature" aria-hidden>
+      <Button role="link" variant="ghost" className="h-auto min-h-touch self-stretch rounded-2xl p-2" contentClassName="flex-1 gap-3">
+        {leading ?? (Icon ? <View className="h-9 w-9 items-center justify-center rounded-xl bg-feature" aria-hidden>
           <Icon size={18} color={colors.featureForeground} />
-        </View>
+        </View> : null)}
         <Text wrapLongWords className="min-w-0 flex-1">{label}</Text>
         <ChevronRight size={18} color={colors.mutedForeground} aria-hidden />
       </Button>

@@ -1,4 +1,6 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { randomUUID } from '@/lib/random-uuid';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { coverPath, type CoverInput } from '@/lib/cover-images';
 
@@ -123,13 +125,15 @@ export interface FeedItem {
   myStatus: ParticipationStatus | null;
   isHost: boolean;
   tribeId: string | null;
+  groupName?: string;
   coverPath: string | null;
 }
 
 export type ActivitySection = 'happeningNow' | 'today' | 'thisWeek' | 'later' | 'noDate';
+export type FeedFilter = ActivitySection | 'created' | `org:${string}`;
 
 /** Upcoming and ongoing activities the user can see (RLS decides visibility). */
-export function useFeed(orgId: string | undefined, options?: DirectoryQuery & { filter: ActivitySection | 'all' }) {
+export function useFeed(orgId: string | undefined, options?: DirectoryQuery & { filters: FeedFilter[]; organizationIds: string[] }) {
   const { session } = useAuth();
   const me = session?.user.id;
   const query = useInfiniteQuery({
@@ -139,12 +143,15 @@ export function useFeed(orgId: string | undefined, options?: DirectoryQuery & { 
     queryFn: async ({ pageParam, signal }): Promise<{ items: FeedItem[]; next?: { offset: number; snapshot: string } }> => {
       const { offset } = pageParam;
       const snapshot = pageParam.snapshot || new Date().toISOString();
+      const filters = options?.filters ?? [];
+      const scope = options && filters.length ? options.organizationIds : [orgId!];
+      if (!scope.length) return { items: [] };
       const request = supabase
         .from('activities')
         .select(
-          'id, title, status, visibility, starts_at, ends_at, location, max_participants, host_id, tribe_id, cover_path, type:activity_types (key, ui_schema, organization_id), participations (user_id, status)',
+          'id, title, status, visibility, starts_at, ends_at, location, max_participants, host_id, tribe_id, cover_path, tribes(name), organizations(name), type:activity_types (key, ui_schema, organization_id), participations (user_id, status)',
         )
-        .eq('organization_id', orgId!)
+        .in('organization_id', scope)
         .in('status', ['draft', 'published', 'confirmed', 'full'])
         .is('deleted_at', null)
         .or(`status.neq.draft,host_id.eq.${me}`)
@@ -157,13 +164,21 @@ export function useFeed(orgId: string | undefined, options?: DirectoryQuery & { 
         endOfToday.setHours(23, 59, 59, 999);
         const week = new Date(Date.parse(snapshot) + 7 * 24 * 3600_000).toISOString();
 
-        switch (options.filter) {
-          case 'happeningNow': request.lte('starts_at', snapshot); break;
-          case 'today': request.gt('starts_at', snapshot).lte('starts_at', endOfToday.toISOString()); break;
-          case 'thisWeek': request.gt('starts_at', endOfToday.toISOString()).lte('starts_at', week); break;
-          case 'later': request.gt('starts_at', week); break;
-          case 'noDate': request.is('starts_at', null); break;
-        }
+        const ranges: Record<ActivitySection | 'created', string> = {
+          created: `host_id.eq.${me}`,
+          happeningNow: `starts_at.lte.${snapshot}`,
+          today: `and(starts_at.gt.${snapshot},starts_at.lte.${endOfToday.toISOString()})`,
+          thisWeek: `and(starts_at.gt.${endOfToday.toISOString()},starts_at.lte.${week})`,
+          later: `starts_at.gt.${week}`,
+          noDate: 'starts_at.is.null',
+        };
+        const clauses = filters.flatMap((filter) => {
+          if (filter in ranges) return [ranges[filter as keyof typeof ranges]];
+          const id = filter.slice(4);
+          return scope.includes(id) ? [`organization_id.eq.${id}`] : [];
+        });
+        if (filters.length && !clauses.length) return { items: [] };
+        if (clauses.length) request.or(clauses.join(','));
         if (options.search) request.ilike('title', containsPattern(options.search));
         request.range(offset, offset + directoryList.pageSize);
       }
@@ -186,6 +201,7 @@ export function useFeed(orgId: string | undefined, options?: DirectoryQuery & { 
           myStatus: a.participations.find((p) => p.user_id === me)?.status ?? null,
           isHost: a.host_id === me,
           tribeId: a.tribe_id,
+          groupName: a.tribes?.name ?? a.organizations?.name,
           coverPath: a.cover_path,
         }));
       return { items, next: hasMore ? { offset: offset + directoryList.pageSize, snapshot } : undefined };
@@ -221,7 +237,23 @@ export interface ActivityDetail {
     isHost: boolean;
     isMainHost: boolean;
     isInvited: boolean;
+    invitationAccepted: boolean | null;
   };
+}
+
+export function useActivityParticipationRealtime(id: string | undefined) {
+  const qc = useQueryClient();
+  useFocusEffect(useCallback(() => {
+    if (!id) return;
+    const refresh = () => { void qc.invalidateQueries({ queryKey: ['activity', id] }); };
+    const channel = supabase
+      .channel(`activity-participations:${id}:${randomUUID()}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'participations', filter: `activity_id=eq.${id}` }, refresh)
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') refresh();
+      });
+    return () => { void supabase.removeChannel(channel); };
+  }, [id, qc]));
 }
 
 export function useActivity(id: string | undefined) {
@@ -242,7 +274,7 @@ export function useActivity(id: string | undefined) {
       const [hosts, participations, invites, orders, privateDetails] = await Promise.all([
         supabase.from('activity_hosts').select('user_id, role').eq('activity_id', id!),
         supabase.from('participations').select('user_id, status, created_at').eq('activity_id', id!).order('created_at'),
-        supabase.from('activity_invites').select('user_id, invited_by').eq('activity_id', id!),
+        supabase.from('activity_invites').select('user_id, invited_by, accepted').eq('activity_id', id!),
         supabase.from('activity_orders').select('*').eq('activity_id', id!).order('created_at'),
         supabase.from('activity_private_details').select('details').eq('activity_id', id!).maybeSingle(),
       ]);
@@ -262,6 +294,7 @@ export function useActivity(id: string | undefined) {
       const { type, ...row } = activity;
       const myParticipation = participations.data?.find((p) => p.user_id === me);
       const myHost = hosts.data?.find((h) => h.user_id === me);
+      const myInvite = invites.data?.find((i) => i.user_id === me);
 
       return {
         activity: row,
@@ -278,7 +311,8 @@ export function useActivity(id: string | undefined) {
           status: myParticipation?.status ?? null,
           isHost: !!myHost,
           isMainHost: myHost?.role === 'host',
-          isInvited: !!invites.data?.some((i) => i.user_id === me),
+          isInvited: !!myInvite && myInvite.accepted !== false,
+          invitationAccepted: myInvite?.accepted ?? null,
         },
       };
     },
@@ -308,6 +342,9 @@ export interface NewActivity {
   details: Record<string, Json>;
   privateDetails: Record<string, Json>;
   invitees: string[];
+  notifyOrganization?: boolean;
+  notifyOfficeId?: string;
+  notifyTeamId?: string;
   tribeId?: string | null;
   cover: CoverInput;
   occurrences: Date[];
@@ -329,6 +366,9 @@ export function useCreateActivity() {
           title: input.title.trim(),
           description: input.description?.trim() || null,
           visibility: input.visibility,
+          notify_office_id: input.notifyOfficeId,
+          notify_team_id: input.notifyTeamId,
+          notify_organization: input.notifyOrganization ?? false,
           starts_at: input.startsAt?.toISOString() ?? null,
           ends_at: input.endsAt?.toISOString() ?? null,
           location: input.location,
@@ -370,6 +410,12 @@ async function check<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<T>
 export function useJoinActivity(activityId: string) {
   return useActivityMutation(activityId, (note: string | undefined) =>
     check(supabase.rpc('join_activity', { p_activity: activityId, p_note: note })),
+  );
+}
+
+export function useRespondToActivityInvite(activityId: string) {
+  return useActivityMutation(activityId, (accept: boolean) =>
+    check(supabase.rpc('respond_to_activity_invite', { p_activity: activityId, p_accept: accept })),
   );
 }
 

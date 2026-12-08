@@ -39,7 +39,12 @@
   },
   "privateDetailsHint": "Ovo vide samo oni koji dolaze.",
   "waitlisted": "Na listi čekanja ste. Javićemo vam kada se oslobodi mesto.",
+  "acceptInvite": "Prihvati",
+  "declineInvite": "Odbij",
+  "inviteDeclined": "Poziv je odbijen.",
+  "requestToJoin": "Zatraži pristup",
   "requestSent": "Zahtev je poslat. Domaćin odlučuje.",
+  "confirmLeave": "Želiš li da napustiš ovu aktivnost?",
   "confirmedBanner": "Igra se: dolazi {going} od {max}",
   "cancelConfirm": "Otkazati ovu aktivnost? Svi koji dolaze biće obavešteni.",
   "schedule": {
@@ -47,6 +52,12 @@
     "active": "Aktivna"
   },
   "create": {
+    "notifyAudience": "Koga obavestiti",
+    "notifyNobody": "Nikoga",
+    "notifyOffice": "Kancelarija · {name}",
+    "notifyTeam": "Tim · {name}",
+    "notifyOrganization": "Obavesti organizaciju",
+    "notifyOrganizationHint": "Pošalji push članovima organizacije koji imaju uključena obaveštenja. Za seriju se šalje jedno obaveštenje.",
     "optionalEnd": "Završava se (opciono)",
     "endHint": "Ako ostaviš ovo polje prazno, aktivnost ostaje dok je neko ručno ne obriše.",
     "endBeforeStart": "Vreme završetka mora biti isto kao vreme početka ili kasnije.",
@@ -95,6 +106,7 @@
     "invited": "Pozvani",
     "accept": "Prihvati",
     "decline": "Odbij",
+    "participant": "Učesnik",
     "participantsTitle": "Učesnici",
     "revokeInvite": "Povuci poziv za {name}",
     "confirmRevokeInvite": "Želiš li da povučeš poziv za {name}?",
@@ -117,6 +129,7 @@
     "private": "Privatno"
   },
   "feed": {
+    "joined": "Aktivnosti kojima sam se pridružio/la",
     "imGoing": "Dolazim",
     "later": "Kasnije",
     "noDate": "Bez tačnog vremena",
@@ -128,6 +141,7 @@
     "saved": "Izmene sačuvane",
     "delete": "Obriši aktivnost",
     "coHosts": "Tim organizatora",
+    "coHost": "Suorganizator",
     "mainOrganizer": "Glavni organizator",
     "addCoHost": "Dodaj organizatore",
     "removeCoHost": "Ukloni osobu {name} iz tima organizatora"
@@ -161,8 +175,6 @@
     "weekly": "Nedeljno",
     "monthly": "Mesečno",
     "weekdays": "Izabranim danima",
-    "count": "Broj termina, uključujući prvi",
-    "invalidCount": "Unesi broj od 2 do {max}.",
     "startRequired": "Izaberi datum i vreme prvog termina.",
     "invalidWeekdays": "Izaberi dane u nedelji, uključujući dan prvog termina.",
     "days": {

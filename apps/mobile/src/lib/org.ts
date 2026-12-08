@@ -109,22 +109,31 @@ export function useOrgMembers(orgId: string | undefined) {
     queryKey: ['org-members', orgId],
     enabled: !!orgId,
     queryFn: async (): Promise<Member[]> => {
-      const { data: members, error } = await supabase
-        .from('organization_members')
-        .select('user_id, department, office_id')
-        .eq('organization_id', orgId!)
-        .eq('status', 'active');
-      if (error) throw error;
-      const profiles = await profileSummaries(members.map((m) => m.user_id));
-      return members
-        .map((m) => ({
-          userId: m.user_id,
-          department: m.department,
-          officeId: m.office_id,
-          displayName: profiles.get(m.user_id)?.display_name ?? '?',
-          avatarPath: profiles.get(m.user_id)?.avatar_path ?? null,
-        }))
-        .sort((a, b) => a.displayName.localeCompare(b.displayName));
+      const roster: Member[] = [];
+      const pageSize = 200;
+      for (let offset = 0; ; offset += pageSize) {
+        const { data: members, error } = await supabase
+          .from('organization_members')
+          .select('user_id, department, office_id')
+          .eq('organization_id', orgId!)
+          .eq('status', 'active')
+          .order('user_id')
+          .range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        const profiles = await profileSummaries(members.map((m) => m.user_id));
+        for (const member of members) {
+          const profile = profiles.get(member.user_id);
+          roster.push({
+            userId: member.user_id,
+            department: member.department,
+            officeId: member.office_id,
+            displayName: profile?.display_name ?? '?',
+            avatarPath: profile?.avatar_path ?? null,
+          });
+        }
+        if (members.length < pageSize) break;
+      }
+      return roster.sort((a, b) => a.displayName.localeCompare(b.displayName));
     },
   });
 }

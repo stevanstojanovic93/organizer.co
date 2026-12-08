@@ -1,8 +1,11 @@
+import { CancelButton } from '@/components/cancel-button';
+import { FloatingAction } from '@/components/floating-action';
+import { DetailActionMenu } from '@/components/detail-action-menu';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Check, LogOut, MessageCircle, Pencil, Trash2 } from 'lucide-react-native';
+import { Check, ChevronDown, LogOut, MessageCircle, Pencil, Trash2 } from 'lucide-react-native';
 import { Badge, Button, Card, CardRows, Input, palette, Text } from '@organizer/ui';
 import { BottomActionBar } from '@/components/bottom-action-bar';
 import { ConfirmButton } from '@/components/confirm-button';
@@ -180,6 +183,11 @@ export default function OrganizationDetail() {
         <SubHeader
           title={org?.name ?? t('common:nav.organizations')}
           titleAccessory={org ? <SubjectThumbnail kind="organization" /> : undefined}
+          actions={member && <DetailActionMenu actions={[
+            owner && { label: t('common:orgs.edit'), icon: Pencil, onPress: () => open('edit') },
+            { label: t('common:actions.leave'), icon: LogOut, rotate: true, danger: true, onPress: () => open(owner && !candidates.some((person) => person.role === 'owner') ? 'transfer' : 'leave') },
+            owner && { label: t('common:orgs.delete'), icon: Trash2, danger: true, onPress: () => open('transfer') },
+          ]} />}
           fallback="/organizations"
           showProfile={false}
         />
@@ -189,29 +197,8 @@ export default function OrganizationDetail() {
         void organizations.refetch();
         if (member) { void members.refetch(); void groups.refetch(); }
       }}
-      footer={member ? (
-        <View className="relative z-10 shrink-0">
-          <BottomActionBar center={
-            <Button variant="default" size="icon" className="rounded-full" aria-label={t('common:orgs.chat')}
-              loading={chatBusy} onPress={() => void openChat()}>
-              {!chatBusy ? <MessageCircle size={18} color={palette[scheme].primaryForeground} /> : null}
-            </Button>
-          } leading={<View className="flex-row flex-wrap gap-2">
-            <Button variant="destructiveOutline" size="icon" aria-label={t('common:orgs.leave')} onPress={() => open(owner && !candidates.some((person) => person.role === 'owner') ? 'transfer' : 'leave')}>
-              <LogOut size={18} color={palette[scheme].destructive} style={{ transform: [{ rotate: '180deg' }] }} />
-            </Button>
-            {owner ? <Button variant="destructiveOutline" size="icon" aria-label={t('common:orgs.delete')} onPress={() => open('transfer')}>
-              <Trash2 size={18} color={palette[scheme].destructive} />
-            </Button> : null}
-          </View>}>
-            {owner ? (
-              <Button variant="outline" size="icon" className="border-foreground/35" aria-label={t('common:orgs.edit')} onPress={() => open('edit')}>
-                <Pencil size={18} color={palette[scheme].foreground} />
-              </Button>
-            ) : null}
-          </BottomActionBar>
-        </View>
-      ) : undefined}
+      floatingAction={member && <FloatingAction icon={MessageCircle} label={t('common:orgs.chat')}
+        loading={chatBusy} onPress={() => void openChat()} />}
     >
       {!org ? <Card><Text role="alert">{organizations.error ? t(errorMessageKey(organizations.error)) : t('common:orgs.unavailable')}</Text></Card> : <>
         <Card>
@@ -259,17 +246,25 @@ export default function OrganizationDetail() {
         {member ? <>
           <Card>
             <Text variant="h3">{t('common:orgs.members')}</Text>
-            {active.map((person) => (
-              <View key={person.userId} className="flex-row flex-wrap items-center gap-2 border-t border-border pt-3">
-                <UserAvatar path={person.avatarPath} userId={person.userId} name={person.displayName} size={36} presenceSize={8} />
-                <Text className="min-w-24 flex-1" wrapLongWords>{person.displayName}</Text>
-                {owner && person.role !== 'owner' ? <View className="ml-auto w-32">
-                  <ChoiceDropdown size="sm" triggerClassName="py-1" label={t('common:orgs.changeRole')} value={person.role} required
-                    options={editableRoles.map((role) => ({ value: role, label: t(`settings:profile.roles.${role}`) }))}
-                    onChange={(role) => { if (role && role !== person.role) setRole.mutate({ userId: person.userId, role: role as OrgRole }); }} />
-                </View> : <Text variant="muted" className="ml-auto">{t(`settings:profile.roles.${person.role}`)}</Text>}
-              </View>
-            ))}
+            {active.map((person) => {
+              const role = t(`settings:profile.roles.${person.role}`);
+              const roleChip = <Badge variant="secondary" className="self-center"><Text>{role}</Text></Badge>;
+              return (
+                <View key={person.userId} className="flex-row flex-wrap items-center gap-2 border-t border-border pt-3">
+                  <UserAvatar path={person.avatarPath} userId={person.userId} name={person.displayName} size={36} presenceSize={8} />
+                  <Text className="min-w-24 flex-1" wrapLongWords>{person.displayName}</Text>
+                  {owner && person.role !== 'owner' ? (
+                    <View className="ml-auto">
+                      <ChoiceDropdown size="sm" triggerClassName="border-transparent bg-transparent px-0"
+                        label={t('common:orgs.changeRole')} value={person.role} required
+                        triggerIcon={<>{roleChip}<ChevronDown size={16} color={palette[scheme].foreground} /></>}
+                        options={editableRoles.map((role) => ({ value: role, label: t(`settings:profile.roles.${role}`) }))}
+                        onChange={(role) => { if (role && role !== person.role) setRole.mutate({ userId: person.userId, role: role as OrgRole }); }} />
+                    </View>
+                  ) : roleChip}
+                </View>
+              );
+            })}
             {canApprove ? members.data?.filter((person) => person.status === 'pending').map((person) => (
               <View key={person.userId} className="flex-row flex-wrap items-center gap-2 border-t border-border pt-3">
                 <UserAvatar path={person.avatarPath} userId={person.userId} name={person.displayName} size={32} presenceSize={8} />
@@ -295,7 +290,7 @@ export default function OrganizationDetail() {
           onClose={() => { if (!action.isPending) setDialog(undefined); }}
           contentClassName="gap-3 p-4"
           footer={<>
-            <Button variant="outline" disabled={action.isPending} onPress={() => setDialog(undefined)}><Text>{t('common:actions.cancel')}</Text></Button>
+            <CancelButton disabled={action.isPending} onPress={() => setDialog(undefined)} />
             <Button variant="destructiveOutline" disabled={!candidates.some((person) => person.userId === successor)}
               loading={action.isPending} onPress={() => void submit()}><Text>{t('common:actions.confirm')}</Text></Button>
           </>}

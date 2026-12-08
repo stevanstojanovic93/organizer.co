@@ -14,9 +14,12 @@
             <td align="left" style="padding:28px 24px;">
               <p style="margin:0 0 24px;font-size:18px;line-height:24px;font-weight:bold;">organizer.co</p>
               <h1 style="margin:0 0 12px;font-size:28px;line-height:34px;">Sign in to organizer.co</h1>
+              {{/* App-requested sign-ins use PKCE. Server-issued invitations use implicit links. */}}
+              {{ if eq (printf "%.5s" .TokenHash) "pkce_" }}
               <p style="margin:0 0 12px;font-size:16px;line-height:25px;">Enter this one-time code in the Organizer app or the browser where you started signing in.</p>
               <p style="margin:0 0 24px;padding:14px 18px;background-color:#E8DFD0;color:#2B2D2F;font:700 26px/34px monospace;letter-spacing:3px;">{{ .Token }}</p>
               <p style="margin:0 0 12px;font-size:16px;line-height:25px;">If you started in a browser, you can also use the link below.</p>
+              {{ end }}
             <table role="presentation" cellspacing="0" cellpadding="0" border="0">
               <tr>
                 <td bgcolor="#2B2D2F" style="border-radius:8px;">

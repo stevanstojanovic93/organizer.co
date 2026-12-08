@@ -27,12 +27,17 @@ export function isPushEndpoint(endpoint: string) {
 export function webPushPath(type: string, payload: Record<string, unknown>) {
   const uuid = (value: unknown): value is string =>
     typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
-  if (type === 'chat_message' && uuid(payload.subject_id) && (payload.kind === 'activity' || payload.kind === 'tribe' || payload.kind === 'organization')) {
+  if (type === 'chat_message' && uuid(payload.subject_id) && (payload.kind === 'activity' || payload.kind === 'tribe' || payload.kind === 'organization' || payload.kind === 'studio_direct')) {
     return `/chat/${payload.kind}/${payload.subject_id}`;
   }
   if ((type === 'activity_reported' || type === 'tribe_reported' || type === 'organization_reported') && uuid(payload.organization_id)) {
     return `/moderation?organizationId=${payload.organization_id}`;
   }
+  if (type === 'studio_training_booked') return '/';
+  if (type === 'studio_repeat_schedule' && uuid(payload.studio_org) && uuid(payload.repeat_package)) {
+    return `/studio?org=${payload.studio_org}&repeatPackage=${payload.repeat_package}`;
+  }
+  if (uuid(payload.studio_org)) return `/studio?org=${payload.studio_org}`;
   if (uuid(payload.activity_id)) return `/activities/${payload.activity_id}`;
   if (uuid(payload.tribe_id)) return `/tribes/${payload.tribe_id}`;
   if (uuid(payload.organization_id)) return `/organizations/${payload.organization_id}`;

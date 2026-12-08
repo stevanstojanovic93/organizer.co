@@ -1,13 +1,19 @@
 import { useState } from 'react';
+import { useStudio, type Studio } from '@/lib/studio';
+import { supabase } from '@/lib/supabase';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import * as Linking from 'expo-linking';
 import { useTranslation } from 'react-i18next';
 
-import { Building2, ClipboardList, CreditCard, Ellipsis, Globe, LayoutGrid, MailPlus, Trash2, Users } from 'lucide-react-native';
+import { Building2, ClipboardList, CreditCard, Ellipsis, Globe, LayoutGrid, MailPlus, Settings, Trash2, Users } from 'lucide-react-native';
 
 import { Badge, Button, Card, CardRows, CardTitle, Input, palette, Text } from '@organizer/ui';
 import { AnchoredMenu } from '@/components/anchored-menu';
+import { CoverPicker } from '@/components/cover-image';
+import { coverPath, type CoverInput } from '@/lib/cover-images';
+import { useOrganizations } from '@/lib/organizations';
 import { ChoiceDropdown } from '@/components/choice-dropdown';
 import { ConfirmButton, ConfirmDialog } from '@/components/confirm-button';
 import { NavigationCard, NavigationRow } from '@/components/navigation-card';
@@ -52,8 +58,80 @@ const sectionIcons = {
   types: LayoutGrid,
   plan: CreditCard,
   audit: ClipboardList,
+  studio: Settings,
 };
 const sections = Object.keys(sectionIcons) as (keyof typeof sectionIcons)[];
+
+function StudioSettings({ orgId, studio }: {
+  orgId: string;
+  studio: Studio;
+}) {
+  const { t } = useTranslation('settings');
+  const { session } = useAuth();
+  const queryClient = useQueryClient();
+  const organizations = useOrganizations();
+  const organization = organizations.data?.find(({ id }) => id === orgId);
+  const [draft, setDraft] = useState<CoverInput>();
+  const image = draft === undefined ? organization?.logo_path ?? null : draft;
+  const [capacity, setCapacity] = useState(String(studio.capacity));
+  const [reminder, setReminder] = useState(studio.reminder_minutes ?? 30);
+  const [discount, setDiscount] = useState(studio.discount);
+  const save = useMutation({
+    mutationFn: async () => {
+      if (!session) throw new Error('Studio settings unavailable');
+      const imageChanged = draft !== undefined && draft !== organization?.logo_path;
+      const logo = imageChanged ? await coverPath(draft, session.user.id) : undefined;
+      if (logo !== undefined) setDraft(logo);
+      const { error } = await supabase.rpc('save_studio_settings', {
+        p_org: orgId,
+        p_args: { capacity: Number(capacity), discount, reminder_minutes: reminder, ...(logo !== undefined ? { logo_path: logo } : {}) },
+      });
+      if (error) throw error;
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries();
+      setDraft(undefined);
+    },
+  });
+  const validCapacity = /^\d+$/.test(capacity) && Number(capacity) >= 1 && Number(capacity) <= 100;
+
+  return (
+    <Card>
+      <CardTitle divided>{t('studio.settings')}</CardTitle>
+      <View className="gap-2">
+        <Text variant="label">{t('studio.image')}</Text>
+        {organizations.isPending ? <LoadingScreen /> : organization ? (
+          <CoverPicker value={image} disabled={save.isPending} onChange={(value) => {
+            setDraft(value);
+            save.reset();
+          }} />
+        ) : <Text role="alert" className="text-destructive">{t('studio.failed')}</Text>}
+      </View>
+      <View className="gap-2">
+        <Text variant="label">{t('studio.capacity')}</Text>
+        <Input aria-label={t('studio.capacity')} editable={!save.isPending} keyboardType="number-pad" value={capacity}
+          onChangeText={(value) => { setCapacity(value); save.reset(); }} />
+      </View>
+      <View className="gap-2">
+        <Text variant="label">{t('studio.discount')}</Text>
+        <ChoiceDropdown required label={t('studio.discount')} value={discount}
+          options={[0, 10, 15].map((value) => ({ value, label: `${value}%` }))}
+          onChange={(value) => { setDiscount(value ?? 0); save.reset(); }} />
+      </View>
+      <View className="gap-2">
+        <Text variant="label">{t('studio.reminderLead')}</Text>
+        <ChoiceDropdown required label={t('studio.reminderLead')} value={reminder}
+          options={[5, 10, 15, 30, 60, 120].map(value => ({ value, label: `${value} min` }))}
+          onChange={value => { setReminder(value ?? 30); save.reset(); }} />
+      </View>
+      {save.isError ? <Text role="alert" className="text-destructive">{t('studio.failed')}</Text> : null}
+      {save.isSuccess ? <Text role="status">{t('studio.saved')}</Text> : null}
+      <Button className="bg-white" disabled={!validCapacity || !session} loading={save.isPending} onPress={() => save.mutate()}>
+        <Text className="text-black">{t('studio.save')}</Text>
+      </Button>
+    </Card>
+  );
+}
 
 function ErrorText({ error }: { error: unknown }) {
   const { t } = useTranslation(['errors']);
@@ -71,6 +149,8 @@ export default function Admin() {
   const section = sections.find((item) => item === sectionParam);
   const org = useMyOrg();
   const superowner = useSuperowner();
+  const studio = useStudio(!organizationId && org.data?.role === 'owner' ? org.data.id : undefined);
+  const canManageStudio = studio.data?.manager === true;
 
   if (org.isLoading || (organizationId && superowner.isLoading)) return <LoadingScreen />;
   const platformAccess = !!organizationId && superowner.data === true;
@@ -79,12 +159,15 @@ export default function Admin() {
   if (!orgId || (organizationId ? !platformAccess : !orgAdmin)) return <Redirect href="/(app)/profile" />;
   const isOwner = platformAccess || org.data?.role === 'owner';
 
+  if (section === 'studio' && studio.isLoading) return <LoadingScreen />;
+  if (section === 'studio' && !canManageStudio) return <Redirect href="/(app)/admin" />;
+
   return (
     <Screen
       key={section ?? 'overview'}
       header={
         <SubHeader
-          title={section ? t(`settings:admin.sections.${section}`) : t('settings:admin.title')}
+          title={section ? t(section === 'studio' ? 'settings:studio.settings' : `settings:admin.sections.${section}`) : t('settings:admin.title')}
           fallback={section
             ? { pathname: '/(app)/admin', params: { organizationId } }
             : platformAccess ? '/platform' : '/profile'}
@@ -93,16 +176,19 @@ export default function Admin() {
     >
       {!section ? (
         <NavigationCard>
-          {sections.filter((item) => item !== 'plan').map((item) => (
+          {sections.filter((item) => item !== 'plan' && (item !== 'studio' || canManageStudio)).map((item) => (
             <NavigationRow
               key={item}
               push
               href={{ pathname: '/(app)/admin', params: { organizationId, section: item } }}
               icon={sectionIcons[item]}
-              label={t(`settings:admin.sections.${item}`)}
+              label={t(item === 'studio' ? 'settings:studio.settings' : `settings:admin.sections.${item}`)}
             />
           ))}
         </NavigationCard>
+      ) : null}
+      {section === 'studio' && studio.data ? (
+        <StudioSettings key={orgId} orgId={orgId} studio={studio.data} />
       ) : null}
       {section === 'members' ? <Members orgId={orgId} isOwner={isOwner} /> : null}
       {section === 'invites' ? <Invites orgId={orgId} isOwner={isOwner} /> : null}
@@ -158,7 +244,8 @@ function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
               {canManage(m) ? (
                 <AnchoredMenu
                   sectionTitle={t('settings:admin.changeRole')}
-                  menuWidth={260}
+                  fitContent
+                  alignEnd
                   maxHeight={400}
                   renderTrigger={({ open, onPress }) => (
                     <Button
@@ -203,21 +290,23 @@ function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
                 >
                   {(closeMenu) => (
                     <View role="radiogroup" aria-label={t('settings:admin.changeRole')}>
-                      {roleOptions(isOwner, t).map(({ value, label }) => (
-                        <Button
-                          key={value}
-                          role="radio"
-                          aria-checked={value === m.role}
-                          variant={value === m.role ? 'secondary' : 'ghost'}
-                          className="justify-start"
-                          onPress={() => {
-                            closeMenu();
-                            if (value !== m.role) setRole.mutate({ userId: m.userId, role: value });
-                          }}
-                        >
-                          <Text>{label}</Text>
-                        </Button>
-                      ))}
+                      <CardRows className="gap-0">
+                        {roleOptions(isOwner, t).map(({ value, label }) => (
+                          <Button
+                            key={value}
+                            role="radio"
+                            aria-checked={value === m.role}
+                            variant={value === m.role ? 'secondary' : 'ghost'}
+                            className="justify-start rounded-none"
+                            onPress={() => {
+                              closeMenu();
+                              if (value !== m.role) setRole.mutate({ userId: m.userId, role: value });
+                            }}
+                          >
+                            <Text>{label}</Text>
+                          </Button>
+                        ))}
+                      </CardRows>
                     </View>
                   )}
                 </AnchoredMenu>

@@ -15,11 +15,13 @@ export default function NewTribe() {
   const { t } = useTranslation(['tribes']);
   const { scheme } = useTheme();
   const org = useMyOrg();
-  const { organizationId } = useLocalSearchParams<{ organizationId?: string }>();
-  const create = useCreateTribe(organizationId ?? org.data?.id);
+  const { organizationId: requestedOrgId } = useLocalSearchParams<{ organizationId?: string }>();
+  const organizationId = requestedOrgId ?? org.data?.id;
+  const create = useCreateTribe(organizationId);
 
   return (
     <TribeForm
+      organizationId={organizationId}
       submitLabel={t('tribes:createButton')}
       submitIcon={<Plus size={18} color={palette[scheme].primaryForeground} />}
       loading={create.isPending}

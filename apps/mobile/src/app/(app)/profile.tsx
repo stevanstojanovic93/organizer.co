@@ -1,14 +1,15 @@
+import { useStudio } from '@/lib/studio';
 import { SubjectThumbnail } from '@/components/subject-thumbnail';
 import { useOrganizations } from '@/lib/organizations';
 import { headerAvatarSize, UserAvatar } from '@/components/user-avatar';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { useTranslation } from 'react-i18next';
-import { Camera, Check, Plus, Settings, Shield, Trash2, Wrench } from 'lucide-react-native';
+import { Camera, Check, CreditCard, Plus, Settings, Shield, Trash2, Wrench } from 'lucide-react-native';
 
-import { Button, Card, Input, palette, Text } from '@organizer/ui';
+import { Button, Card, CardRows, Input, palette, Text } from '@organizer/ui';
 import { NavigationCard, NavigationRow } from '@/components/navigation-card';
 import { AnchoredMenu } from '@/components/anchored-menu';
 import { ChoiceDropdown } from '@/components/choice-dropdown';
@@ -27,9 +28,11 @@ import { useTheme } from '@/providers/theme-provider';
 
 export default function Profile() {
   const { t } = useTranslation(['settings', 'common', 'errors']);
-  const [adding, setAdding] = useState(false);
+  const { oauthError } = useLocalSearchParams<{ oauthError?: string }>();
+  const [adding, setAdding] = useState(oauthError === '1');
   const org = useMyOrg();
   const profile = useMyProfile(org.data?.id);
+  const studio = useStudio(org.data?.id);
   const memberships = useMemberships();
   const switchOrg = useSwitchOrg();
   const superowner = useSuperowner();
@@ -60,6 +63,7 @@ export default function Profile() {
       <ProfileForm
         key={profile.dataUpdatedAt}
         orgId={org.data?.id}
+        hideOffice={studio.isLoading || !!studio.data}
         displayName={profile.data.profile?.display_name ?? ''}
         department={profile.data.membership?.department ?? ''}
         officeId={profile.data.membership?.office_id ?? null}
@@ -85,6 +89,9 @@ export default function Profile() {
         <NavigationRow href="/(app)/settings" icon={Settings} label={t('settings:profile.settings')} />
         {superowner.data ? <NavigationRow href="/(app)/platform" icon={Shield} label={t('settings:platform.title')} /> : null}
         {isModerator ? <NavigationRow href="/(app)/moderation" icon={Shield} label={t('settings:profile.moderation')} /> : null}
+        {studio.data && !studio.data.manager ? (
+          <NavigationRow href={{ pathname: '/studio', params: { section: 'members' } }} icon={CreditCard} label={t('settings:studio.paymentHistory')} />
+        ) : null}
         {isAdmin ? <NavigationRow href="/(app)/admin" icon={Wrench} label={t('settings:profile.admin')} /> : null}
       </NavigationCard>
     </MainScreen>
@@ -153,20 +160,22 @@ function Accounts({ email, name, avatarPath, onAdd }: {
       )}
     >
       {(closeMenu) => (
-        <View className="gap-1 pt-2">
-          <View className="min-h-11 flex-row items-center gap-2 rounded-md bg-accent px-3 py-2">
-            <View className="min-w-0 flex-1">
-              <Text wrapLongWords className="font-semibold">{email}</Text>
-              <Text variant="muted">{t('currentAccount')}</Text>
+        <View>
+          <CardRows className="gap-0">
+            <View className="min-h-11 flex-row items-center gap-2 bg-accent px-3 py-2">
+              <View className="min-w-0 flex-1">
+                <Text wrapLongWords className="font-semibold">{email}</Text>
+                <Text variant="muted">{t('currentAccount')}</Text>
+              </View>
+              <Check size={18} color={palette[scheme].foreground} />
             </View>
-            <Check size={18} color={palette[scheme].foreground} />
-          </View>
-          {accounts.filter(({ id }) => id !== session?.user.id).map(({ id, email: accountEmail }) => (
-            <Button key={id} variant="ghost" className="h-auto justify-start px-3 py-2" disabled={!!switching}
-              loading={switching === id} onPress={() => void select(id, closeMenu)}>
-              <Text wrapLongWords className="min-w-0 flex-1">{accountEmail}</Text>
-            </Button>
-          ))}
+            {accounts.filter(({ id }) => id !== session?.user.id).map(({ id, email: accountEmail }) => (
+              <Button key={id} variant="ghost" className="h-auto justify-start rounded-none px-3 py-2" disabled={!!switching}
+                loading={switching === id} onPress={() => void select(id, closeMenu)}>
+                <Text wrapLongWords className="min-w-0 flex-1">{accountEmail}</Text>
+              </Button>
+            ))}
+          </CardRows>
           {error ? <Text role="alert" className="px-3 text-destructive">{t('accountError')}</Text> : null}
         </View>
       )}
@@ -265,10 +274,11 @@ function ProfileForm(props: {
   displayName: string;
   department: string;
   officeId: string | null;
+  hideOffice: boolean;
   organization?: { name: string; role: string };
 }) {
   const { t } = useTranslation(['settings', 'common', 'errors']);
-  const offices = useOffices(props.orgId);
+  const offices = useOffices(props.hideOffice ? undefined : props.orgId);
   const update = useUpdateProfile(props.orgId);
   const [displayName, setDisplayName] = useState(props.displayName);
   const [occupation, setOccupation] = useState(props.department);
@@ -278,7 +288,7 @@ function ProfileForm(props: {
   const officeOptions = offices.data ?? [];
 
   return (
-    <Card className="gap-4">
+    <Card>
       <View className="gap-3 sm:flex-row">
         <View className="min-w-0 gap-2 sm:flex-1">
           <Text variant="label">{t('settings:profile.displayName')}</Text>
@@ -289,27 +299,29 @@ function ProfileForm(props: {
           <Input value={occupation} onChangeText={setOccupation} maxLength={80} aria-label={t('settings:profile.occupation')} />
         </View>
       </View>
-      <View className="gap-2">
-        <Text variant="label">{officeLabel}</Text>
-        <ChoiceDropdown
-          label={officeLabel}
-          options={officeOptions.length ? [{ value: '', label: noOffice }, ...officeOptions.map(({ id, name }) => ({ value: id, label: name }))] : []}
-          value={officeId ?? ''}
-          onChange={(value) => setOfficeId(value || null)}
-          placeholder={noOffice}
-          emptyLabel={t('settings:profile.noOfficesYet')}
-          loading={offices.isLoading}
-          errorMessage={offices.error ? t(errorMessageKey(offices.error)) : undefined}
-          required
-        />
-      </View>
+      {!props.hideOffice && (
+        <View className="gap-2">
+          <Text variant="label">{officeLabel}</Text>
+          <ChoiceDropdown
+            label={officeLabel}
+            options={officeOptions.length ? [{ value: '', label: noOffice }, ...officeOptions.map(({ id, name }) => ({ value: id, label: name }))] : []}
+            value={officeId ?? ''}
+            onChange={(value) => setOfficeId(value || null)}
+            placeholder={noOffice}
+            emptyLabel={t('settings:profile.noOfficesYet')}
+            loading={offices.isLoading}
+            errorMessage={offices.error ? t(errorMessageKey(offices.error)) : undefined}
+            required
+          />
+        </View>
+      )}
       {props.organization ? (
         <>
           <ReadOnlyField label={t('settings:profile.role')} value={props.organization.role} />
           <ReadOnlyField label={t('settings:profile.organization')} value={props.organization.name} />
         </>
       ) : null}
-      <View className="mt-2 gap-2 border-t border-border pt-4">
+      <View className="gap-2">
         {update.error ? (
           <Text role="alert" className="text-destructive">
             {t(errorMessageKey(update.error))}

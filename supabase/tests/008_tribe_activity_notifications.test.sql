@@ -1,7 +1,7 @@
 begin;
 \ir helpers/fixtures.psql
 
-select plan(7);
+select plan(8);
 
 update public.organization_members set status = 'suspended'
 where organization_id = '00000000-0000-7000-8000-00000000a001' and user_id = tests.uid('mod@acme.test');
@@ -42,23 +42,28 @@ select is_empty(
 reset role;
 select results_eq(
   $$select user_id, payload from public.notifications where type = 'tribe_activity_published'
-    and organization_id = '00000000-0000-7000-8000-00000000a001'$$,
-  $$values (tests.uid('mem2@acme.test'), jsonb_build_object(
-      'activity_id', '00000000-0000-7000-8000-0000000a0201',
-      'tribe_id', '00000000-0000-7000-8000-0000000a0101',
-      'activity_title', 'Open game'))$$,
-  'only the eligible tribe member receives the open activity notification');
-select is_empty(
-  $$select 1 from public.notifications where type = 'tribe_activity_published'
     and organization_id = '00000000-0000-7000-8000-00000000a001'
-    and payload->>'activity_id' <> '00000000-0000-7000-8000-0000000a0201'$$,
-  'drafts, approval-only, invite-only and non-tribe activities are excluded');
+    order by payload->>'activity_id'$$,
+  $$select tests.uid('mem2@acme.test'), jsonb_build_object(
+      'activity_id', activity_id,
+      'tribe_id', '00000000-0000-7000-8000-0000000a0101',
+      'activity_title', title)
+    from (values
+      ('00000000-0000-7000-8000-0000000a0201', 'Open game'),
+      ('00000000-0000-7000-8000-0000000a0202', 'Approval game')
+    ) activities(activity_id, title)
+    order by activity_id$$,
+  'only the eligible group member receives both publication notifications');
 
 select tests.login('mem2@acme.test');
 select is(
   (select count(*) from public.notifications where type = 'tribe_activity_published' and read_at is null),
-  1::bigint, 'the recipient sees one unread notification');
+  2::bigint, 'the recipient sees both unread notifications');
 select ok(public.can_view_activity('00000000-0000-7000-8000-0000000a0201'), 'the recipient can open the activity');
+select ok(public.can_view_activity('00000000-0000-7000-8000-0000000a0202'),
+  'the recipient can open the activity that requires approval');
+select is(public.join_activity('00000000-0000-7000-8000-0000000a0202')::text,
+  'requested', 'publication notifications do not bypass host approval');
 
 select public.join_activity('00000000-0000-7000-8000-0000000a0201');
 select public.leave_activity('00000000-0000-7000-8000-0000000a0201');

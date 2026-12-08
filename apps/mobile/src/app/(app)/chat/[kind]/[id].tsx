@@ -1,7 +1,8 @@
+import { CancelButton } from '@/components/cancel-button';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, type ListRenderItem, type ViewProps } from 'react-native';
-import { randomUUID } from 'expo-crypto';
-import { useLocalSearchParams } from 'expo-router';
+import { AppState, FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, type ListRenderItem, type ViewProps } from 'react-native';
+import { randomUUID } from '@/lib/random-uuid';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ImagePlus, KeyboardOff, Paperclip, Plus, Send, Smile, X } from 'lucide-react-native';
@@ -36,6 +37,13 @@ import { localCalendarDay } from '@/lib/format';
 import { useReport } from '@/lib/admin';
 import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
+
+const chatSubjectRoutes = {
+  studio_direct: undefined,
+  tribe: '/(app)/tribes/[id]',
+  activity: '/(app)/activities/[id]',
+  organization: '/(app)/organizations/[id]',
+} as const satisfies Record<ConversationKind, string | undefined>;
 
 const composerEmojis = {
   faces: '😀 😃 😄 😁 😆 😅 😂 🤣 🙂 🙃 😉 😊 😇 🥰 😍 🤩 😘 😋 😛 😜 🤪 🤔 🤭 🫢 🤫 🤨 😐 😏 😬 🙄 😴 😎 🤓 🥳 😮 😱 😳 🥹 😢 😭 😤 😡 🤯 🤗 🫠'.split(' '),
@@ -76,6 +84,10 @@ const messageSpacing = () => <View className="h-5" />;
 
 export default function ChatScreen() {
   const { kind, id } = useLocalSearchParams<{ kind: ConversationKind; id: string }>();
+  return <ConversationScreen key={kind + '/' + id} kind={kind} id={id} />;
+}
+
+function ConversationScreen({ kind, id }: { kind: ConversationKind; id: string }) {
   const { t } = useTranslation(['chat', 'common', 'errors']);
   const { scheme } = useTheme();
   const { session } = useAuth();
@@ -101,6 +113,7 @@ export default function ChatScreen() {
   const [attachmentError, setAttachmentError] = useState(false);
   const [picking, setPicking] = useState(false);
   const [composerFocused, setComposerFocused] = useState(false);
+  const [keyboardAvoidancePaused, setKeyboardAvoidancePaused] = useState(false);
   const [composerHeight, setComposerHeight] = useState(composerMinHeight);
   const [composerPanel, setComposerPanel] = useState<'actions' | 'emoji' | null>(null);
   const [emojiCategory, setEmojiCategory] = useState<keyof typeof composerEmojis>('faces');
@@ -113,6 +126,42 @@ export default function ChatScreen() {
   const scroll = useRef<FlatList<ChatRow>>(null);
   const nearLatest = useRef(true);
   const composer = useRef<ComponentRef<typeof TextInput>>(null);
+
+  useFocusEffect(useCallback(() => {
+    const dismissComposer = () => {
+      composer.current?.blur();
+      setComposerFocused(false);
+    };
+
+    if (isWeb) {
+      const onVisibilityChange = () => {
+        if (document.hidden) dismissComposer();
+      };
+      document.addEventListener('visibilitychange', onVisibilityChange);
+      window.addEventListener('pagehide', dismissComposer);
+      return () => {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+        window.removeEventListener('pagehide', dismissComposer);
+      };
+    }
+
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') return;
+      dismissComposer();
+      Keyboard.dismiss();
+      setKeyboardAvoidancePaused(true);
+    });
+    const show = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+      () => {
+        if (AppState.currentState === 'active') setKeyboardAvoidancePaused(false);
+      },
+    );
+    return () => {
+      appState.remove();
+      show.remove();
+    };
+  }, []));
 
   useLayoutEffect(() => {
     if (isWeb && showComposer && composer.current) {
@@ -187,16 +236,25 @@ export default function ChatScreen() {
     return () => cancelAnimationFrame(frame);
   }, [latestVisibleMessageId, scrollToLatest]);
 
-  const { title, coverPath, groupName } = subject.data ?? {};
+  const { title, coverPath, avatarPath, groupName } = subject.data ?? {};
+  const subjectRoute = chatSubjectRoutes[kind];
   const subtitle = kind === 'activity' && groupName
     ? t('chat:activityInGroup', { group: groupName })
     : undefined;
   const seenThrough = receipts.data?.read ? Date.parse(receipts.data.read) : -Infinity;
   const deliveredThrough = receipts.data?.delivered ? Date.parse(receipts.data.delivered) : -Infinity;
 
-  const isSubmitting = send.isPending || edit.isPending;
-  const sending = send.isPending ? send.variables : undefined;
-  const pendingAttachment = sending?.attachment && !byId.has(sending.id) ? sending : undefined;
+  type Outgoing = Parameters<typeof send.mutate>[0] & { status?: 'failed' | 'sent' };
+  const [outgoing, setOutgoing] = useState<Outgoing[]>([]);
+  const pending = outgoing.filter((item) => !byId.has(item.id));
+  if (pending.length !== outgoing.length) setOutgoing(pending);
+  const transmit = (item: Outgoing) => {
+    setOutgoing((items) => [...items.filter((entry) => entry.id !== item.id), { ...item, status: undefined }]);
+    const mark = (status: 'failed' | 'sent') => setOutgoing((items) =>
+      items.map((entry) => entry.id === item.id ? { ...entry, status } : entry));
+    void send.mutateAsync(item).then(() => mark('sent'), () => mark('failed'));
+  };
+  const isSubmitting = edit.isPending;
   const canSubmit = !!text.trim() || (!editing && !!attachment);
   const chooseAttachment = async (pick: () => Promise<ChatAttachment | null>) => {
     setComposerPanel(null);
@@ -226,13 +284,16 @@ export default function ChatScreen() {
     if (editing) {
       edit.mutate({ id: editing.id, body }, { onSuccess: clear });
     } else {
-      if (attachment) scrollToLatest();
-      send.mutate({ id: randomUUID(), body, replyTo: replyTo?.id, attachment }, { onSuccess: () => { clear(); scrollToLatest(); } });
+      // Mobile browsers need focus to be restored during the Send gesture.
+      composer.current?.focus();
+      clear();
+      scrollToLatest();
+      transmit({ id: randomUUID(), body, replyTo: replyTo?.id, attachment });
     }
     setComposerPanel(null);
   };
 
-  const error = send.error ?? edit.error ?? del.error ?? hide.error;
+  const error = edit.error ?? del.error ?? hide.error;
 
   const replyToMessage = useCallback((message: ChatMessage) => {
     setReplyTo(message);
@@ -261,6 +322,8 @@ export default function ChatScreen() {
 
   const selectedMessage = messageMenuId ? byId.get(messageMenuId) : undefined;
   const messageMenu = selectedMessage?.deleted_at ? undefined : selectedMessage;
+  const { isSuccess: reportSent, isPending: reportPending, mutate: submitMessageReport } = report;
+  const { isSuccess: userReportSent, isPending: userReportPending, error: userReportError, mutate: submitUserReport } = userReport;
   const renderMessage = useCallback<ListRenderItem<ChatRow>>(({ item: { message, parent, createdAt, dayStart } }) => {
     const mine = message.author_id === me;
     const status = mine && createdAt <= seenThrough ? 'read'
@@ -283,30 +346,28 @@ export default function ChatScreen() {
         onHide={hide.mutate}
       >
         {reporting?.id === message.id ? (
-          report.isSuccess ? (
+          reportSent ? (
             <Text variant="muted">{t('common:report.sent')}</Text>
           ) : (
             <View className="w-72 gap-2">
               <Input value={reason} onChangeText={setReason} placeholder={t('chat:reportReason')} aria-label={t('chat:reportReason')} maxLength={500} />
               <View className="flex-row gap-2">
-                <Button size="sm" className="flex-1" disabled={!reason.trim()} loading={report.isPending} onPress={() => report.mutate({ message, reason })}>
+                <Button size="sm" className="flex-1" disabled={!reason.trim()} loading={reportPending} onPress={() => submitMessageReport({ message, reason })}>
                   <Text>{t('common:report.send')}</Text>
                 </Button>
-                <Button size="sm" variant="outline" className="flex-1" onPress={() => setReporting(null)}>
-                  <Text>{t('common:actions.cancel')}</Text>
-                </Button>
+                <CancelButton onPress={() => setReporting(null)} />
               </View>
             </View>
           )
         ) : reportingMessageId === message.id && organizationId ? (
           <ReportForm
             label={t('common:report.person')}
-            loading={userReport.isPending}
-            error={userReport.error}
-            done={userReport.isSuccess}
+            loading={userReportPending}
+            error={userReportError}
+            done={userReportSent}
             onCancel={() => setReportingMessageId(null)}
             onSubmit={(reason) =>
-              userReport.mutate({
+              submitUserReport({
                 orgId: organizationId,
                 subjectType: 'user',
                 subjectId: message.author_id,
@@ -318,22 +379,23 @@ export default function ChatScreen() {
       </ChatMessageRow>
     );
   }, [me, seenThrough, deliveredThrough, today, scheme, t, hide.isPending, hide.mutate,
-    del.isPending, openMessageMenu, replyToMessage, deleteFromChat, reporting, report.isSuccess,
-    report.isPending, report.mutate, reason, reportingMessageId, organizationId,
-    userReport.isPending, userReport.error, userReport.isSuccess, userReport.mutate]);
+    del.isPending, openMessageMenu, replyToMessage, deleteFromChat, reporting, reportSent,
+    reportPending, submitMessageReport, reason, reportingMessageId, organizationId,
+    userReportPending, userReportError, userReportSent, submitUserReport]);
 
   return (
     <SafeAreaView className="min-h-0 flex-1 bg-background web:overflow-hidden">
       <ScreenHeader className="pb-5">
         <SubHeader
           title={title ?? t('chat:title')}
+          titleHref={title && id && subjectRoute ? { pathname: subjectRoute, params: { id } } : undefined}
           subtitle={subtitle}
-          titleAccessory={<SubjectThumbnail kind={kind} coverPath={coverPath} />}
+          titleAccessory={<SubjectThumbnail kind={kind} coverPath={coverPath} avatarPath={avatarPath} name={title} />}
           fallback="/chats"
           showProfile={false}
         />
       </ScreenHeader>
-      <KeyboardAvoidingView className="min-h-0 flex-1 justify-end overflow-hidden" behavior={isWeb ? undefined : 'padding'}>
+      <KeyboardAvoidingView className="min-h-0 flex-1 justify-end overflow-hidden" behavior={isWeb ? undefined : 'padding'} enabled={!keyboardAvoidancePaused}>
         {isLoading ? <LoadingScreen /> : !showComposer ? (
           <View className="w-full max-w-2xl flex-1 self-center px-5 py-6">
             <Text variant="muted">{t('chat:notMember')}</Text>
@@ -362,17 +424,22 @@ export default function ChatScreen() {
                 onPointerDown={isWeb && composerPanel ? () => setComposerPanel(null) : undefined}
                 onScroll={({ nativeEvent }) => { nearLatest.current = nativeEvent.contentOffset.y <= 80; }}
                 scrollEventThrottle={16}
-                ListHeaderComponent={pendingAttachment ? (
-                  <View accessibilityLiveRegion="polite" className="mb-5 max-w-[85%] self-end gap-1 rounded-xl border border-border bg-card px-3 py-2">
-                    {pendingAttachment.body ? <Text wrapLongWords>{pendingAttachment.body}</Text> : null}
-                    <View className="flex-row items-center gap-2">
-                      <Paperclip size={18} color={palette[scheme].foreground} />
-                      <Text className="min-w-0 shrink" wrapLongWords>{pendingAttachment.attachment?.name}</Text>
-                    </View>
-                    <Text variant="muted">{t('chat:sendingAttachment')}</Text>
+                ListHeaderComponent={pending.length ? (
+                  <View>
+                    {pending.map((item) => (
+                      <View key={item.id} accessibilityLiveRegion="polite" className="mb-5 max-w-[85%] self-end gap-1 rounded-xl border border-border bg-card px-3 py-2">
+                        {item.body ? <Text wrapLongWords>{item.body}</Text> : null}
+                        {item.attachment ? <Text wrapLongWords>{item.attachment.name}</Text> : null}
+                        {item.status === 'failed' ? (
+                          <Button size="sm" variant="outline" onPress={() => transmit(item)}>
+                            <Text>{t('chat:retrySend')}</Text>
+                          </Button>
+                        ) : item.status !== 'sent' && <Text variant="muted">{t('chat:sendingAttachment')}</Text>}
+                      </View>
+                    ))}
                   </View>
                 ) : undefined}
-                ListEmptyComponent={!messages.error && !pendingAttachment ? <Text variant="muted">{t('chat:empty')}</Text> : undefined}
+                ListEmptyComponent={!messages.error && !pending.length ? <Text variant="muted">{t('chat:empty')}</Text> : undefined}
                 ListFooterComponent={messages.error ? (
                   <Text role="alert" className="text-destructive">{t(errorMessageKey(messages.error))}</Text>
                 ) : undefined}
@@ -429,10 +496,7 @@ export default function ChatScreen() {
                         ) : null}
                       </>
                     )}
-                    <Button variant="ghost" className="h-auto justify-start px-3 py-2"
-                      onPress={() => setMessageMenuId(null)}>
-                      <Text>{t('common:actions.cancel')}</Text>
-                    </Button>
+                    <CancelButton variant="ghost" onPress={() => setMessageMenuId(null)} />
                   </View>
                 </View>
               ) : null}
@@ -555,7 +619,7 @@ export default function ChatScreen() {
                     </Button>
                   </View>
                 ) : null}
-                {attachment && !editing && sending?.attachment !== attachment ? (
+                {attachment && !editing ? (
                   <View className="flex-row items-center gap-2">
                     <Text className="min-w-0 flex-1" numberOfLines={1}>{attachment.name}</Text>
                     <Button size="icon" variant="ghost" aria-label={t('chat:removeAttachment')} disabled={isSubmitting || picking}
