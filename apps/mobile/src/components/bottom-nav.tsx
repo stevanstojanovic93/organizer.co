@@ -19,8 +19,7 @@ const standardItems = [
   { href: '/chats', match: (p: string) => p === '/chats' || p.startsWith('/chat/'), icon: MessageCircle, label: 'common:nav.chats' },
 ] as const;
 
-/** Bottom navigation shown on the four main screens. */
-export function BottomNav() {
+export function BottomNav({ onNavigate }: { onNavigate?: (navigate: () => void) => void }) {
   const { t } = useTranslation(['common']);
   const { scheme } = useTheme();
   const pathname = usePathname();
@@ -50,7 +49,11 @@ export function BottomNav() {
               role="link"
               aria-current={active ? 'page' : undefined}
               aria-label={unread > 0 ? `${label} (${badge})` : label}
-              onPress={() => router.navigate(item.href)}
+              onPress={() => {
+                const navigate = () => router.navigate(item.href);
+                if (onNavigate) onNavigate(navigate);
+                else navigate();
+              }}
               className={cn(
                 "min-h-touch min-w-0 items-center justify-center gap-0.5 rounded-full px-1 py-2 active:bg-muted web:focus-visible:ring-2 web:focus-visible:ring-ring",
                 item.href === '/organizations' ? 'flex-[1.35]' : 'flex-1',

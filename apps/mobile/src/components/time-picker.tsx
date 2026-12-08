@@ -23,19 +23,20 @@ export function TimePicker({ label, value, onChange }: TimePickerProps) {
     <View className="gap-2">
       <Text variant="label">{label}</Text>
       <Button variant="outline" aria-label={`${label}, ${value}`} aria-expanded={!!draft}
-        contentClassName="flex-1 justify-between" onPress={() => {
+        className="w-full justify-start" contentClassName="grow shrink-0 justify-between" onPress={() => {
           if (Platform.OS === 'android') {
             DateTimePickerAndroid.open({ mode: 'time', is24Hour: true, value: selected, onValueChange: (_, date) => commit(date) });
           } else {
             setDraft(selected);
           }
         }}>
-        <Text>{value}</Text>
+        <Text className="font-normal">{value}</Text>
         <Clock size={18} color={palette[scheme].foreground} aria-hidden />
       </Button>
       {draft && <Dialog title={label} closeLabel={t('actions.close')} onClose={() => setDraft(undefined)}
         footer={<Button onPress={() => commit(draft)}><Text>{t('actions.confirm')}</Text></Button>}>
         <DateTimePicker mode="time" display="spinner" value={draft} themeVariant={scheme}
+          style={{ width: '100%', height: 216 }}
           onValueChange={(_, date) => setDraft(date)} />
       </Dialog>}
     </View>

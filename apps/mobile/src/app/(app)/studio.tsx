@@ -68,13 +68,23 @@ import {
 import { supabase } from "@/lib/supabase";
 import { useTheme } from "@/providers/theme-provider";
 
+function capitalize(value: string, locale: string) {
+  return value.charAt(0).toLocaleUpperCase(locale) + value.slice(1);
+}
+
 function syncCalendarLocale(locale: string) {
   LocaleConfig.locales[locale] = {
     monthNames: Array.from({ length: 12 }, (_, i) =>
-      new Date(2024, i, 1).toLocaleDateString(locale, { month: "long" }),
+      capitalize(
+        new Date(2024, i, 1).toLocaleDateString(locale, { month: "long" }),
+        locale,
+      ),
     ),
     monthNamesShort: Array.from({ length: 12 }, (_, i) =>
-      new Date(2024, i, 1).toLocaleDateString(locale, { month: "short" }),
+      capitalize(
+        new Date(2024, i, 1).toLocaleDateString(locale, { month: "short" }),
+        locale,
+      ),
     ),
     dayNames: Array.from({ length: 7 }, (_, i) =>
       new Date(2024, 0, 7 + i).toLocaleDateString(locale, { weekday: "long" }),
@@ -101,7 +111,7 @@ function addDays(day: string, offset: number) {
   date.setUTCDate(date.getUTCDate() + offset);
   return date.toISOString().slice(0, 10);
 }
-const calendarDateAreaHeight = 28;
+const calendarDateAreaHeight = 34;
 const studioSessionMinutes = 60;
 function defaultRenewalDate(paid: string, credits: number) {
   const weekday = new Date(paid + "T12:00:00Z").getUTCDay();
@@ -174,6 +184,12 @@ export default function StudioScreen() {
   const navigation = useNavigation();
   const discardNavigation = useRef<(() => void) | undefined>(undefined);
   const [draftVersion, setDraftVersion] = useState(0);
+  // Resume navigation after the discarded draft and removal guard have reset.
+  useEffect(() => {
+    const leave = discardNavigation.current;
+    discardNavigation.current = undefined;
+    leave?.();
+  }, [draftVersion]);
   function finishEditing() {
     setDiscardOpen(false);
     setDirty(false);
@@ -237,6 +253,7 @@ export default function StudioScreen() {
   const recordingPayment = pathname.endsWith("/payments/new");
   const viewingPayment = pathname.startsWith("/studio/payments/");
   const paymentPage = recordingPayment || viewingPayment;
+  const showBottomNav = query.data?.manager && !paymentPage && !creatingMember;
   const paymentCredits = [1, 8, 12].find(
     (size) => String(size) === params.credits,
   );
@@ -377,8 +394,18 @@ export default function StudioScreen() {
         className={fitMonth ? "min-h-0 flex-1 gap-0 pb-3 pt-3" : undefined}
         hideWebScrollIndicator={pathname === "/studio"}
         footer={
-          query.data?.manager && !member && !paymentPage && !creatingMember ? (
-            <BottomNav />
+          showBottomNav ? (
+            <BottomNav
+              onNavigate={(navigate) => {
+                if (savingEdit || pendingAction) return;
+                if (member && dirty) {
+                  discardNavigation.current = navigate;
+                  setDiscardOpen(true);
+                } else {
+                  navigate();
+                }
+              }}
+            />
           ) : undefined
         }
         header={
@@ -560,12 +587,9 @@ export default function StudioScreen() {
             setDiscardOpen(false);
           }}
           onConfirm={() => {
-            const leave = discardNavigation.current;
-            discardNavigation.current = undefined;
             finishEditing();
-            if (leave) {
+            if (discardNavigation.current) {
               setDraftVersion((version) => version + 1);
-              leave();
             }
           }}
         />
@@ -590,7 +614,7 @@ export default function StudioScreen() {
               bottom +
               (informationalToast
                 ? 76
-                : query.data?.manager && !member
+                : showBottomNav
                   ? 100
                   : 16),
           }}
@@ -1870,10 +1894,13 @@ function Workspace({
                 ))}
               </View>
               <Text variant="h3" role="heading" className="my-3 text-center">
-                {new Intl.DateTimeFormat(locale, {
-                  weekday: "long",
-                  timeZone: "UTC",
-                }).format(new Date(day + "T12:00:00Z"))}
+                {capitalize(
+                  new Intl.DateTimeFormat(locale, {
+                    weekday: "long",
+                    timeZone: "UTC",
+                  }).format(new Date(day + "T12:00:00Z")),
+                  locale,
+                )}
                 {" · "}
                 {formatStudioDate(day)}
               </Text>
@@ -1984,7 +2011,7 @@ function Workspace({
                             }
                           >
                             <Pressable
-                              className="absolute inset-0 flex-row items-start justify-center gap-1 pt-0.5"
+                              className="absolute inset-0 flex-row items-start justify-center gap-0.5 pt-0.5"
                               role="button"
                               aria-label={formatStudioDate(day)}
                               disabled={disabledDay}
@@ -2010,7 +2037,7 @@ function Workspace({
                                 )}
                               </View>
                               {hiddenCount > 0 && (
-                                <Text className="text-xs text-muted-foreground">
+                                <Text className="mt-0.5 rounded-full border border-red-800 bg-red-700 px-0.5 text-[10px] font-bold leading-3 text-white">
                                   +{hiddenCount}
                                 </Text>
                               )}
@@ -2185,29 +2212,20 @@ function Workspace({
                     </View>
                   )}
                   {!moving && selectedPackage && (
-                    <>
-                      <StudioDateField
-                        label={label("bookingStart")}
-                        minDate={todayDate}
-                        value={startDate}
-                        onChange={setStartDate}
+                    <View className="gap-2">
+                      <Text variant="label">{label("weekdays")}</Text>
+                      <ChoiceDropdown<number>
+                        multiple
+                        label={label("weekdays")}
+                        placeholder={label("chooseWeekdays")}
+                        value={weekdays}
+                        options={[1, 2, 3, 4, 5, 6, 0].map((value) => ({
+                          value,
+                          label: LocaleConfig.locales[locale]!.dayNames[value]!,
+                        }))}
+                        onChange={setWeekdays}
                       />
-                      <View className="gap-2">
-                        <Text variant="label">{label("weekdays")}</Text>
-                        <ChoiceDropdown<number>
-                          multiple
-                          label={label("weekdays")}
-                          placeholder={label("chooseWeekdays")}
-                          value={weekdays}
-                          options={[1, 2, 3, 4, 5, 6, 0].map((value) => ({
-                            value,
-                            label:
-                              LocaleConfig.locales[locale]!.dayNames[value]!,
-                          }))}
-                          onChange={setWeekdays}
-                        />
-                      </View>
-                    </>
+                    </View>
                   )}
                   {recurring &&
                     selectedPackage &&
@@ -2346,6 +2364,10 @@ function Workspace({
               />
             </View>
           </View>
+          <ReadOnlyField
+            label={label("sessionPaid")}
+            value={t(preview.package ? "common:yes" : "common:no")}
+          />
           {studio.manager &&
             (canEditPreviewNote ? (
               field("eventNote", noteDraft, setNoteDraft, true)

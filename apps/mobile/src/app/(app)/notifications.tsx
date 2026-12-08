@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
-import { MailCheck, Trash2, X } from 'lucide-react-native';
+import { CheckCheck, ListChecks, MailCheck, Minus, Trash2, X } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Card, cn, palette, Text } from '@organizer/ui';
@@ -55,9 +55,12 @@ export default function Inbox() {
       }}
       compactAction={selecting ? (
         <View className="flex-row items-center gap-1">
-          <Button size="sm" variant="ghost" disabled={!items.length || pending}
+          <Button size="icon" disabled={!items.length || pending}
+            aria-label={t(allSelected ? 'settings:inbox.clearSelection' : 'settings:inbox.selectAll')}
             onPress={() => setSelectedKeys(allSelected ? [] : items.map(({ id }) => id))}>
-            <Text>{t(allSelected ? 'settings:inbox.clearSelection' : 'settings:inbox.selectAll')}</Text>
+            {allSelected
+              ? <Minus size={18} color={colors.primaryForeground} aria-hidden />
+              : <CheckCheck size={18} color={colors.primaryForeground} aria-hidden />}
           </Button>
           <Button size="icon" variant="outline" className="rounded-full" disabled={pending}
             aria-label={t('common:actions.cancel')} onPress={toggleSelection}>
@@ -65,8 +68,8 @@ export default function Inbox() {
           </Button>
         </View>
       ) : items.length ? (
-        <Button size="sm" variant="outline" className="rounded-full" disabled={pending} onPress={toggleSelection}>
-          <Text>{t('settings:inbox.select')}</Text>
+        <Button size="icon" disabled={pending} aria-label={t('settings:inbox.select')} onPress={toggleSelection}>
+          <ListChecks size={18} color={colors.primaryForeground} aria-hidden />
         </Button>
       ) : undefined}
       footer={selecting ? (
