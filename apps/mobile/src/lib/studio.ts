@@ -13,6 +13,7 @@ export interface Client {
   avatar_path?: string | null;
   color?: string | null;
   auto_renew: boolean;
+  single_repetitions?: number | null;
   archived?: boolean;
   package_credits?: number | null;
 }
@@ -61,6 +62,23 @@ export function useStudio(org?: string) {
     },
   });
 }
+export function useStudioRepeatOffers(org: string) {
+  const { session } = useAuth();
+  const userId = session?.user.id;
+  return useQuery({
+    queryKey: ["studio-repeat-offers", org, userId],
+    enabled: !!userId,
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("list_studio_repeat_offers", {
+        p_org: org,
+      });
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
 export function useMyStudioActivitySessions(enabled: boolean) {
   const { session } = useAuth();
   const userId = session?.user.id;
