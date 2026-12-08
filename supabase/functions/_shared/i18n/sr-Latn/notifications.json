@@ -1,7 +1,11 @@
 {
+  "organization_member_removed": {
+    "title": "Uklonjeni ste iz organizacije {subject_name}",
+    "body": "Vaše članstvo u ovoj organizaciji je završeno."
+  },
   "organization_invitation": {
     "title": "Pozvani ste u organizaciju {subject_name}",
-    "body": "Otvorite da prihvatite pozivnicu."
+    "body": "Prihvatite pozivnicu u Obaveštenjima."
   },
   "organization_invitation_joined": {
     "title": "Pristupanje organizaciji",

@@ -24,7 +24,7 @@ export function renderPush(locale: string, type: string, payload: Record<string,
   const conversation = typeof payload.conversation_name === 'string' ? payload.conversation_name : undefined;
   const actor = typeof payload.actor_name === 'string' ? payload.actor_name : undefined;
 
-  if (type === 'organization_invitation') return { title: fill(entry.title), body: fill(entry.body) };
+  if (type === 'organization_invitation' || type === 'organization_member_removed') return { title: fill(entry.title), body: fill(entry.body) };
   if (context.chat) {
     const { sender, body, attachment } = context.chat;
     return {

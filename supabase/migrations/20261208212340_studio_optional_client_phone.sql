@@ -1,0 +1,1 @@
+alter table private.studio_clients drop constraint studio_clients_phone_check;

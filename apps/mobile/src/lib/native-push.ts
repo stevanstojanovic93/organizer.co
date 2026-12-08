@@ -67,9 +67,8 @@ export function useNativePush(userId: string | undefined) {
       if (!active) return;
       const open = (response: ReturnType<typeof notifications.getLastNotificationResponse>) => {
         const data = response?.notification.request.content.data;
-        if (data?.type !== 'organization_invitation' || typeof data.invite_token !== 'string' ||
-            !/^[0-9a-f]{64}$/.test(data.invite_token)) return;
-        router.push({ pathname: '/invite/[token]', params: { token: data.invite_token } });
+        if (data?.type !== 'organization_invitation') return;
+        router.push('/notifications');
         notifications.clearLastNotificationResponse();
       };
       subscription = notifications.addNotificationResponseReceivedListener(open);

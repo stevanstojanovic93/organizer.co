@@ -1,7 +1,11 @@
 {
+  "organization_member_removed": {
+    "title": "Removed from {subject_name}",
+    "body": "Your membership in this organization has ended."
+  },
   "organization_invitation": {
     "title": "You are invited to join {subject_name}",
-    "body": "Open to accept the invitation."
+    "body": "Accept the invitation from your Inbox."
   },
   "organization_invitation_joined": {
     "title": "Joined organization",

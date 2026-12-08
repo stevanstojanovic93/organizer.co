@@ -155,6 +155,7 @@
     }
   },
   "invite": {
+    "dismiss": "Decline invitation",
     "send": "Send",
     "confirm": "Accept this organization invitation?",
     "title": "Invitation",
@@ -258,7 +259,11 @@
     "client": "Client",
     "newClient": "Add client",
     "name": "Full name",
-    "phone": "Phone",
+    "studioClient": "Studio client",
+    "removalBooked": "Upcoming sessions to cancel: {count}",
+    "removalPaid": "{credits}-session package · {remaining} paid sessions remaining",
+    "accountInactive": "Inactive account",
+    "phone": "Phone (optional)",
     "note": "Private client note",
     "email": "Organizer email",
     "invite": "Invite to studio",
@@ -284,6 +289,7 @@
     "trialBadge": "Trial",
     "trialName": "Full name",
     "unpaidBooking": "Without recorded payment",
+    "invitationPending": "An invitation is already pending.",
     "inviteSent": "Invitation sent",
     "chatRequiresAccount": "The member must accept the studio invitation before you can chat.",
     "wholeMonth": "Show whole month",

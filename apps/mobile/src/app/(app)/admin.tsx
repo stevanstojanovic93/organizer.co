@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useStudio, type Studio } from '@/lib/studio';
+import { studioRemovalDetails, useStudio, type Client, type Studio } from '@/lib/studio';
 import { supabase } from '@/lib/supabase';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Redirect, useLocalSearchParams } from 'expo-router';
@@ -7,7 +7,7 @@ import { View } from 'react-native';
 import * as Linking from 'expo-linking';
 import { useTranslation } from 'react-i18next';
 
-import { Building2, ClipboardList, CreditCard, Ellipsis, Globe, LayoutGrid, MailPlus, Settings, Trash2, Users } from 'lucide-react-native';
+import { Building2, Check, ClipboardList, CreditCard, Ellipsis, Globe, LayoutGrid, MailPlus, Settings, Trash2, Users } from 'lucide-react-native';
 
 import { Badge, Button, Card, CardRows, CardTitle, Input, palette, Text } from '@organizer/ui';
 import { AnchoredMenu } from '@/components/anchored-menu';
@@ -190,7 +190,7 @@ export default function Admin() {
       {section === 'studio' && studio.data ? (
         <StudioSettings key={orgId} orgId={orgId} studio={studio.data} />
       ) : null}
-      {section === 'members' ? <Members orgId={orgId} isOwner={isOwner} /> : null}
+      {section === 'members' ? <Members orgId={orgId} isOwner={isOwner} studioQuery={studio} /> : null}
       {section === 'invites' ? <Invites orgId={orgId} isOwner={isOwner} /> : null}
       {section === 'offices' ? <Offices orgId={orgId} /> : null}
       {section === 'domains' ? <Domains orgId={orgId} /> : null}
@@ -210,7 +210,7 @@ function roleOptions(isOwner: boolean, t: (k: string) => string, forInvitation =
   return roles.map((r) => ({ value: r, label: t(`settings:profile.roles.${r}`) }));
 }
 
-function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
+function Members({ orgId, isOwner, studioQuery }: { orgId: string; isOwner: boolean; studioQuery: ReturnType<typeof useStudio> }) {
   const { t } = useTranslation(['settings', 'tribes']);
   const { session } = useAuth();
   const members = useAdminMembers(orgId);
@@ -220,11 +220,47 @@ function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
   const { scheme } = useTheme();
   const [confirmation, setConfirmation] = useState<{ message?: string; onConfirm: () => void } | null>(null);
 
+  const cache = useQueryClient();
+  const studio = studioQuery.data?.manager ? studioQuery.data : undefined;
+  const clients = studio?.clients.filter((client) => !client.archived) ?? [];
+  const removeStudio = useMutation({
+    mutationFn: async ({ id, confirmed }: { id: string; confirmed: boolean }) => {
+      const { error } = await supabase.rpc('studio_member_action', {
+        p_org: orgId, p_client: id, p_action: confirmed ? 'delete_confirmed' : 'delete',
+      });
+      if (error) throw error;
+    },
+    onSettled: () => {
+      for (const key of ['studio', 'admin-members', 'org-members', 'invitations']) {
+        void cache.invalidateQueries({ queryKey: [key, orgId] });
+      }
+    },
+  });
+  function confirmStudioRemoval(client: Client) {
+    if (!studio) return;
+    const { upcoming, paid } = studioRemovalDetails(studio, client.id);
+    setConfirmation({
+      message: [
+        t('settings:studio.confirmDeleteMember'),
+        upcoming ? t('settings:studio.removalBooked', { count: upcoming }) : '',
+        ...paid.map((pack) => t('settings:studio.removalPaid', pack)),
+      ].filter(Boolean).join('\n'),
+      onConfirm: () => removeStudio.mutate({ id: client.id, confirmed: !!(upcoming || paid.length) }, {
+        onError: (error) => {
+          if ((error as { message?: string }).message === 'studio member has upcoming sessions') {
+            void studioQuery.refetch();
+          }
+        },
+      }),
+    });
+  }
+  if (studioQuery.isLoading || members.isLoading) return <LoadingScreen />;
+
   const canManage = (m: AdminMember) => m.userId !== session?.user.id && (isOwner || (m.role !== 'owner' && m.role !== 'admin'));
 
   return (
     <Card>
-      <ErrorText error={setRole.error ?? remove.error ?? setStatus.error} />
+      <ErrorText error={setRole.error ?? remove.error ?? setStatus.error ?? removeStudio.error ?? studioQuery.error} />
       <CardRows>
         {(members.data ?? []).map((m) => (
           <View key={m.userId} className="gap-2">
@@ -281,7 +317,9 @@ function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
                       ) : null}
                       <Button variant="destructiveOutline" onPress={() => {
                         closeMenu();
-                        setConfirmation({ onConfirm: () => remove.mutate(m.userId) });
+                        const client = clients.find((item) => item.account_id === m.userId);
+                        if (client) confirmStudioRemoval(client);
+                        else setConfirmation({ onConfirm: () => remove.mutate(m.userId) });
                       }}>
                         <Text wrapLongWords className="text-center">{t('settings:admin.removeMember')}</Text>
                       </Button>
@@ -297,12 +335,15 @@ function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
                             role="radio"
                             aria-checked={value === m.role}
                             variant={value === m.role ? 'secondary' : 'ghost'}
-                            className="justify-start rounded-none"
+                            className={value === m.role ? "justify-start rounded-none bg-accent" : "justify-start rounded-none"}
                             onPress={() => {
                               closeMenu();
                               if (value !== m.role) setRole.mutate({ userId: m.userId, role: value });
                             }}
                           >
+                            {value === m.role ? (
+                              <Check size={18} color={palette[scheme].foreground} aria-hidden />
+                            ) : <View className="w-[18px]" />}
                             <Text>{label}</Text>
                           </Button>
                         ))}
@@ -312,6 +353,19 @@ function Members({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
                 </AnchoredMenu>
               ) : null}
             </View>
+          </View>
+        ))}
+        {clients.filter((client) => !members.data?.some((member) => member.userId === client.account_id)).map((client) => (
+          <View key={client.id} className="flex-row items-center gap-2">
+            <View className="min-w-0 flex-1">
+              <Text wrapLongWords>{client.name}</Text>
+              {client.account_deleted && <Text variant="muted">{t('settings:studio.accountInactive')}</Text>}
+            </View>
+            <Badge variant="secondary"><Text>{t('settings:studio.studioClient')}</Text></Badge>
+            <Button size="icon" variant="destructiveOutline" disabled={removeStudio.isPending}
+              aria-label={t('settings:admin.removeMember')} onPress={() => confirmStudioRemoval(client)}>
+              <Trash2 size={18} color={palette[scheme].destructive} />
+            </Button>
           </View>
         ))}
       </CardRows>

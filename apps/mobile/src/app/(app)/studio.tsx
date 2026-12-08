@@ -1,3 +1,5 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { studioRemovalDetails } from '@/lib/studio';
 import { formatWholeAmount } from "@/lib/format";
 import { UserAvatar } from "@/components/user-avatar";
 import { TimePicker } from "@/components/time-picker";
@@ -165,6 +167,10 @@ function useStudioPlanner() {
   };
 }
 
+function studioClientName(client: Client, inactiveLabel: string) {
+  return client.account_deleted ? `${client.name} · ${inactiveLabel}` : client.name;
+}
+
 type StudioToast =
   "saved" | "inviteSent" | "outside" | "full" | "chatRequiresAccount";
 
@@ -234,6 +240,7 @@ export default function StudioScreen() {
   }>();
   const org = params.org ?? current.data?.id;
   const query = useStudio(org);
+  const cache = useQueryClient();
   const { t } = useTranslation("settings");
   if (current.isLoading || query.isLoading) return <LoadingScreen />;
   const creatingMember = pathname === "/studio/members/new";
@@ -263,17 +270,13 @@ export default function StudioScreen() {
     !membersPage &&
     !paymentPage &&
     params.section !== "members";
-  const hasUpcoming =
-    !!member &&
-    query.data?.sessions.some(
-      (session) =>
-        session.status === "booked" &&
-        Date.parse(session.starts) > now &&
-        (session.client === member.id ||
-          query.data?.packages.some(
-            (pack) => pack.id === session.package && pack.client === member.id,
-          )),
-    );
+  const removal = member && query.data ? studioRemovalDetails(query.data, member.id, now) : undefined;
+  const needsRemovalConfirmation = !!(removal?.upcoming || removal?.paid.length);
+  const removalMessage = [
+    t("studio.confirmDeleteMember"),
+    removal?.upcoming ? t("studio.removalBooked", { count: removal.upcoming }) : "",
+    ...(removal?.paid.map((pack) => t("studio.removalPaid", pack)) ?? []),
+  ].filter(Boolean).join("\n");
   async function memberAction(action: "chat" | "delete" | "delete_confirmed") {
     if (!org || !member || pendingAction) return;
     if (action === "chat" && !member.linked) {
@@ -289,12 +292,13 @@ export default function StudioScreen() {
         p_action: action,
       });
       if (error?.message === "studio member has upcoming sessions") {
+        await query.refetch();
         setConfirmUpcoming(true);
         return;
       }
       if (error) throw error;
       if (action !== "chat") {
-        await query.refetch();
+        await Promise.all([query.refetch(), cache.invalidateQueries({ queryKey: ["admin-members", org] }), cache.invalidateQueries({ queryKey: ["invitations", org] })]);
         router.replace({ pathname: "/studio/members", params: { org } });
       } else {
         router.push({
@@ -420,8 +424,8 @@ export default function StudioScreen() {
                   ? t("studio.recordedPayment")
                   : recordingPayment
                     ? t("studio.record")
-                    : (member?.name ??
-                      (membersPage ? t("studio.memberList") : showPlanner ? undefined : "SLAWKA"))
+                    : (member ? studioClientName(member, t("studio.accountInactive")) : undefined) ??
+                      (membersPage ? t("studio.memberList") : showPlanner ? undefined : "SLAWKA")
             }
             startAction={
               bookingActionsOnLeft ? (
@@ -513,14 +517,10 @@ export default function StudioScreen() {
                       variant="destructiveOutline"
                       triggerIconLabel={t("common:actions.delete")}
                       disabled={pendingAction || saving}
-                      message={t(
-                        hasUpcoming
-                          ? "studio.confirmDeleteUpcoming"
-                          : "studio.confirmDeleteMember",
-                      )}
+                      message={removalMessage}
                       onConfirm={() =>
                         void memberAction(
-                          hasUpcoming ? "delete_confirmed" : "delete",
+                          needsRemovalConfirmation ? "delete_confirmed" : "delete",
                         )
                       }
                     >
@@ -596,7 +596,7 @@ export default function StudioScreen() {
       )}
       {confirmUpcoming && (
         <ConfirmDialog
-          message={t("studio.confirmDeleteUpcoming")}
+          message={removalMessage}
           onCancel={() => setConfirmUpcoming(false)}
           onConfirm={() => {
             setConfirmUpcoming(false);
@@ -795,6 +795,7 @@ function Workspace({
 }) {
   const { t, i18n } = useTranslation("settings");
   const label = (key: string) => t("studio." + key);
+  const clientName = (client: Client) => studioClientName(client, label("accountInactive"));
   const formatAmount = (amount: number) => formatWholeAmount(amount, "RSD");
   const { scheme } = useTheme();
   const colors = palette[scheme];
@@ -895,6 +896,7 @@ function Workspace({
     }
   }
   const mail = useSendInviteEmail();
+  const cache = useQueryClient();
   const selected = studio.clients.find((c) => c.id === client);
   const packs = studio.packages.filter((p) => p.client === client);
   const reminderPackage =
@@ -933,7 +935,7 @@ function Workspace({
   );
   const button = (key: string, press: () => void, disabled = false) => (
     <Button
-      variant={key === "addClient" ? "default" : "outline"}
+      variant={key === "addClient" || key === "invite" ? "default" : "outline"}
       className={key === "addClient" ? "bg-white" : undefined}
       onPress={press}
       disabled={busy || disabled}
@@ -971,15 +973,18 @@ function Workspace({
         args: { client: client || null, ...args },
       });
       if (error) throw error;
-      if (action === "invite")
+      if (action === "invite") {
+        void cache.invalidateQueries({ queryKey: ["invitations", org] });
         await mail.mutateAsync({
           token: data,
           redirectBase: Linking.createURL(""),
         });
+      }
       await refresh();
       after?.(data);
       onToast(action === "invite" ? "inviteSent" : "saved");
     } catch (error) {
+      if (action === "invite") void refresh();
       const reason = (error as { message?: string }).message ?? "";
       const key = (
         {
@@ -987,6 +992,7 @@ function Workspace({
           "outside package": "outside",
           "insufficient credits": "insufficient",
           "client overlap": "overlap",
+          "invitation pending": "invitationPending",
         } as Record<string, string>
       )[reason];
       if (key === "outside" || key === "full") onToast(key);
@@ -1071,7 +1077,6 @@ function Workspace({
       !member ||
       busy ||
       !name.trim() ||
-      !phone.trim() ||
       !validPrice ||
       (credits === 1 && !validRepetitions)
     )
@@ -1141,7 +1146,7 @@ function Workspace({
       value={client}
       options={studio.clients
         .filter((c) => !c.archived)
-        .map((c) => ({ value: c.id, label: c.name }))}
+        .map((c) => ({ value: c.id, label: clientName(c) }))}
       onChange={(id) => choose(studio.clients.find((c) => c.id === id))}
     />
   );
@@ -1275,8 +1280,10 @@ function Workspace({
         (session.client ??
           studio.packages.find((pack) => pack.id === session.package)?.client),
     );
-  const attendeeName = (session: Session) =>
-    session.trial_name ?? sessionClient(session)?.name;
+  const attendeeName = (session: Session) => {
+    const client = sessionClient(session);
+    return session.trial_name ?? (client && clientName(client));
+  };
 
   function openDay(date: string) {
     setWeekStart(date);
@@ -1565,7 +1572,7 @@ function Workspace({
                           params: { org },
                         }),
                     ),
-                  !name.trim() || !phone.trim(),
+                  !name.trim(),
                 )}
             </Card>
           )}
@@ -1586,7 +1593,7 @@ function Workspace({
                           presenceSize={0}
                         />
                       }
-                      label={c.name}
+                      label={clientName(c)}
                       push
                       href={{
                         pathname: "/studio/members/[memberId]",
@@ -1776,11 +1783,16 @@ function Workspace({
               <CardTitle divided className="text-xl">
                 {label("studioInvitation")}
               </CardTitle>
-              {field("email", email, setEmail)}
+              <View className="gap-2">
+                <Text variant="label">{label("email")}</Text>
+                <Input aria-label={label("email")} keyboardType="email-address"
+                  value={member.pending_invitation_email ?? email} onChangeText={setEmail}
+                  autoCapitalize="none" editable={!busy && !member.pending_invitation_email} />
+              </View>
               {button(
                 "invite",
                 () => void run("invite", { email }),
-                !email.includes("@"),
+                !!member.pending_invitation_email || !email.includes("@"),
               )}
             </Card>
           )}
@@ -2173,7 +2185,7 @@ function Workspace({
                     <Text variant="label">
                       {label(moving ? "client" : "chooseClient")}
                     </Text>
-                    {moving ? <Text>{selected?.name}</Text> : picker}
+                    {moving ? <Text>{selected && clientName(selected)}</Text> : picker}
                   </View>
                   {!moving && (
                     <View className="gap-2">
@@ -2437,7 +2449,6 @@ function Workspace({
         loading={busy}
         disabled={
           !name.trim() ||
-          !phone.trim() ||
           !validPrice ||
           (credits === 1 && !validRepetitions)
         }

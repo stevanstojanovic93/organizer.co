@@ -10,6 +10,9 @@ export interface Client {
   phone: string;
   note: string | null;
   linked: boolean;
+  account_id?: string | null;
+  account_deleted?: boolean;
+  pending_invitation_email?: string | null;
   avatar_path?: string | null;
   color?: string | null;
   auto_renew: boolean;
@@ -105,4 +108,20 @@ export function studioDate(date: Date) {
     month: "2-digit",
     day: "2-digit",
   }).format(date);
+}
+
+export function studioRemovalDetails(studio: Studio, clientId: string, now = Date.now()) {
+  const packages = studio.packages.filter((pack) => pack.client === clientId);
+  const ids = new Set(packages.map((pack) => pack.id));
+  const upcoming = studio.sessions.filter((session) =>
+    session.status === 'booked' && Date.parse(session.starts) > now &&
+    (session.client === clientId || (session.package && ids.has(session.package))),
+  ).length;
+  const paid = packages.filter((pack) => pack.price > 0).map((pack) => ({
+    id: pack.id,
+    credits: pack.credits,
+    remaining: pack.credits - pack.opening_used -
+      studio.sessions.filter((session) => session.package === pack.id && session.status === 'held').length,
+  })).filter((pack) => pack.remaining > 0);
+  return { upcoming, paid };
 }

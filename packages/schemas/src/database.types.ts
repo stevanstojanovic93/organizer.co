@@ -1303,6 +1303,7 @@ export type Database = {
     };
     Functions: {
       acknowledge_chat_delivery: { Args: { p_messages: string[] }; Returns: undefined };
+      decline_organization_invitation: { Args: { p_token: string }; Returns: undefined }
       notify_existing_invitee: { Args: { p_token: string }; Returns: boolean }
       accept_invitation: { Args: { p_token: string }; Returns: string };
       account_deletion_objects: {

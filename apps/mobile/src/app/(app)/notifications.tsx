@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
-import { CheckCheck, ListChecks, MailCheck, Minus, Trash2, X } from 'lucide-react-native';
+import { Check, CheckCheck, ListChecks, MailCheck, Minus, Trash2, X } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Card, cn, palette, Text } from '@organizer/ui';
@@ -12,6 +12,9 @@ import { ConfirmButton } from '@/components/confirm-button';
 import { LoadingScreen } from '@/components/loading-screen';
 import { MainScreen } from '@/components/main-screen';
 import { SubjectThumbnail } from '@/components/subject-thumbnail';
+import { useMutation } from '@tanstack/react-query';
+import { supabase } from '@/lib/supabase';
+import { useAcceptInvitation } from '@/lib/admin';
 import { errorMessageKey } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
 import { membershipNotification, notificationCoverSubject, notificationSubject, notificationTarget, useDeleteNotification, useMarkNotificationsRead, useNotificationCovers, useNotifications, type NotificationSelection, type Notification } from '@/lib/notifications';
@@ -28,6 +31,13 @@ export default function Inbox() {
   const notifications = useNotifications();
   const markRead = useMarkNotificationsRead();
   const remove = useDeleteNotification();
+  const accept = useAcceptInvitation();
+  const decline = useMutation({
+    mutationFn: async (token: string) => {
+      const { error } = await supabase.rpc('decline_organization_invitation', { p_token: token });
+      if (error) throw error;
+    },
+  });
   const [selecting, setSelecting] = useState(false);
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
 
@@ -36,7 +46,7 @@ export default function Inbox() {
   if (notifications.isLoading) return <LoadingScreen />;
   const allSelected = items.length > 0 && items.every(({ id }) => selectedKeys.includes(id));
   const selected = items.filter(({ id }) => selectedKeys.includes(id));
-  const pending = markRead.isPending || remove.isPending;
+  const pending = markRead.isPending || remove.isPending || accept.isPending || decline.isPending;
 
   const toggleSelection = () => {
     setSelecting(!selecting);
@@ -87,7 +97,7 @@ export default function Inbox() {
         </BottomActionBar>
       ) : undefined}
     >
-      {markRead.error || remove.error ? <Text role="alert">{t(errorMessageKey(markRead.error ?? remove.error))}</Text> : null}
+      {markRead.error || remove.error || accept.error || decline.error ? <Text role="alert">{t(errorMessageKey(markRead.error ?? remove.error ?? accept.error ?? decline.error))}</Text> : null}
       {notifications.error ? <Text role="alert">{t(errorMessageKey(notifications.error))}</Text> : null}
       {!notifications.error && items.length === 0 ? (
         <Card><Text variant="muted">{t('settings:inbox.empty')}</Text></Card>
@@ -101,7 +111,12 @@ export default function Inbox() {
           const coverSubject = notificationCoverSubject(n);
           const membership = membershipNotification(n);
           const payload = (n.payload ?? {}) as Record<string, unknown>;
-          const title = membership
+          const inviteToken = n.type === 'organization_invitation' && typeof payload.invite_token === 'string'
+            ? payload.invite_token : undefined;
+          const subjectName = typeof payload.subject_name === 'string' ? payload.subject_name : '';
+          const title = inviteToken
+            ? t('notifications:organization_invitation.title', { subject_name: subjectName })
+            : membership
             ? t(`notifications:${n.type}.namedTitle`, { subject_name: membership.subjectName })
             : t(`notifications:${n.type}.title`, { defaultValue: n.type, subject_name: payload.subject_name });
           const body = t(`notifications:${n.type}.body`, {
@@ -115,6 +130,31 @@ export default function Inbox() {
           });
           const checked = selectedKeys.includes(key);
           const selection = selectNotification(n);
+          if (inviteToken && !selecting) {
+            return (
+              <Card key={key} className={cn(unread && 'border-primary')}>
+                <View className="flex-row items-start gap-2">
+                  {unread && <View className="mt-2 h-2 w-2 rounded-full bg-primary" />}
+                  <View className="min-w-0 flex-1 gap-1">
+                    <Text role="heading" className="font-semibold" wrapLongWords>{title}</Text>
+                    <Text variant="muted" className="text-xs">{formatDateTime(n.created_at)}</Text>
+                  </View>
+                  <Button size="icon" variant="outline" disabled={pending}
+                    aria-label={t('settings:invite.dismiss')} onPress={() => decline.mutate(inviteToken, {
+                      onSuccess: () => remove.mutate([selection]),
+                    })}>
+                    <X size={18} color={colors.foreground} />
+                  </Button>
+                  <Button size="icon" disabled={pending} loading={accept.isPending && accept.variables === inviteToken}
+                    aria-label={t('settings:invite.accept')} onPress={() => accept.mutate(inviteToken, {
+                      onSuccess: () => remove.mutate([selection]),
+                    })}>
+                    <Check size={18} color={colors.primaryForeground} />
+                  </Button>
+                </View>
+              </Card>
+            );
+          }
           const row = (
             <SwipePressable
               role={selecting ? 'checkbox' : target ? 'link' : undefined}

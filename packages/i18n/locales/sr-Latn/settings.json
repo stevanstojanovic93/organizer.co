@@ -155,6 +155,7 @@
     }
   },
   "invite": {
+    "dismiss": "Odbij pozivnicu",
     "send": "Pošalji",
     "confirm": "Želite li da prihvatite pozivnicu za organizaciju?",
     "title": "Pozivnica",
@@ -258,7 +259,11 @@
     "client": "Vežbač",
     "newClient": "Dodaj vežbača",
     "name": "Ime i prezime",
-    "phone": "Telefon",
+    "studioClient": "Klijent studija",
+    "removalBooked": "Zakazani termini za otkazivanje: {count}",
+    "removalPaid": "Paket od {credits} časova · preostalo plaćenih časova: {remaining}",
+    "accountInactive": "Neaktivan nalog",
+    "phone": "Telefon (opciono)",
     "note": "Interna napomena",
     "email": "Organizer imejl",
     "invite": "Pozovi u studio",
@@ -284,6 +289,7 @@
     "trialBadge": "Probni",
     "trialName": "Ime i prezime",
     "unpaidBooking": "Bez evidentirane uplate",
+    "invitationPending": "Pozivnica već čeka odgovor.",
     "inviteSent": "Pozivnica je poslata",
     "chatRequiresAccount": "Član mora da prihvati pozivnicu za studio pre nego što možete da razgovarate.",
     "wholeMonth": "Prikaži ceo mesec",
