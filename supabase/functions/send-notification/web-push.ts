@@ -34,6 +34,9 @@ export function webPushPath(type: string, payload: Record<string, unknown>) {
     return `/moderation?organizationId=${payload.organization_id}`;
   }
   if (type === 'studio_training_booked') return '/';
+  if (type === 'studio_repeat_schedule' && uuid(payload.studio_org) && uuid(payload.repeat_package)) {
+    return `/studio?org=${payload.studio_org}&repeatPackage=${payload.repeat_package}`;
+  }
   if (uuid(payload.studio_org)) return `/studio?org=${payload.studio_org}`;
   if (uuid(payload.activity_id)) return `/activities/${payload.activity_id}`;
   if (uuid(payload.tribe_id)) return `/tribes/${payload.tribe_id}`;

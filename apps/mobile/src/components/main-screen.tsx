@@ -104,6 +104,7 @@ export function SubHeader({
   titleHref,
   subtitle,
   titleAccessory,
+  startAction,
   actions,
   fallback,
   onBack,
@@ -116,6 +117,7 @@ export function SubHeader({
   titleHref?: Href;
   subtitle?: string;
   titleAccessory?: ReactNode;
+  startAction?: ReactNode;
   actions?: ReactNode;
   fallback?: Href;
   onBack?: () => void;
@@ -137,6 +139,7 @@ export function SubHeader({
   return (
     <HeaderFrame className={cn('flex-row justify-between', alignTop ? 'items-start' : 'items-center', className)}>
       {showBack && <BackButton fallback={fallback} onBack={onBack} />}
+      {startAction}
       {titleContent && (titleHref ? (
         <Link href={titleHref} asChild>
           <Pressable role="link" className={cn(titleClass, 'min-h-touch rounded-md active:opacity-75 web:focus-visible:ring-2 web:focus-visible:ring-ring')}>
