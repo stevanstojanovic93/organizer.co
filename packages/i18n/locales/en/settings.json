@@ -155,6 +155,8 @@
     }
   },
   "invite": {
+    "send": "Send",
+    "confirm": "Accept this organization invitation?",
     "title": "Invitation",
     "accept": "Accept invitation",
     "accepted": "Welcome! You joined the organization.",

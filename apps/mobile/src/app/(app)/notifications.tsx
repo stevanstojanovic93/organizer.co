@@ -100,10 +100,10 @@ export default function Inbox() {
           const subject = notificationSubject(n);
           const coverSubject = notificationCoverSubject(n);
           const membership = membershipNotification(n);
+          const payload = (n.payload ?? {}) as Record<string, unknown>;
           const title = membership
             ? t(`notifications:${n.type}.namedTitle`, { subject_name: membership.subjectName })
-            : t(`notifications:${n.type}.title`, { defaultValue: n.type });
-          const payload = (n.payload ?? {}) as Record<string, unknown>;
+            : t(`notifications:${n.type}.title`, { defaultValue: n.type, subject_name: payload.subject_name });
           const body = t(`notifications:${n.type}.body`, {
             defaultValue: '',
             subject_name: typeof payload.subject_name === 'string' ? payload.subject_name : '',

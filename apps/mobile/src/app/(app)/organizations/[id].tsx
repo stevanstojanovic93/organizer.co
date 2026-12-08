@@ -1,12 +1,13 @@
 import { CancelButton } from '@/components/cancel-button';
 import { FloatingAction } from '@/components/floating-action';
 import { DetailActionMenu } from '@/components/detail-action-menu';
-import { useState } from 'react';
+import * as Linking from 'expo-linking';
+import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Check, ChevronDown, LogOut, MessageCircle, Pencil, Trash2 } from 'lucide-react-native';
-import { Badge, Button, Card, CardRows, Input, palette, Text } from '@organizer/ui';
+import { Check, ChevronDown, LogOut, MessageCircle, Plus, Pencil, Trash2 } from 'lucide-react-native';
+import { Badge, Button, Card, CardHeader, CardRows, Input, palette, Text } from '@organizer/ui';
 import { BottomActionBar } from '@/components/bottom-action-bar';
 import { ConfirmButton } from '@/components/confirm-button';
 import { Dialog } from '@/components/dialog';
@@ -20,7 +21,7 @@ import { SubjectThumbnail } from '@/components/subject-thumbnail';
 import { Screen } from '@/components/screen';
 import { TribeCard } from '@/components/tribe-card';
 import { UserAvatar } from '@/components/user-avatar';
-import { useAdminMembers, useDecideMember, useSetMemberRole, type OrgRole } from '@/lib/admin';
+import { useAdminMembers, useCreateInvitation, useSendInviteEmail, useDecideMember, useSetMemberRole, type OrgRole } from '@/lib/admin';
 import { errorMessageKey } from '@/lib/errors';
 import { useOrganizations, useOrganizationAction } from '@/lib/organizations';
 import { supabase } from '@/lib/supabase';
@@ -46,6 +47,32 @@ export default function OrganizationDetail() {
   const member = org?.my_status === 'active';
   const owner = member && org.my_role === 'owner';
   const canApprove = member && (owner || org.my_role === 'admin' || org.my_role === 'moderator');
+  const [inviting, setInviting] = useState(false);
+  const [email, setEmail] = useState('');
+  const [draft, setDraft] = useState<{ email: string; token: string }>();
+  const [toast, setToast] = useState('');
+  const createInvitation = useCreateInvitation(id);
+  const deliverInvitation = useSendInviteEmail();
+  const sending = createInvitation.isPending || deliverInvitation.isPending;
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(''), 3500);
+    return () => clearTimeout(timer);
+  }, [toast]);
+  const send = async () => {
+    const recipient = email.trim().toLowerCase();
+    try {
+      const token = draft?.email === recipient ? draft.token : await createInvitation.mutateAsync({ email: recipient, role: 'member' });
+      setDraft({ email: recipient, token });
+      await deliverInvitation.mutateAsync({ token, redirectBase: Linking.createURL('') });
+      setDraft(undefined);
+      setInviting(false);
+      setEmail('');
+      setToast(t('settings:admin.emailSent', { email: recipient }));
+    } catch {
+      // Mutation errors are displayed inside the sheet.
+    }
+  };
   const members = useAdminMembers(member ? id : undefined);
   const groups = useTribes(member ? id : undefined, true);
   const setRole = useSetMemberRole(id);
@@ -197,8 +224,8 @@ export default function OrganizationDetail() {
         void organizations.refetch();
         if (member) { void members.refetch(); void groups.refetch(); }
       }}
-      floatingAction={member && <FloatingAction icon={MessageCircle} label={t('common:orgs.chat')}
-        loading={chatBusy} onPress={() => void openChat()} />}
+      floatingAction={<>{toast ? <View className="absolute bottom-24 right-4 rounded-xl bg-green-800 px-4 py-3"><Text role="status" className="text-white">{toast}</Text></View> : null}{member && <FloatingAction icon={MessageCircle} label={t('common:orgs.chat')}
+        loading={chatBusy} onPress={() => void openChat()} />}</>}
     >
       {!org ? <Card><Text role="alert">{organizations.error ? t(errorMessageKey(organizations.error)) : t('common:orgs.unavailable')}</Text></Card> : <>
         <Card>
@@ -245,7 +272,25 @@ export default function OrganizationDetail() {
         </Card>
         {member ? <>
           <Card>
-            <Text variant="h3">{t('common:orgs.members')}</Text>
+            <CardHeader divided className="flex-row items-center justify-between gap-3">
+              <Text variant="h3">{t('common:orgs.members')}</Text>
+              {owner && <Button size="icon" aria-label={t('settings:invite.title')} onPress={() => {
+                createInvitation.reset();
+                deliverInvitation.reset();
+                setInviting(true);
+              }}><Plus size={18} color={palette[scheme].primaryForeground} /></Button>}
+            </CardHeader>
+            {owner && inviting && <Dialog presentation="bottom" title={t('settings:invite.title')}
+              closeLabel={t('common:actions.close')} onClose={() => { if (!sending) setInviting(false); }}
+              contentClassName="gap-2 p-4" footer={<Button loading={sending}
+                disabled={!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())} onPress={() => void send()}>
+                <Text>{t('settings:invite.send')}</Text></Button>}>
+              <Text variant="label">{t('settings:admin.inviteEmail')}</Text>
+              <Input accessibilityLabel={t('settings:admin.inviteEmail')} keyboardType="email-address"
+                autoCapitalize="none" autoCorrect={false} editable={!sending} value={email} onChangeText={setEmail} />
+              {(createInvitation.error || deliverInvitation.error) && <Text role="alert" className="text-destructive">
+                {t(errorMessageKey(createInvitation.error ?? deliverInvitation.error))}</Text>}
+            </Dialog>}
             {active.map((person) => {
               const role = t(`settings:profile.roles.${person.role}`);
               const roleChip = <Badge variant="secondary" className="self-center"><Text>{role}</Text></Badge>;

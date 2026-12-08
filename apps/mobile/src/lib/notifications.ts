@@ -150,6 +150,7 @@ export function useDeleteNotification() {
 /** Where a notification leads in the app. */
 export function notificationTarget(n: Notification): { pathname: string; params: Record<string, string> } | null {
   const payload = (n.payload ?? {}) as Record<string, unknown>;
+  if (n.type === 'organization_invitation' && typeof payload.invite_token === 'string') return { pathname: '/(app)/invite/[token]', params: { token: payload.invite_token } };
   if (n.type === 'studio_training_booked') return { pathname: '/(app)', params: {} };
   if (n.type === 'studio_repeat_schedule' && typeof payload.studio_org === 'string' && typeof payload.repeat_package === 'string') {
     return { pathname: '/(app)/studio', params: { org: payload.studio_org, repeatPackage: payload.repeat_package } };

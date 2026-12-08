@@ -25,6 +25,9 @@ export function isPushEndpoint(endpoint: string) {
 }
 
 export function webPushPath(type: string, payload: Record<string, unknown>) {
+  if (type === 'organization_invitation' && typeof payload.invite_token === 'string' && /^[0-9a-f]{64}$/.test(payload.invite_token)) {
+    return `/invite/${payload.invite_token}`;
+  }
   const uuid = (value: unknown): value is string =>
     typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
   if (type === 'chat_message' && uuid(payload.subject_id) && (payload.kind === 'activity' || payload.kind === 'tribe' || payload.kind === 'organization' || payload.kind === 'studio_direct')) {

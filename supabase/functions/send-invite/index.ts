@@ -1,13 +1,3 @@
-// Emails an organization invitation through Supabase Auth's own mailer (no extra email
-// provider): new people get Supabase's invite email, existing accounts a sign-in link.
-// Either link signs the person in and opens /invite/<token> in the app, where they accept.
-//
-// Body: { token: string, redirectBase: string }
-// - token: the raw invite token returned once by create_invitation()
-// - redirectBase: the app's base URL (e.g. http://localhost:8081/). Supabase only redirects
-//   to URLs on the project's allow list, so a wrong value cannot send people elsewhere.
-// Only admins of the invitation's organization may call it (checked through RLS).
-
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2.119.2/cors';
 
@@ -35,7 +25,7 @@ Deno.serve(async (req) => {
   const asUser = createClient(url, anonKey, { global: { headers: { Authorization: authHeader } } });
   const { data: invitation } = await asUser
     .from('invitations')
-    .select('id, email, accepted_at, expires_at')
+    .select('id, email, accepted_at, expires_at, invited_by, organization_id')
     .eq('token_hash', await sha256Hex(token))
     .maybeSingle();
   if (!invitation) return Response.json({ error: 'not_found' }, { headers: corsHeaders, status: 404 });
@@ -47,14 +37,23 @@ Deno.serve(async (req) => {
   const redirectTo = `${base}auth-callback?next=${encodeURIComponent(`/invite/${token}`)}`;
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
-  const invite = await admin.auth.admin.inviteUserByEmail(invitation.email, { redirectTo });
+  const notify = () => admin.rpc('notify_existing_invitee', { p_token: token });
+  const existing = await notify();
+  if (existing.error) return Response.json({ error: 'delivery_failed' }, { headers: corsHeaders, status: 502 });
+  if (existing.data) return Response.json({ sent: 'notification' }, { headers: corsHeaders });
+
+  const [inviter, organization] = await Promise.all([
+    admin.from('profiles').select('display_name, locale').eq('id', invitation.invited_by).single(),
+    admin.from('organizations').select('name').eq('id', invitation.organization_id).single(),
+  ]);
+  if (!inviter.data || !organization.data) return Response.json({ error: 'inviter_unavailable' }, { headers: corsHeaders, status: 502 });
+  const invite = await admin.auth.admin.inviteUserByEmail(invitation.email, {
+    redirectTo,
+    data: { inviter_name: inviter.data.display_name, organization_name: organization.data.name, invite_english: inviter.data.locale === 'en' },
+  });
   if (!invite.error) return Response.json({ sent: 'invite' }, { headers: corsHeaders });
-
-  // Already has an account: send a normal sign-in link instead.
-  const alreadyRegistered = invite.error.status === 422 || /already.*registered|exists/i.test(invite.error.message);
-  if (!alreadyRegistered) return Response.json({ error: invite.error.message }, { headers: corsHeaders, status: 502 });
-
-  const otp = await admin.auth.signInWithOtp({ email: invitation.email, options: { shouldCreateUser: false, emailRedirectTo: redirectTo } });
-  if (otp.error) return Response.json({ error: otp.error.message }, { headers: corsHeaders, status: 502 });
-  return Response.json({ sent: 'sign_in_link' }, { headers: corsHeaders });
+  if (invite.error.status === 422 && (await notify()).data) {
+    return Response.json({ sent: 'notification' }, { headers: corsHeaders });
+  }
+  return Response.json({ error: invite.error.message }, { headers: corsHeaders, status: 502 });
 });

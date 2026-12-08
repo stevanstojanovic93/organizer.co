@@ -155,6 +155,8 @@
     }
   },
   "invite": {
+    "send": "Pošalji",
+    "confirm": "Želite li da prihvatite pozivnicu za organizaciju?",
     "title": "Pozivnica",
     "accept": "Prihvati pozivnicu",
     "accepted": "Dobrodošli! Pridružili ste se organizaciji.",

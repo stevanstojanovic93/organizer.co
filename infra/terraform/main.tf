@@ -8,7 +8,7 @@ locals {
   project_name = var.project_name != "" ? var.project_name : local.default_name
 
   auth_email_subjects = {
-    invite           = "You're invited to join organizer.co"
+    invite           = "Pozivnica"
     magic_link       = "Your organizer.co sign-in code"
     confirmation     = "Verify your email for organizer.co"
     recovery         = "Reset your organizer.co password"

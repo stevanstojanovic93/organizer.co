@@ -13,7 +13,8 @@ export const supabase = createClient<Database>(env.supabaseUrl, env.supabaseAnon
     storage: Platform.OS === 'web' ? undefined : secureStorage,
     autoRefreshToken: true,
     persistSession: true,
-    detectSessionInUrl: Platform.OS === 'web' && new URLSearchParams(globalThis.location?.search).get('addAccount') !== '1',
+    detectSessionInUrl: Platform.OS === 'web' && new URLSearchParams(globalThis.location?.search).get('addAccount') !== '1' &&
+      !new URLSearchParams(globalThis.location?.search).get('next')?.startsWith('/invite/'),
     flowType: 'pkce',
   },
 });

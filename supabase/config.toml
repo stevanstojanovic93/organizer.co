@@ -63,7 +63,7 @@ secure_password_change = true
 max_frequency = "60s"
 
 [auth.email.template.invite]
-subject = "You're invited to join organizer.co"
+subject = "Pozivnica"
 content_path = "./supabase/templates/invite.html"
 
 [auth.email.template.magic_link]

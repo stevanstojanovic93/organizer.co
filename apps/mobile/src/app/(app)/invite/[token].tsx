@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Card, Text } from '@organizer/ui';
+import { ConfirmDialog } from '@/components/confirm-button';
 import { SubHeader } from '@/components/main-screen';
 import { Screen } from '@/components/screen';
 import { useAcceptInvitation } from '@/lib/admin';
@@ -23,17 +24,13 @@ export default function AcceptInvite() {
             </Button>
           </>
         ) : (
-          <>
-            <Text variant="muted">{t('settings:invite.signInFirst')}</Text>
-            {accept.error ? (
-              <Text role="alert" className="text-destructive">
-                {t(errorMessageKey(accept.error))}
-              </Text>
-            ) : null}
-            <Button loading={accept.isPending} onPress={() => accept.mutate(token)}>
-              <Text>{t('settings:invite.accept')}</Text>
-            </Button>
-          </>
+          accept.error ? <>
+            <Text role="alert" className="text-destructive">{t(errorMessageKey(accept.error))}</Text>
+            <Button variant="outline" onPress={() => router.replace('/notifications')}><Text>OK</Text></Button>
+          </> : <ConfirmDialog variant="default" message={t('settings:invite.confirm')}
+            confirmLabel={t('settings:invite.accept')} loading={accept.isPending}
+            onCancel={() => router.replace('/notifications')} onConfirm={() => accept.mutate(token)} />
+
         )}
       </Card>
     </Screen>

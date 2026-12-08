@@ -23,6 +23,7 @@ function fragmentTokens(url: string | null) {
 // Then continues to ?next=... (an in-app path) or the home screen.
 export default function AuthCallback() {
   const { code, next, oauth, addAccount } = useLocalSearchParams<{ code?: string; next?: string; oauth?: string; addAccount?: string }>();
+  const inviteStarted = useRef(false);
   const addingStarted = useRef(false);
   const url = Linking.useLinkingURL();
   const invitationUrl = oauth === '1' ? null : url;
@@ -59,7 +60,19 @@ export default function AuthCallback() {
     }
     const tokens = fragmentTokens(invitationUrl);
     if (tokens) {
-      void supabase.auth.setSession(tokens).finally(go);
+      if (inviteStarted.current) return;
+      inviteStarted.current = true;
+      void supabase.auth.setSession(tokens).then(async ({ data, error }) => {
+        const invitation = /^\/invite\/([0-9a-f]{64})$/.exec(safeNext(next));
+        if (!error && data.session && invitation) {
+          const result = await supabase.rpc('accept_invitation', { p_token: invitation[1]! });
+          if (!result.error) {
+            router.replace('/');
+            return;
+          }
+        }
+        go();
+      });
       return;
     }
     if (code) {

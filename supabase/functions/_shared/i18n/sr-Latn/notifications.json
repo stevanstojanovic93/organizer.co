@@ -1,4 +1,8 @@
 {
+  "organization_invitation": {
+    "title": "Pozvani ste u organizaciju {subject_name}",
+    "body": "Otvorite da prihvatite pozivnicu."
+  },
   "organization_invitation_joined": {
     "title": "Pristupanje organizaciji",
     "body": "Pristupili ste organizaciji {subject_name}."
