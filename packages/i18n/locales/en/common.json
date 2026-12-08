@@ -1,4 +1,5 @@
 {
+  "moreActions": "More actions",
   "organizationCategories": {
     "label": "Category",
     "none": "No category",
@@ -23,7 +24,8 @@
     "ascending": "Ascending",
     "descending": "Descending",
     "noResults": "No matching results.",
-    "myOrganizations": "My organizations",
+    "createdByMe": "Created by me",
+    "myOrganizations": "Organizations I joined",
     "otherOrganizations": "Other organizations"
   },
   "selectedMembers": "Selected people",
@@ -34,6 +36,7 @@
   },
   "appName": "Organizer.co",
   "actions": {
+    "close": "Close",
     "save": "Save",
     "cancel": "Cancel",
     "confirm": "Confirm",
@@ -72,6 +75,8 @@
   "yes": "Yes",
   "no": "No",
   "nav": {
+    "calendar": "Calendar",
+    "members": "Members",
     "activities": "Activities",
     "tribes": "Groups",
     "inbox": "Notifications",

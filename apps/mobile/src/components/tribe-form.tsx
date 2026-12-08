@@ -6,12 +6,17 @@ import { Button, Card, Input, Text } from '@organizer/ui';
 import { CoverPicker } from '@/components/cover-image';
 import type { CoverInput } from '@/lib/cover-images';
 import { ChoiceDropdown } from '@/components/choice-dropdown';
+import { LoadingScreen } from '@/components/loading-screen';
+import { MemberPicker } from '@/components/member-picker';
 import { errorMessageKey } from '@/lib/errors';
+import { useOrgMembers } from '@/lib/org';
 import type { TribeInput } from '@/lib/tribes';
+import { useAuth } from '@/providers/auth-provider';
 
 /** Name, description, join policy and listing of a tribe (create and edit). */
 export function TribeForm({
   initial,
+  organizationId,
   submitLabel,
   submitIcon,
   onSubmit,
@@ -21,6 +26,7 @@ export function TribeForm({
   renderSubmit,
 }: {
   initial?: TribeInput;
+  organizationId?: string;
   submitLabel: string;
   submitIcon?: ReactNode;
   onSubmit: (input: TribeInput) => void;
@@ -35,6 +41,10 @@ export function TribeForm({
   const [description, setDescription] = useState(initial?.description ?? '');
   const [joinPolicy, setJoinPolicy] = useState<TribeInput['joinPolicy']>(initial?.joinPolicy ?? 'open');
   const [isListed, setIsListed] = useState(initial?.isListed ?? true);
+  const [memberIds, setMemberIds] = useState<string[]>([]);
+  const { session } = useAuth();
+  const showMemberPicker = !initial && !!organizationId && joinPolicy === 'invite';
+  const members = useOrgMembers(showMemberPicker ? organizationId : undefined);
   const valid = name.trim().length >= 2;
 
   const feedback = error ? (
@@ -42,7 +52,9 @@ export function TribeForm({
       {t(errorMessageKey(error))}
     </Text>
   ) : null;
-  const submit = () => onSubmit({ name, description, joinPolicy, isListed, cover });
+  const submit = () => onSubmit({
+    name, description, joinPolicy, isListed, cover, memberIds: showMemberPicker ? memberIds : [],
+  });
   const action = renderSubmit ? renderSubmit(submit, !valid) : (
     <Button disabled={!valid} loading={loading} onPress={submit}>
       {!loading ? submitIcon : null}
@@ -80,6 +92,26 @@ export function TribeForm({
           required
         />
       </View>
+      {showMemberPicker ? (
+        <View className="gap-2">
+          <Text variant="label">{t('tribes:addMembers')} ({memberIds.length})</Text>
+          {members.isLoading ? <LoadingScreen /> : members.isError ? (
+            <>
+              <Text role="alert" className="text-destructive">{t(errorMessageKey(members.error))}</Text>
+              <Button variant="outline" onPress={() => void members.refetch()}>
+                <Text>{t('common:actions.retry')}</Text>
+              </Button>
+            </>
+          ) : (
+            <MemberPicker
+              members={members.data ?? []}
+              selected={memberIds}
+              onChange={setMemberIds}
+              exclude={session ? [session.user.id] : []}
+            />
+          )}
+        </View>
+      ) : null}
       <View className="gap-2">
         <Text variant="label">{t('tribes:visibilityLabel')}</Text>
         <ChoiceDropdown

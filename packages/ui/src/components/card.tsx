@@ -8,7 +8,7 @@ type Props = ViewProps & { className?: string };
 const dividedHeader = 'border-b border-border pb-3';
 
 export function Card({ className, ...props }: Props) {
-  return <View className={cn('gap-4 rounded-lg border border-border bg-card p-5 sm:p-6', className)} {...props} />;
+  return <View className={cn('gap-6 rounded-lg border border-border bg-card p-5 sm:p-6', className)} {...props} />;
 }
 
 export function CardHeader({ className, divided, ...props }: Props & { divided?: boolean }) {
@@ -35,12 +35,12 @@ export function CardFooter({ className, ...props }: Props) {
   return <View className={cn('flex-row items-center gap-2', className)} {...props} />;
 }
 
-export function CardRows({ children }: { children: ReactNode }) {
+export function CardRows({ children, className }: { children: ReactNode; className?: string }) {
   const rows = Children.toArray(children);
   if (!rows.length) return null;
 
   return (
-    <View className="gap-3">
+    <View className={cn("gap-3", className)}>
       {Children.map(rows, (row, index) => (
         <>
           {index > 0 ? <View className="border-t border-border" /> : null}

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { randomUUID } from 'expo-crypto';
+import { randomUUID } from '@/lib/random-uuid';
 import type { File } from 'expo-file-system';
 import type { ImagePickerAsset } from 'expo-image-picker';
 

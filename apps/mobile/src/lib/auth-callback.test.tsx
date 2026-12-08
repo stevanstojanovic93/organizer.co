@@ -4,8 +4,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Platform } from 'react-native';
 
 import AuthCallback from '../app/auth-callback';
+import { finishGoogleAccount } from './accounts';
 import { supabase } from './supabase';
 
+jest.mock('./accounts', () => ({ finishGoogleAccount: jest.fn() }));
 jest.mock('expo-linking', () => ({ useLinkingURL: jest.fn() }));
 jest.mock('expo-router', () => ({ router: { replace: jest.fn() }, useLocalSearchParams: jest.fn() }));
 jest.mock('@/components/loading-screen', () => ({ LoadingScreen: () => null }));
@@ -99,4 +101,13 @@ it('still opens server-sent invitations with fragment tokens', async () => {
 
   await waitFor(() => expect(router.replace).toHaveBeenCalledWith(invitePath));
   expect(supabase.auth.setSession).toHaveBeenCalledWith({ access_token: 'access', refresh_token: 'refresh' });
+});
+
+it('activates the additional Google account through the saved-account flow', async () => {
+  params.mockReturnValue({ oauth: '1', addAccount: '1', code: 'additional-account-code' });
+  jest.mocked(finishGoogleAccount).mockResolvedValue(undefined);
+  render(<AuthCallback />);
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/profile'));
+  expect(finishGoogleAccount).toHaveBeenCalledWith('additional-account-code');
+  expect(exchangeCode).not.toHaveBeenCalled();
 });

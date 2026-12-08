@@ -1,8 +1,10 @@
+import { useState } from 'react';
+import { supabase } from '@/lib/supabase';
 import { Link, Redirect } from 'expo-router';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { Badge, Button, Card, Text } from '@organizer/ui';
+import { Badge, Input, Button, Card, Text } from '@organizer/ui';
 import { ConfirmButton } from '@/components/confirm-button';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SubHeader } from '@/components/main-screen';
@@ -14,6 +16,18 @@ export default function Platform() {
   const { t } = useTranslation(['settings', 'errors']);
   const access = useSuperowner();
   const organizations = usePlatformOrganizations(access.data === true);
+  const [email,setEmail]=useState('');
+  const [feedback,setFeedback]=useState('');
+  const [saving,setSaving]=useState(false);
+  async function assign() {
+    setSaving(true);
+    try {
+      const {error}=await supabase.rpc('create_slawka',{owner_email:email.trim()});
+      if(error) throw error;
+      setFeedback(t('settings:studio.saved'));
+      await organizations.refetch();
+    } catch {setFeedback(t('settings:studio.failed'));} finally {setSaving(false);}
+  }
   const remove = useDeleteOrganization();
   const error = access.error ?? organizations.error ?? remove.error;
 
@@ -22,6 +36,12 @@ export default function Platform() {
 
   return (
     <Screen header={<SubHeader title={t('settings:platform.title')} fallback="/profile" />}>
+      {access.data && organizations.data && !organizations.data.some(o=>o.slug==='slawka') && <Card>
+        <Text>{t('settings:studio.owner')}</Text>
+        <Input aria-label={t('settings:studio.owner')} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address"/>
+        <Button disabled={saving||!email.includes('@')} onPress={()=>void assign()}><Text>{t('settings:studio.create')}</Text></Button>
+      </Card>}
+      {!!feedback && <Text role="alert">{feedback}</Text>}
       {error ? <Text role="alert" className="text-destructive">{t(errorMessageKey(error))}</Text> : null}
       {organizations.data?.length === 0 ? <Text variant="muted">{t('settings:platform.noOrganizations')}</Text> : null}
       {organizations.data?.map((org) => (

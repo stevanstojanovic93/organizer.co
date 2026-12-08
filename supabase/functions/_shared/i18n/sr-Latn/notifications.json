@@ -1,4 +1,12 @@
 {
+  "organization_invitation_joined": {
+    "title": "Pristupanje organizaciji",
+    "body": "Pristupili ste organizaciji {subject_name}."
+  },
+  "organization_invitation_accepted": {
+    "title": "Pozivnica prihvaćena",
+    "body": "{actor_name} je prihvatio/la pozivnicu za {subject_name}."
+  },
   "chat_message": {
     "title": "Nova poruka u četu",
     "body": "Otvori čet da je pročitaš."
@@ -23,6 +31,14 @@
   "tribe_activity_published": {
     "title": "Nova aktivnost u tvojoj grupi",
     "body": "Otvori aktivnost da vidiš detalje i da se pridružiš."
+  },
+  "organization_group_created": {
+    "title": "Nova grupa u tvojoj organizaciji",
+    "body": "Otvori grupu da vidiš detalje."
+  },
+  "organization_activity_published": {
+    "title": "Nova aktivnost u organizaciji",
+    "body": "Otvori aktivnost da vidiš detalje."
   },
   "activity_start_reminder": {
     "title": "Aktivnost uskoro počinje",
@@ -52,7 +68,7 @@
   },
   "activity_cancelled": {
     "title": "Aktivnost otkazana",
-    "body": "Aktivnost na koju ste se prijavili je otkazana."
+    "body": "Aktivnost je otkazana."
   },
   "activity_removed_by_moderator": {
     "title": "Aktivnost uklonjena",
@@ -70,13 +86,25 @@
     "title": "Vrsta aktivnosti nije odobrena",
     "body": "Predložena vrsta aktivnosti nije odobrena."
   },
+  "activity_invite_accepted": {
+    "title": "Poziv za aktivnost je prihvaćen",
+    "body": "{actor_name} je prihvatio/la poziv za aktivnost {activity_title}."
+  },
+  "activity_invite_declined": {
+    "title": "Poziv za aktivnost je odbijen",
+    "body": "{actor_name} je odbio/la poziv za aktivnost {activity_title}."
+  },
   "activity_invited": {
     "title": "Pozvani ste",
-    "body": "Pozvani ste na privatnu aktivnost."
+    "body": "Pozvan/a si na aktivnost."
   },
   "tribe_added": {
     "title": "Dodati ste u grupu",
     "body": "Dodati ste u grupu."
+  },
+  "tribe_archived": {
+    "title": "Grupa je arhivirana",
+    "body": "Grupa čiji si član je arhivirana."
   },
   "tribe_archived_by_moderator": {
     "title": "Grupa je arhivirana",
@@ -106,5 +134,25 @@
   "organization_ownership_transferred": {
     "title": "Vlasništvo nad organizacijom je preneto",
     "body": "Sada si vlasnik organizacije {subject_name}."
+  },
+  "studio_upcoming": {
+    "title": "SLAWKA",
+    "body": "Uskoro počinje trening za {client_name}."
+  },
+  "studio_training_booked": {
+    "title": "Trening je zakazan",
+    "body": "Imate zakazan trening kod {subject_name}."
+  },
+  "studio_member_upcoming": {
+    "title": "Podsetnik za trening",
+    "body": "Imate zakazan trening kod {subject_name}."
+  },
+  "studio_repeat_schedule": {
+    "title": "Ponovi raspored treninga",
+    "body": "Ponovo zakazati treninge za {client_name} po istom rasporedu?"
+  },
+  "studio_renewal": {
+    "title": "SLAWKA",
+    "body": "Vreme je za obnovu paketa za {client_name}."
   }
 }

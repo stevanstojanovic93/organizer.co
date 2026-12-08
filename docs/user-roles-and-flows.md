@@ -119,7 +119,7 @@ Full members can publish activities directly and join according to each activity
 - they host or co-host it (drafts included);
 - it is not a draft and its visibility is `organization`;
 - visibility `tribe` and they are an active member of that tribe;
-- visibility `invite` and they were invited;
+- they were explicitly invited to the activity;
 - they already have a participation row (even `left` or `declined`);
 - they are an org moderator, admin or owner: sees every non-private activity (drafts included), and a private one only while it has an open report.
 
@@ -137,9 +137,9 @@ Full members can publish activities directly and join according to each activity
 | Capacity | Minimum of one, with defaults from the chosen type. An optional maximum must be at least the minimum |
 | Join policy | Open accepts eligible participants immediately when there is room. Approval sends a request to the hosts. A private post with open joining uses invite-only joining |
 | Waitlist | Controls direct joins at capacity. It defaults to on |
-| Repeat | Daily, weekly, monthly, or on selected weekdays. Repeating requires a start time and creates 2–52 separate activities |
+| Repeat | Daily, weekly, monthly, or on selected weekdays. Repeating requires a start time and creates four separate activities, including the first |
 
-**Repeat or copy.** A repeat publishes the chosen occurrences, including any invitations, in one transaction. Each occurrence has its own participants and chat. Use **Copy activity** on an activity you host to open a new, prefilled form. Editing affects the selected occurrence. [Occurrence tests](../supabase/tests/013_activity_occurrences_and_covers.test.sql)
+**Repeat or copy.** A repeat publishes four occurrences, including any invitations, in one transaction. Each occurrence has its own participants and chat. Use **Copy activity** on an activity you host to open a new, prefilled form. Editing affects the selected occurrence. [Occurrence tests](../supabase/tests/013_activity_occurrences_and_covers.test.sql)
 
 **Join an activity.** The checks run in this order and the first failing one wins:
 
@@ -171,29 +171,39 @@ stateDiagram-v2
 
 Hosts and people **going** have access to activity chat and private details.
 
-Hosts are notified when someone joins or requests a spot. The database locks the activity during a join so simultaneous requests cannot claim the same spot.
+Hosts are notified when someone joins or requests a spot. A new request after a decline triggers another push and reappears in the activity’s Requests list. Hosts use the check and cross icons to decide. While the request is pending, the applicant sees the request status without a bottom action bar. The database locks the activity during a join so simultaneous requests cannot claim the same spot.
 
 **Activity status updates itself** after every join, leave or decision: going ≥ max → `full`; going ≥ min → `confirmed`; otherwise `published`. An explicit end time removes the activity and its private details. An activity with no end time remains open until a host or moderation action closes it. Scheduled activities show a clock until they start and a green dot while active. Hosts and people going receive a reminder about five minutes before the start. Delivery to a device requires push to be enabled.
 
-**Leave an activity.** Going, waitlisted or requested → `left`. The earliest waitlisted people are promoted to going until the spots are full again, and each is notified. Leaving also removes them from the activity chat. The main host can't leave.
+**Leave an activity.** If you are going or on the waitlist, select Leave and confirm in the dialog to move to `left`. The earliest waitlisted people are promoted to going until the spots are full again, and each is notified. Leaving also removes them from the activity chat. The main host can't leave.
 
 **Re-joining.** Someone who left or was declined can join again; the same checks apply and they go to the back of any waitlist.
 
 **Food order activities.** People going can add and delete their own orders in the app, with an optional note and price in RSD. Everyone who can see the activity sees all orders. Hosts can delete any order.
 
-**Reporting.** Any active member can report an activity, tribe or user (once each, with a reason), and any chat message in a conversation they belong to. Reporters see their own reports; moderators see all.
+**Reporting.** Any active member can report an activity, tribe or user (once each, with a reason), and any chat message in a conversation they belong to. Report a person from the chat message menu. Group member, activity participant, and waitlist rows show people without a report action. Reporters see their own reports, and moderators see all.
 
 **Custom activity type.** A full member proposes a type for their org. It starts `pending` and creates an approval for admins. The proposer is notified when it's approved or rejected.
 
+### Browsing and refreshing
+
+- Role chips appear beside names in group and organization member lists, the confirmed activity participants list, and the activity organizer team. Authorized organization owners can open the role picker from the chip.
+- Group covers, activity covers, and organization logos reserve their space with a placeholder while the image loads. Uploads share a 2 MB size limit. Larger images are resized and compressed before upload.
+- Loading indicators use the current theme’s foreground color or the contrasting text color on a filled button.
+- Touch browsers use 16 px text in editing fields to avoid Safari zoom on focus. Scrollable forms keep the focused field above the on-screen keyboard. The chat composer stays below the message list, within the visible screen.
+
+- The **Created by me** filter on Activities, Groups, and Organizations shows items the signed-in user created. In **All**, separate titled sections distinguish creations from joined items. Other activities retain their schedule sections. An organization remains attributed to its creator after ownership is transferred.
+- Pull down from the top of the scrollable content to refresh the current list or activity or group details. Native apps use the platform refresh control. Mobile web uses a 64 CSS pixel downward pull.
+
 ## Chat and Inbox
 
-- **Chats.** Browse account-wide conversations, or open a chat from its group or activity. Membership follows active group membership, activity hosting, or going status.
-- **Messages.** Send text and supported attachments, reply to messages, and edit or delete your own messages. Chat renders previews for supported links. Deleted messages leave placeholders that you can hide for yourself. Use the message menu to report a message or, in an organization chat, its author. The server allows up to 4,000 characters and 20 sends per minute.
+- **Chats.** Browse account-wide conversations, or open a chat from its group or activity. Membership follows active group membership, activity hosting, or going status. Tap the conversation title to open its group, activity, or organization.
+- **Messages.** Send text and supported attachments, reply to messages, and edit or delete your own messages. Tapping Send returns focus to the composer so you can keep typing. Chat renders previews for supported links. Deleted messages leave placeholders that you can hide for yourself. Use the message menu to report a message or, in an organization chat, its author. The server allows up to 4,000 characters and 20 sends per minute.
 - **Receipts.** Outgoing delivery and seen indicators reflect other members’ delivery and read positions. A chat open in the foreground marks messages and corresponding notifications read through the latest loaded message.
 - **Dismiss a chat.** Dismissal hides it from your list and clears its chat notifications through the dismissal point. A later message can bring the conversation back.
-- **Inbox.** Open or mark notifications read and delete individual or selected entries. Chat notifications drive the Chats badge. Other notifications appear in Inbox. Opening an entry follows its destination when available.
+- **Inbox.** Open or mark notifications read and delete individual or selected entries. Chat notifications drive the Chats badge. Other notifications appear in Inbox. Opening an entry follows its destination when available. When marking a selection as read or deleting it, the loading indicator stays inside the existing button so the actions keep their positions.
 
-**Push notifications.** The `send-notification` Edge Function sends native (Expo) and browser pushes when a new notification row is inserted and the recipient has push enabled for that event. Grouped membership events send a push on the initial insert. Later events that update the same row refresh the in-app inbox.
+**Push notifications.** The `send-notification` Edge Function sends native (Expo) and browser pushes when a new notification row is inserted and the recipient has push enabled for that event. Grouped membership events send a push on the initial insert. Later events that update the same row refresh the in-app inbox. A returning activity applicant also triggers another push.
 
 | Events that send a push | Information in the push |
 | --- | --- |
@@ -203,14 +213,27 @@ Hosts are notified when someone joins or requests a spot. The database locks the
 | Group join request accepted or declined | Group name and decision |
 | Activity join request accepted or declined | Activity title and decision |
 | Group leadership transferred or a member added directly | Group name and the recipient’s new role or membership |
-| New open activity published in a group | Group name, activity title, and how to join |
-| Private activity invitation, co-host assignment, or waitlist promotion | Activity title and what changed for the recipient |
-| Activity cancelled or removed by a moderator | Activity title and what happened |
+| New organization group listed at creation | Group name and a link to the group |
+| New activity published in a group, including activities that require host approval | Group name, activity title, and a link to the activity |
+| New organization-wide activity published without a group, when the creator selects Notify the organization | Activity title and a link to the activity or the first occurrence of the series |
+| Activity invitation, co-host assignment, or waitlist promotion | Activity title and what changed for the recipient |
+| Activity invitation accepted or declined | Invitee, activity title, and response, sent to the publisher |
+| Activity cancelled, deleted by its host, or removed by a moderator | Activity title and what happened |
+| Group archived by its creator | Group name, sent to the other active members |
 | Group archived by a moderator | Group name and what happened |
 | Proposed activity type approved or rejected | Proposed type name and decision |
 | Activity or group reported | Reported activity or group name and a link to moderation |
 
 Chat text is shortened with an ellipsis only if the serialized push exceeds the provider’s payload limit. The complete message stays available in chat. Browser push requires per-account opt-in. Native push requires notification permission in a signed build. Account switching unregisters the outgoing account’s device. [Browser setup](../README.md#browser-push-notifications) · [Native setup](../README.md#native-push)
+
+### Activity publication notifications
+
+Creating an activity or group does not notify its creator about their own action. The creator can still receive notifications for later joins and scheduled activity reminders.
+
+- **Group activity.** Publishing queues a notification for other active group members with active organization membership, including when joining requires approval. An organization-visible activity in a listed group can also notify other active members of the organization.
+- **Organization-wide activity without a group.** In the creation form, **Notify the organization** defaults to **No**. Selecting **Yes** queues one announcement for each other active member of that organization. A recurring publication queues one announcement per recipient and links to the first occurrence. Editing the activity does not resend the announcement. With the option off, the activity still appears in the feed for eligible members.
+- **Private activity.** The organization-wide option is unavailable. Selected invitees receive an individual invitation with Accept and Decline actions on the activity screen.
+- **Delivery.** Publication notifications use the existing inbox and push pipeline. An in-app opt-out for the event suppresses its notification row. A push opt-out suppresses device delivery. Browser and native delivery require a registered endpoint.
 
 ## Private activities
 
@@ -232,7 +255,7 @@ Private activity visibility uses invitations, participation history, and the ope
 
 **Invite more people.** Anyone already invited sees the same checkbox list and can add colleagues; people already invited are skipped. Only active members of the same organization can be invited.
 
-**Joining.** Invited people join like any other activity: capacity, waitlist, approval and deadline rules apply. With join policy `invite`, only invited people can join even if someone else can see the activity (for example a moderator reviewing a report).
+**Responding.** An invitee opens the activity and selects **Accept** or **Decline**. A host invitation counts as approval. Accepting confirms attendance if there is room and uses the waitlist when enabled. A participant’s invitation still follows any host-approval requirement. The publisher gets one notification for the response. Capacity and deadlines still apply.
 
 **Moderation.** Any participant can report a private activity. While the report is open, org moderators can see it and remove it. Once closed, the normal private visibility rules apply.
 
@@ -255,7 +278,7 @@ The main host owns the activity's lifecycle; co-hosts help run it but can't canc
 
 **Co-hosts** (main host only). Add any active org member as co-host (they're notified) or remove one. A co-host joins the activity chat automatically and can leave the activity like anyone else.
 
-**Delete** (main host only, any time). Soft-deletes the activity: it disappears for everyone and the audit log records it. Moderators can also delete it, but only after a report (see moderator flows); the host is then notified.
+**Delete** (main host only, any time). Soft-deletes the activity and records the action in the audit log. If it was still open, the other hosts, active participants, and invitees who have not declined receive a cancellation notification with the activity title. Moderators can also delete it, but only after a report (see moderator flows); the host is then notified.
 
 **Food orders** (host or co-host). Delete any order, e.g. a duplicate.
 
@@ -266,6 +289,11 @@ Open **Groups** to browse **My groups** and **Discover**. The list combines visi
 **Standalone groups.** The backend supports listed, open groups that signed-in users can join and leave. Active members can see the roster and use chat. Users create organization groups from the app. The four predefined standalone groups (Pikado, Pauza, Hrana, Stoni tenis) were archived, preserving their membership and chat records. That migration series also disabled automatic enrollment for the old TransPerfect pilot. [Standalone group migration](../supabase/migrations/20261120231645_standalone_groups.sql) · [Archival migration](../supabase/migrations/20261121001410_archive_predefined_groups.sql)
 
 ### Organization groups
+
+When the creator archives a group, the other active group members receive a notification with the group name.
+
+Creating a listed organization group queues a **New group in your organization** notification for the other active organization members, including when the group requires approval to join. The notification opens the group and follows the recipient’s inbox and push preferences. Unlisted and standalone groups do not send this announcement. Editing an existing group does not send it.
+
 
 **Create (any full member).** Name (2–60 characters), URL slug unique in the org, description, cover, join policy (open / approval / invite) and listed or unlisted. The creator becomes **leader**, and a tribe chat is created with them in it.
 
@@ -284,7 +312,7 @@ Open **Groups** to browse **My groups** and **Discover**. The list combines visi
 
 **Leave (member or moderator).** Removes them and their pending request, and takes them out of the chat. The leader must transfer leadership first.
 
-**Add colleagues (leader or group moderator).** Use **Add members** to select active organization colleagues. This grants group and chat access and notifies the new members. For an invite-only group, this is how people join.
+**Add colleagues.** When creating an invite-only group, choose initial members from the searchable list of active organization members. Publication saves the group and their memberships together. After creation, leaders and group moderators can use **Add members** on the group screen. Both paths grant group and chat access and send an addition notification only to each newly added member. A listed group's creation announcement is a separate notification.
 
 **Roles (leader only).** Promote a member to moderator or demote back to member. Leadership can't be granted this way.
 

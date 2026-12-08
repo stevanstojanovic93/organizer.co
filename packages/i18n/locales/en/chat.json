@@ -1,6 +1,7 @@
 {
   "dismissKeyboard": "Dismiss keyboard",
   "list": {
+    "direct": "Private chat",
     "select": "Select chat",
     "empty": "Join a group or activity to find its chat here.",
     "noMessages": "No messages yet",
@@ -28,6 +29,7 @@
   "attachDocument": "Add document",
   "removeAttachment": "Remove attachment",
   "downloadAttachment": "Download {name}",
+  "retrySend": "Retry sending",
   "sendingAttachment": "Sending…",
   "attachmentError": "Could not attach the file. Choose a photo or a PDF, Word, or text file up to 5 MB.",
   "send": "Send",

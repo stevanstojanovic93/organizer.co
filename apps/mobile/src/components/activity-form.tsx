@@ -1,18 +1,19 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Link, router } from 'expo-router';
-import { Check, Plus, Users } from 'lucide-react-native';
+import { Check, ChevronDown, Plus, Users } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 
 import { detailsSchemaToZod, type Json } from '@organizer/schemas';
 import { Button, Card, CardHeader, CardTitle, Input, palette, Text } from '@organizer/ui';
 import { CoverPicker } from '@/components/cover-image';
-import { maximumOccurrences, occurrenceDates, recurrenceModes, type RecurrenceMode } from '@/lib/activity-recurrence';
+import { occurrenceDates, recurrenceModes, type RecurrenceMode } from '@/lib/activity-recurrence';
 import type { CoverInput } from '@/lib/cover-images';
 import { ChoiceDropdown } from '@/components/choice-dropdown';
 import { DateTimeField } from '@/components/date-time-field';
 import { DetailsFields, type DetailsValues } from '@/components/details-fields';
 import { LoadingScreen } from '@/components/loading-screen';
+import { AnchoredMenu } from '@/components/anchored-menu';
 import { MemberPicker } from '@/components/member-picker';
 import {
   useActivityTypes,
@@ -23,11 +24,14 @@ import {
 } from '@/lib/activities';
 import { errorMessageKey } from '@/lib/errors';
 import { useHasFeature, useMyOrg, useOrgMembers } from '@/lib/org';
-import { useTribe } from '@/lib/tribes';
+import { useOffices } from '@/lib/admin';
+import { useTribe, useTribes } from '@/lib/tribes';
 import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
 
 type LocationKind = 'office' | 'venue' | 'online' | 'tbd';
+
+const defaultSeriesSize = 4;
 
 /**
  * Create or edit an activity. Creating: pick a type, optionally private with invites, or
@@ -55,7 +59,6 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
 
   const [cover, setCover] = useState<CoverInput>(a?.cover_path ?? null);
   const [recurrence, setRecurrence] = useState<RecurrenceMode>('none');
-  const [count, setCount] = useState('4');
   const [weekdays, setWeekdays] = useState<number[]>([]);
   const [typeId, setTypeId] = useState<string | undefined>(a?.type_id);
   const [title, setTitle] = useState(a?.title ?? '');
@@ -71,6 +74,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
   const [joinPolicy, setJoinPolicy] = useState<JoinPolicy>(a?.join_policy ?? 'open');
   const [waitlist, setWaitlist] = useState(a?.waitlist_enabled ?? true);
   const [isPrivate, setIsPrivate] = useState(false);
+  const [notifyOrganization, setNotifyOrganization] = useState(false);
   const [invitees, setInvitees] = useState<string[]>([]);
   const [details, setDetails] = useState<DetailsValues>({
     ...((a?.details ?? {}) as DetailsValues),
@@ -79,6 +83,11 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
 
   const type = types.data?.find((x) => x.id === typeId);
+  const freeform = type?.key === 'freeform' && !type.isCustom;
+  const audienceOrg = freeform && !existing && !tribeId && !isPrivate ? organizationId : undefined;
+  const offices = useOffices(audienceOrg);
+  const teams = useTribes(audienceOrg, true);
+  const [target, setTarget] = useState<string>();
   const definition = type?.definition;
   const privateFields = new Set(definition?.uiSchema.fields.filter((f) => f.private).map((f) => f.name));
 
@@ -89,6 +98,7 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
 
   const chooseType = (id: string | undefined) => {
     setTypeId(id);
+    setTarget(undefined);
     const selectedType = types.data?.find((item) => item.id === id);
     setDetails(selectedType?.key === 'pikado' && !selectedType.isCustom
       ? { format: 'doubles', gameMode: 'cricket' }
@@ -110,12 +120,8 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
     if (!endsValid) next.endsAt = t('activities:create.invalidDate');
     if (endsAt && startsAt && endsAt < startsAt) next.endsAt = t('activities:create.endBeforeStart');
     const repeats = !existing && recurrence !== 'none';
-    const countN = Number(count);
     if (repeats) {
       if (!startsAt && startsValid) next.startsAt = t('activities:recurrence.startRequired');
-      if (!Number.isInteger(countN) || countN < 2 || countN > maximumOccurrences) {
-        next.count = t('activities:recurrence.invalidCount', { max: maximumOccurrences });
-      }
       if (recurrence === 'weekdays' && (!weekdays.length || (startsAt && !weekdays.includes(startsAt.getDay())))) {
         next.weekdays = t('activities:recurrence.invalidWeekdays');
       }
@@ -171,10 +177,13 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
         ...common,
         organizationId,
         typeId,
-        occurrences: startsAt ? occurrenceDates(startsAt, recurrence, countN, weekdays) : [],
+        occurrences: startsAt ? occurrenceDates(startsAt, recurrence, defaultSeriesSize, weekdays) : [],
         visibility: tribeId ? 'tribe' : isPrivate ? 'invite' : 'organization',
         joinPolicy: isPrivate && joinPolicy === 'open' ? 'invite' : joinPolicy,
         invitees: isPrivate && !tribeId ? invitees : [],
+        notifyOrganization: !isPrivate && !tribeId && notifyOrganization,
+        notifyOfficeId: audienceOrg && target?.startsWith('office/') ? target.slice(7) : undefined,
+        notifyTeamId: audienceOrg && target?.startsWith('team/') ? target.slice(5) : undefined,
         tribeId: tribeId ?? null,
       },
       { onSuccess: (id) => router.replace({ pathname: '/(app)/activities/[id]', params: { id } }) },
@@ -336,20 +345,6 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
                   />
                 ) : null}
                 {recurrence === 'weekdays' ? fieldError('weekdays') : null}
-                {recurrence !== 'none' ? (
-                  <View className="gap-2">
-                    <Text variant="label">{t('activities:recurrence.count')}</Text>
-                    <Input
-                      aria-label={t('activities:recurrence.count')}
-                      value={count}
-                      onChangeText={setCount}
-                      keyboardType="number-pad"
-                      maxLength={2}
-                      invalid={!!errors.count}
-                    />
-                    {fieldError('count')}
-                  </View>
-                ) : null}
               </View>
             ) : null}
           </Card>
@@ -439,19 +434,66 @@ export function ActivityForm({ existing, tribeId, renderLayout }: {
                   { value: true, label: t('activities:create.private') },
                 ]}
                 value={isPrivate}
-                onChange={(v) => setIsPrivate(v ?? false)}
+                onChange={(v) => {
+                  setIsPrivate(v ?? false);
+                  if (v) { setNotifyOrganization(false); setTarget(undefined); }
+                }}
                 required
               />
               {isPrivate ? (
                 <>
                   <Text variant="muted">{t('activities:create.privateHint')}</Text>
-                  <Text variant="label">
-                    {t('activities:create.inviteTitle')} ({invitees.length})
-                  </Text>
-                  <MemberPicker members={members.data ?? []} selected={invitees} onChange={setInvitees} exclude={session ? [session.user.id] : []} />
+                  <AnchoredMenu renderTrigger={({ open, onPress }) => (
+                    <Button variant="outline" aria-expanded={open} onPress={onPress} contentClassName="flex-1 justify-between">
+                      <Text>{t('activities:create.inviteTitle')} ({invitees.length})</Text>
+                      <ChevronDown size={18} color={palette[scheme].foreground} />
+                    </Button>
+                  )}>
+                    {() => (
+                      <MemberPicker members={members.data ?? []} selected={invitees} onChange={setInvitees} exclude={session ? [session.user.id] : []} />
+                    )}
+                  </AnchoredMenu>
                   {fieldError('invitees')}
                 </>
-              ) : null}
+              ) : (
+                <View className="gap-2">
+                  {freeform ? (
+                    <>
+                      <Text variant="label">{t('activities:create.notifyAudience')}</Text>
+                      <ChoiceDropdown
+                        label={t('activities:create.notifyAudience')}
+                        value={notifyOrganization ? 'organization' : target ?? 'none'}
+                        options={[
+                          { value: 'none', label: t('activities:create.notifyNobody') },
+                          { value: 'organization', label: t('activities:create.notifyOrganization') },
+                          ...(offices.data ?? []).map((office) => ({ value: 'office/' + office.id, label: t('activities:create.notifyOffice', { name: office.name }) })),
+                          ...(teams.data ?? []).map((team) => ({ value: 'team/' + team.id, label: t('activities:create.notifyTeam', { name: team.name }) })),
+                        ]}
+                        onChange={(value) => {
+                          setNotifyOrganization(value === 'organization');
+                          setTarget(value === 'organization' || value === 'none' ? undefined : value);
+                        }}
+                        required
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <Text variant="label">{t('activities:create.notifyOrganization')}</Text>
+                      <ChoiceDropdown
+                        label={t('activities:create.notifyOrganization')}
+                        options={[
+                          { value: false, label: t('common:no') },
+                          { value: true, label: t('common:yes') },
+                        ]}
+                        value={notifyOrganization}
+                        onChange={(v) => setNotifyOrganization(v ?? false)}
+                        required
+                      />
+                      <Text variant="muted">{t('activities:create.notifyOrganizationHint')}</Text>
+                    </>
+                  )}
+                </View>
+              )}
             </Card>
           ) : null}
 

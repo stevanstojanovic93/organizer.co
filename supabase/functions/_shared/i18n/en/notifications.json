@@ -1,4 +1,12 @@
 {
+  "organization_invitation_joined": {
+    "title": "Joined organization",
+    "body": "You joined {subject_name}."
+  },
+  "organization_invitation_accepted": {
+    "title": "Invitation accepted",
+    "body": "{actor_name} accepted the invitation to {subject_name}."
+  },
   "chat_message": {
     "title": "New chat message",
     "body": "Open the chat to read it."
@@ -23,6 +31,14 @@
   "tribe_activity_published": {
     "title": "New activity in your group",
     "body": "Open the activity to see the details and join."
+  },
+  "organization_group_created": {
+    "title": "New group in your organization",
+    "body": "Open the group to see the details."
+  },
+  "organization_activity_published": {
+    "title": "New organization activity",
+    "body": "Open the activity to see the details."
   },
   "activity_start_reminder": {
     "title": "Activity starting soon",
@@ -52,7 +68,7 @@
   },
   "activity_cancelled": {
     "title": "Activity cancelled",
-    "body": "An activity you joined was cancelled."
+    "body": "An activity was cancelled."
   },
   "activity_removed_by_moderator": {
     "title": "Activity removed",
@@ -70,13 +86,25 @@
     "title": "Activity type not approved",
     "body": "Your proposed activity type wasn't approved."
   },
+  "activity_invite_accepted": {
+    "title": "Activity invitation accepted",
+    "body": "{actor_name} accepted your invitation to {activity_title}."
+  },
+  "activity_invite_declined": {
+    "title": "Activity invitation declined",
+    "body": "{actor_name} declined your invitation to {activity_title}."
+  },
   "activity_invited": {
     "title": "You're invited",
-    "body": "You were invited to a private activity."
+    "body": "You were invited to an activity."
   },
   "tribe_added": {
     "title": "Added to a group",
     "body": "You were added to a group."
+  },
+  "tribe_archived": {
+    "title": "Group archived",
+    "body": "A group you belonged to was archived."
   },
   "tribe_archived_by_moderator": {
     "title": "Group archived",
@@ -106,5 +134,25 @@
   "organization_ownership_transferred": {
     "title": "Organization ownership transferred",
     "body": "You now own {subject_name}."
+  },
+  "studio_upcoming": {
+    "title": "SLAWKA",
+    "body": "Upcoming session with {client_name}."
+  },
+  "studio_training_booked": {
+    "title": "Training booked",
+    "body": "You have a training session booked with {subject_name}."
+  },
+  "studio_member_upcoming": {
+    "title": "Training reminder",
+    "body": "You have a training session booked with {subject_name}."
+  },
+  "studio_repeat_schedule": {
+    "title": "Repeat training schedule",
+    "body": "Book the same training schedule again for {client_name}?"
+  },
+  "studio_renewal": {
+    "title": "SLAWKA",
+    "body": "Package renewal for {client_name}."
   }
 }

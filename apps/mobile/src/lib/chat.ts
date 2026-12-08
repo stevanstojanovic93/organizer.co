@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { randomUUID } from 'expo-crypto';
+import { randomUUID } from '@/lib/random-uuid';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { Enums, Tables } from '@organizer/schemas';
@@ -63,17 +63,20 @@ export function useMyConversations() {
       const groupIds = rows.filter(({ kind }) => kind === 'tribe').map(({ subject_id }) => subject_id);
       const activityIds = rows.filter(({ kind }) => kind === 'activity').map(({ subject_id }) => subject_id);
       const orgIds = rows.filter(({ kind }) => kind === 'organization').map(({ subject_id }) => subject_id);
-      const [groups, activities, orgs] = await Promise.all([
+      const directIds = rows.filter(({ kind }) => kind === 'studio_direct').map(({ subject_id }) => subject_id);
+      const [groups, activities, direct, orgs] = await Promise.all([
         groupIds.length ? ok(supabase.from('tribes').select('id, name, cover_path').in('id', groupIds)) : [],
         activityIds.length ? ok(supabase.from('activities').select('id, title, cover_path').in('id', activityIds)) : [],
-        orgIds.length ? ok(supabase.from('organizations').select('id, name, logo_path').in('id', orgIds)) : [],
+        directIds.length ? ok(supabase.rpc('studio_chat_subjects', { p_threads: directIds })) : [],
+        orgIds.length ? ok(supabase.from('organizations').select('id, name, slug, logo_path').in('id', orgIds)) : [],
       ]);
-      const orgSubjects = new Map((orgs ?? []).map(({ id, name, logo_path }) => [id, { title: name, coverPath: logo_path }]));
-      const groupSubjects = new Map((groups ?? []).map(({ id, name, cover_path }) => [id, { title: name, coverPath: cover_path }]));
-      const activitySubjects = new Map((activities ?? []).map(({ id, title, cover_path }) => [id, { title, coverPath: cover_path }]));
+      const orgSubjects = new Map((orgs ?? []).map(({ id, name, logo_path }) => [id, { title: name, coverPath: logo_path, avatarPath: null }]));
+      const groupSubjects = new Map((groups ?? []).map(({ id, name, cover_path }) => [id, { title: name, coverPath: cover_path, avatarPath: null }]));
+      const activitySubjects = new Map((activities ?? []).map(({ id, title, cover_path }) => [id, { title, coverPath: cover_path, avatarPath: null }]));
 
+      const directSubjects = new Map((direct ?? []).map(({ id, title, avatar_path, logo_path }) => [id, { title, coverPath: logo_path, avatarPath: avatar_path }]));
       const items = rows.flatMap((row) => {
-        const subject = ({ tribe: groupSubjects, activity: activitySubjects, organization: orgSubjects }[row.kind]).get(row.subject_id);
+        const subject = ({ tribe: groupSubjects, activity: activitySubjects, organization: orgSubjects, studio_direct: directSubjects }[row.kind]).get(row.subject_id);
         if (!subject?.title) return [];
         const lastReadAt = row.conversation_members[0]?.last_read_at;
         const lastMessageAt = row.last_message_at;
@@ -83,6 +86,7 @@ export function useMyConversations() {
           id: row.id,
           kind: row.kind,
           subjectId: row.subject_id,
+          studioChannel: row.kind === 'organization' && (orgs ?? []).some((org) => org.id === row.subject_id && org.slug === 'slawka'),
           ...subject,
           lastMessage: row.messages[0],
           lastMessageAt,
@@ -150,16 +154,21 @@ export function useChatSubject(kind: ConversationKind, id: string | undefined) {
     staleTime: 30_000,
     queryFn: async () => {
       if (!id) return null;
+      if (kind === 'studio_direct') {
+        const rows = await ok(supabase.rpc('studio_chat_subjects', { p_threads: [id] }));
+        const row = rows?.[0];
+        return row ? { title: row.title, coverPath: row.logo_path, avatarPath: row.avatar_path, groupName: undefined } : null;
+      }
       if (kind === 'organization') {
         const row = await ok(supabase.from('organizations').select('name, logo_path').eq('id', id).maybeSingle());
-        return row ? { title: row.name, coverPath: row.logo_path, groupName: undefined } : null;
+        return row ? { title: row.name, coverPath: row.logo_path, avatarPath: null, groupName: undefined } : null;
       }
       if (kind === 'tribe') {
         const row = await ok(supabase.from('tribes').select('name, cover_path').eq('id', id).maybeSingle());
-        return row ? { title: row.name, coverPath: row.cover_path, groupName: undefined } : null;
+        return row ? { title: row.name, coverPath: row.cover_path, avatarPath: null, groupName: undefined } : null;
       }
       const row = await ok(supabase.from('activities').select('title, cover_path, tribes(name)').eq('id', id).maybeSingle());
-      return row ? { title: row.title, coverPath: row.cover_path, groupName: row.tribes?.name } : null;
+      return row ? { title: row.title, coverPath: row.cover_path, avatarPath: null, groupName: row.tribes?.name } : null;
     },
   });
 }
@@ -310,10 +319,11 @@ export function useChatView(conversationId: string | undefined, latestMessageId:
   }, [conversationId, recordView, viewing]);
 }
 
-function useChatMutation<TVars>(conversationId: string | undefined, fn: (vars: TVars) => Promise<unknown>) {
+function useChatMutation<TVars>(conversationId: string | undefined, fn: (vars: TVars) => Promise<unknown>, scope?: { id: string }) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
+    scope,
     onSettled: () => Promise.all([
       qc.invalidateQueries({ queryKey: ['messages', conversationId] }),
       qc.invalidateQueries({ queryKey: ['my-conversations'] }),
@@ -363,7 +373,7 @@ export function useSendMessage(conversationId: string | undefined) {
     }).catch(() => {
       // The message is already published. Preview enrichment is optional.
     });
-  });
+  }, { id: `chat-send-${session?.user.id}-${conversationId}` });
 }
 
 export const useEditMessage = (conversationId: string | undefined) =>

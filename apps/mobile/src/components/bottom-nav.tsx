@@ -1,3 +1,5 @@
+import { useMyOrg } from '@/lib/org';
+import { useStudio } from '@/lib/studio';
 import { Pressable, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -10,7 +12,7 @@ import { notificationBadge } from '@/lib/notification-groups';
 import { useUnreadChatCount } from '@/lib/notifications';
 import { useTheme } from '@/providers/theme-provider';
 
-const items = [
+const standardItems = [
   { href: '/', match: (p: string) => p === '/' || p.startsWith('/activities'), icon: CalendarDays, label: 'common:nav.activities' },
   { href: '/tribes', match: (p: string) => p.startsWith('/tribes'), icon: Users, label: 'common:nav.tribes' },
   { href: '/organizations', match: (p: string) => p.startsWith('/organizations'), icon: Building2, label: 'common:nav.organizations' },
@@ -22,6 +24,13 @@ export function BottomNav() {
   const { t } = useTranslation(['common']);
   const { scheme } = useTheme();
   const pathname = usePathname();
+  const org = useMyOrg();
+  const studio = useStudio(org.data?.role === 'owner' ? org.data.id : undefined);
+  const items = studio.data?.manager ? [
+    { href: '/studio', match: (p: string) => p === '/studio', icon: CalendarDays, label: 'common:nav.calendar' },
+    { href: '/studio/members', match: (p: string) => p.startsWith('/studio/members'), icon: Users, label: 'common:nav.members' },
+    standardItems[3],
+  ] as const : standardItems;
   const unreadChats = useUnreadChatCount();
   const insets = useSafeAreaInsets();
 

@@ -10,17 +10,34 @@ import { useTheme } from '@/providers/theme-provider';
 import { useCoverUrl, type CoverInput } from '@/lib/cover-images';
 
 export function CoverImage({ cover, fallback = null, className }: { cover: CoverInput; fallback?: ReactNode; className?: string }) {
-  const { t } = useTranslation('common');
   const url = useCoverUrl(typeof cover === 'string' ? cover : null);
   const uri = typeof cover === 'string' ? url.data : cover?.uri;
-  return uri ? (
-    <Image
-      source={{ uri }}
-      accessibilityLabel={t('cover.label')}
-      className={cn('aspect-video w-full rounded-lg', className)}
-      resizeMode="cover"
-    />
-  ) : fallback;
+  const frame = cn('aspect-video w-full overflow-hidden rounded-lg', className);
+
+  if (uri) return <CoverPreview key={uri} uri={uri} frame={frame} fallback={fallback} />;
+  if (typeof cover === 'string' && url.isPending) {
+    return <View aria-hidden className={cn(frame, 'bg-muted web:motion-safe:animate-pulse')} />;
+  }
+  return fallback;
+}
+
+function CoverPreview({ uri, frame, fallback }: { uri: string; frame: string; fallback: ReactNode }) {
+  const { t } = useTranslation('common');
+  const [status, setStatus] = useState<'loading' | 'loaded' | 'failed'>('loading');
+
+  if (status === 'failed') return fallback;
+  return (
+    <View className={cn(frame, status === 'loading' && 'bg-muted web:motion-safe:animate-pulse')}>
+      <Image
+        source={{ uri }}
+        accessibilityLabel={t('cover.label')}
+        className={cn('h-full w-full', status === 'loading' && 'opacity-0')}
+        resizeMode="cover"
+        onLoad={() => setStatus('loaded')}
+        onError={() => setStatus('failed')}
+      />
+    </View>
+  );
 }
 
 export function CoverPicker({ value, onChange, disabled }: {

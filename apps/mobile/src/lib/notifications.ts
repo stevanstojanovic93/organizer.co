@@ -45,7 +45,7 @@ export function useNotificationsRealtime() {
           void qc.invalidateQueries({ queryKey: ['my-conversations', me] });
           return;
         }
-        if (event.eventType === 'INSERT' && ['organization_membership_approved', 'organization_ownership_transferred'].includes(event.new.type)) {
+        if (event.eventType === 'INSERT' && ['organization_membership_approved', 'organization_ownership_transferred', 'organization_invitation_joined'].includes(event.new.type)) {
           void qc.invalidateQueries({ queryKey: ['memberships', me] });
           void qc.invalidateQueries({ queryKey: ['organizations'] });
           void qc.invalidateQueries({ queryKey: ['my-conversations', me] });
@@ -150,6 +150,11 @@ export function useDeleteNotification() {
 /** Where a notification leads in the app. */
 export function notificationTarget(n: Notification): { pathname: string; params: Record<string, string> } | null {
   const payload = (n.payload ?? {}) as Record<string, unknown>;
+  if (n.type === 'studio_training_booked') return { pathname: '/(app)', params: {} };
+  if (n.type === 'studio_repeat_schedule' && typeof payload.studio_org === 'string' && typeof payload.repeat_package === 'string') {
+    return { pathname: '/(app)/studio', params: { org: payload.studio_org, repeatPackage: payload.repeat_package } };
+  }
+  if (typeof payload.studio_org === 'string') return { pathname: '/(app)/studio', params: { org: payload.studio_org } };
   if (typeof payload.report_id === 'string' && n.organization_id) {
     return { pathname: '/(app)/moderation', params: { organizationId: n.organization_id } };
   }
@@ -204,7 +209,10 @@ export function useNotificationCovers(notifications: Notification[]) {
 
 export function notificationSubject(n: Notification): string | null {
   const payload = (n.payload ?? {}) as Record<string, unknown>;
-  if (n.type === 'tribe_activity_published' && typeof payload.activity_title === 'string') return payload.activity_title;
+  if ((n.type === 'organization_group_created' || n.type === 'tribe_archived' || n.type === 'activity_cancelled')
+    && typeof payload.subject_name === 'string') return payload.subject_name;
+  if ((n.type === 'tribe_activity_published' || n.type === 'organization_activity_published')
+    && typeof payload.activity_title === 'string') return payload.activity_title;
   return null;
 }
 

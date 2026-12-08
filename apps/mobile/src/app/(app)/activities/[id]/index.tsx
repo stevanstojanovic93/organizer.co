@@ -1,31 +1,35 @@
+import { FloatingAction } from '@/components/floating-action';
+import { DetailActionMenu } from '@/components/detail-action-menu';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { Link, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Copy, LogOut, MessageCircle, Pencil, Trash2 } from 'lucide-react-native';
+import { Check, Copy, LogOut, MessageCircle, Pencil, Trash2, X } from 'lucide-react-native';
 
 import { savedActivityTypeDefinitions, type Json } from '@organizer/schemas';
 import { Badge, Button, Card, CardHeader, CardRows, CardTitle, Input, palette, Text } from '@organizer/ui';
 import { ActivityScheduleIndicator } from '@/components/activity-schedule-indicator';
-import { BottomActionBar } from '@/components/bottom-action-bar';
 import { ConfirmButton } from '@/components/confirm-button';
 import { CoverImage } from '@/components/cover-image';
 import { nsKey } from '@/components/details-fields';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SubHeader } from '@/components/main-screen';
 import { MemberSelectionMenu } from '@/components/member-selection-menu';
-import { ReportForm, ReportablePerson } from '@/components/report-form';
+import { PersonRow } from '@/components/person-row';
+import { ReportForm } from '@/components/report-form';
 import { Screen } from '@/components/screen';
 import { UserAvatar } from '@/components/user-avatar';
 import { SubjectThumbnail } from '@/components/subject-thumbnail';
 import {
   useActivity,
+  useActivityParticipationRealtime,
   useAddCoHost,
   useAddOrder,
   useDecideParticipation,
   useDeleteOrder,
   useInvite,
   useJoinActivity,
+  useRespondToActivityInvite,
   useLeaveActivity,
   useRemoveActivity,
   useRemoveCoHost,
@@ -34,7 +38,7 @@ import {
 } from '@/lib/activities';
 import { useReport } from '@/lib/admin';
 import { errorMessageKey } from '@/lib/errors';
-import { formatActivityTitle, formatDateTime } from '@/lib/format';
+import { formatActivityTitle, formatDateTime, formatWholeAmount } from '@/lib/format';
 import { useMyOrg } from '@/lib/org';
 import { useTheme } from '@/providers/theme-provider';
 
@@ -45,14 +49,14 @@ export default function ActivityScreen() {
   const { t } = useTranslation(['activities', 'activityTypes', 'common', 'errors']);
   const { scheme } = useTheme();
   const query = useActivity(id);
+  useActivityParticipationRealtime(id);
   const join = useJoinActivity(id);
+  const respondToInvite = useRespondToActivityInvite(id);
   const leave = useLeaveActivity(id);
   const decide = useDecideParticipation(id);
   const remove = useRemoveActivity(id);
   const report = useReport();
-  const userReport = useReport();
   const org = useMyOrg();
-  const [reportingUserId, setReportingUserId] = useState<string | null>(null);
 
   if (query.isLoading) return <LoadingScreen />;
   const data = query.data;
@@ -80,85 +84,41 @@ export default function ActivityScreen() {
   const active = me.status === 'going' || me.status === 'waitlisted' || me.status === 'requested';
   const location = a.location as { kind?: string; name?: string } | null;
   const where = location?.name || (location?.kind ? t(`activities:create.locationKind.${location.kind}`, { defaultValue: '' }) : '');
-  const canLeave = !closed && !me.isMainHost && active;
-  const canJoin = !closed && !me.isMainHost && !active;
+  const canLeave = !closed && !me.isMainHost && (me.status === 'going' || me.status === 'waitlisted');
+  const awaitingApproval = !closed && me.status === 'requested';
+  const canRespondToInvite = !closed && a.status !== 'draft' && !me.isHost && me.isInvited
+    && me.invitationAccepted === null && me.status !== 'going' && me.status !== 'waitlisted';
+  const declinedPrivateInvite = me.invitationAccepted === false && (a.visibility === 'invite' || a.join_policy === 'invite');
+  const canJoin = !closed && !me.isMainHost && !active && !canRespondToInvite && !declinedPrivateInvite;
   const canDelete = a.host_id === me.userId;
-  const mutationError = join.error ?? decide.error;
+  const mutationError = respondToInvite.error ?? join.error ?? decide.error;
   const actionError = remove.error ?? leave.error;
-  const reportPerson = org.data
-    ? {
-        currentUserId: me.userId,
-        selectedUserId: reportingUserId,
-        onSelect: (userId: string) => {
-          userReport.reset();
-          setReportingUserId(userId);
-        },
-        onCancel: () => setReportingUserId(null),
-        onSubmit: (userId: string, reason: string) => userReport.mutate({ orgId: a.organization_id, subjectType: 'user', subjectId: userId, reason }),
-        loading: userReport.isPending,
-        error: userReport.error,
-        done: userReport.isSuccess,
-      }
-    : undefined;
 
   return (
     <Screen
+      refreshing={query.isRefetching}
+      onRefresh={() => void query.refetch()}
       header={
         <SubHeader
           title={title}
           alignTop
           titleAccessory={<SubjectThumbnail kind="activity" />}
-          actions={<ActivityScheduleIndicator startsAt={a.starts_at} status={a.status} now={query.now} />}
+          actions={<View className="flex-row items-center gap-1">
+            <ActivityScheduleIndicator startsAt={a.starts_at} status={a.status} now={query.now} />
+            <DetailActionMenu actions={[
+              !closed && me.isHost && { label: t('common:actions.edit'), icon: Pencil, onPress: () => router.push({ pathname: '/(app)/activities/[id]/edit', params: { id: a.id } }) },
+              me.isHost && { label: t('common:actions.copyActivity'), icon: Copy, onPress: () => router.push({ pathname: '/(app)/activities/[id]/copy', params: { id: a.id } }) },
+              canLeave && { label: t('common:actions.leave'), icon: LogOut, rotate: true, danger: true, confirm: t('activities:confirmLeave'), disabled: leave.isPending, onPress: () => leave.mutate(undefined) },
+              canDelete && { label: t('common:actions.delete'), icon: Trash2, danger: true, confirm: t('common:confirmDelete'), disabled: remove.isPending, onPress: () => remove.mutate(undefined, { onSuccess: () => router.replace('/') }) },
+            ]} />
+          </View>}
           showProfile={false}
         />
       }
-      footer={canChat || canDelete || canLeave ? (
-        <BottomActionBar
-          center={canChat ? (
-            <Link href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'activity', id: a.id } }} asChild>
-              <Button size="icon" className="rounded-full" aria-label={t('activities:chat')}>
-                <MessageCircle size={18} color={palette[scheme].primaryForeground} />
-              </Button>
-            </Link>
-          ) : null}
-          leading={canDelete ? (
-            <ConfirmButton
-              triggerIconLabel={t('common:actions.delete')}
-              onConfirm={() => remove.mutate(undefined, { onSuccess: () => router.replace('/') })}
-              loading={remove.isPending}
-            >
-              <Trash2 size={18} color={palette[scheme].destructive} />
-            </ConfirmButton>
-          ) : canLeave ? (
-            <Button variant="destructiveOutline" size="icon" aria-label={t('common:actions.leave')} onPress={() => leave.mutate(undefined)} loading={leave.isPending}>
-              <LogOut size={18} color={palette[scheme].destructive} style={{ transform: [{ rotate: '180deg' }] }} />
-            </Button>
-          ) : null}
-          feedback={actionError ? (
-            <Text role="alert" className="text-destructive">{t(errorMessageKey(actionError))}</Text>
-          ) : null}
-        >
-          {me.isHost ? (
-            <Button
-              variant="outline"
-              className="border-foreground/35"
-              size="icon"
-              aria-label={t('common:actions.copyActivity')}
-              onPress={() => router.push({ pathname: '/(app)/activities/[id]/copy', params: { id: a.id } })}
-            >
-              <Copy size={18} color={palette[scheme].foreground} />
-            </Button>
-          ) : null}
-          {!closed && me.isHost ? (
-            <Link href={{ pathname: '/(app)/activities/[id]/edit', params: { id: a.id } }} asChild>
-              <Button variant="outline" size="icon" className="border-foreground/35" aria-label={t('common:actions.edit')}>
-                <Pencil size={18} color={palette[scheme].foreground} />
-              </Button>
-            </Link>
-          ) : null}
-        </BottomActionBar>
-      ) : undefined}
+      floatingAction={canChat && <FloatingAction icon={MessageCircle} label={t('activities:chat')}
+        href={{ pathname: '/(app)/chat/[kind]/[id]', params: { kind: 'activity', id: a.id } }} />}
     >
+      {actionError ? <Text role="alert" className="text-destructive">{t(errorMessageKey(actionError))}</Text> : null}
       <Card className="gap-4">
         <CoverImage cover={a.cover_path} className="aspect-[2.4] rounded-2xl" />
         <CardRows>
@@ -197,15 +157,35 @@ export default function ActivityScreen() {
         </CardRows>
       </Card>
 
-      {canJoin || (canLeave && me.status !== 'going') || (!closed && mutationError) ? (
+      {canRespondToInvite || canJoin || awaitingApproval || me.invitationAccepted === false || (canLeave && me.status !== 'going') || (!closed && mutationError) ? (
         <View className="gap-2">
+          {canRespondToInvite ? (
+            <View className="flex-row flex-wrap gap-2">
+              <Button
+                onPress={() => respondToInvite.mutate(true)}
+                disabled={respondToInvite.isPending}
+                loading={respondToInvite.isPending && respondToInvite.variables === true}
+              >
+                <Text>{t('activities:acceptInvite')}</Text>
+              </Button>
+              <Button
+                variant="outline"
+                onPress={() => respondToInvite.mutate(false)}
+                disabled={respondToInvite.isPending}
+                loading={respondToInvite.isPending && respondToInvite.variables === false}
+              >
+                <Text>{t('activities:declineInvite')}</Text>
+              </Button>
+            </View>
+          ) : null}
+          {me.invitationAccepted === false ? <Text variant="muted">{t('activities:inviteDeclined')}</Text> : null}
           {canJoin ? (
             <Button onPress={() => join.mutate(undefined)} loading={join.isPending}>
-              <Text>{t('common:actions.join')}</Text>
+              <Text>{t(a.join_policy === 'approval' ? 'activities:requestToJoin' : 'common:actions.join')}</Text>
             </Button>
           ) : null}
           {canLeave && me.status === 'waitlisted' ? <Text>{t('activities:waitlisted')}</Text> : null}
-          {canLeave && me.status === 'requested' ? <Text>{t('activities:requestSent')}</Text> : null}
+          {awaitingApproval ? <Text>{t('activities:requestSent')}</Text> : null}
           {mutationError ? (
             <Text role="alert" className="text-destructive">
               {t(errorMessageKey(mutationError))}
@@ -223,8 +203,8 @@ export default function ActivityScreen() {
             {t('activities:detail.going')} ({going.length}{a.max_participants ? `/${a.max_participants}` : ''})
           </Text>
         </CardHeader>
-        <PeopleList people={going} reportPerson={reportPerson} />
-        {waitlisted.length ? <PeopleList title={`${t('activities:detail.waitlist')} (${waitlisted.length})`} people={waitlisted} reportPerson={reportPerson} /> : null}
+        <PeopleList people={going} hosts={data.hosts} />
+        {waitlisted.length ? <PeopleList title={`${t('activities:detail.waitlist')} (${waitlisted.length})`} people={waitlisted} /> : null}
         {me.isHost && requested.length ? (
           <View className="gap-2">
             <Text variant="label">
@@ -235,11 +215,24 @@ export default function ActivityScreen() {
                 <View key={p.userId} className="flex-row flex-wrap items-center gap-2">
                   <UserAvatar userId={p.userId} path={p.avatarPath} name={p.displayName} size={32} presenceSize={8} />
                   <Text wrapLongWords className="min-w-0 grow basis-32">{p.displayName}</Text>
-                  <Button size="sm" onPress={() => decide.mutate({ userId: p.userId, accept: true })}>
-                    <Text>{t('activities:detail.accept')}</Text>
+                  <Button
+                    size="icon"
+                    aria-label={t('activities:detail.accept')}
+                    disabled={decide.isPending}
+                    loading={decide.isPending && decide.variables?.userId === p.userId && decide.variables.accept}
+                    onPress={() => decide.mutate({ userId: p.userId, accept: true })}
+                  >
+                    <Check size={18} color={palette[scheme].primaryForeground} />
                   </Button>
-                  <Button size="sm" variant="outline" onPress={() => decide.mutate({ userId: p.userId, accept: false })}>
-                    <Text>{t('activities:detail.decline')}</Text>
+                  <Button
+                    size="icon"
+                    variant="outline"
+                    aria-label={t('activities:detail.decline')}
+                    disabled={decide.isPending}
+                    loading={decide.isPending && decide.variables?.userId === p.userId && !decide.variables.accept}
+                    onPress={() => decide.mutate({ userId: p.userId, accept: false })}
+                  >
+                    <X size={18} color={palette[scheme].foreground} />
                   </Button>
                 </View>
               ))}
@@ -262,7 +255,7 @@ export default function ActivityScreen() {
           loading={report.isPending}
           error={report.error}
           done={report.isSuccess}
-          onSubmit={(reason) => report.mutate({ orgId: org.data!.id, subjectType: 'activity', subjectId: a.id, reason })}
+          onSubmit={(reason) => report.mutate({ orgId: a.organization_id, subjectType: 'activity', subjectId: a.id, reason })}
         />
       ) : null}
     </Screen>
@@ -281,19 +274,32 @@ function ActivityField({ label, children }: { label: string; children: ReactNode
 function PeopleList({
   title,
   people,
-  reportPerson,
+  hosts,
 }: {
   title?: string;
   people: { userId: string; displayName: string; avatarPath: string | null }[];
-  reportPerson?: Omit<Parameters<typeof ReportablePerson>[0], 'userId' | 'displayName'>;
+  hosts?: ActivityDetail['hosts'];
 }) {
+  const { t } = useTranslation('activities');
+  const hostRoles = new Map(hosts?.map(({ userId, role }) => [userId, role]));
+
   return (
     <View className="gap-1">
       {title ? <Text variant="label">{title}</Text> : null}
       <CardRows>
-        {people.length
-          ? people.map((p) => <ReportablePerson key={p.userId} userId={p.userId} displayName={p.displayName} avatarPath={p.avatarPath} {...reportPerson} />)
-          : <Text variant="muted">-</Text>}
+        {people.length ? people.map((p) => {
+          const role = hostRoles.get(p.userId);
+          const roleKey = role === 'host' ? 'edit.mainOrganizer' : role === 'co_host' ? 'edit.coHost' : 'detail.participant';
+          return (
+            <PersonRow
+              key={p.userId}
+              {...p}
+              nameAccessory={hosts ? (
+                <Badge variant="secondary" className="self-center"><Text>{t(roleKey)}</Text></Badge>
+              ) : null}
+            />
+          );
+        }) : <Text variant="muted">-</Text>}
       </CardRows>
     </View>
   );
@@ -413,7 +419,7 @@ function Orders({ data }: { data: ActivityDetail }) {
               </Text>
               {o.note ? <Text variant="muted" wrapLongWords>{o.note}</Text> : null}
             </View>
-            {o.price_cents !== null ? <Text variant="small">{(o.price_cents / 100).toFixed(0)} {o.currency}</Text> : null}
+            {o.price_cents !== null ? <Text variant="small">{formatWholeAmount(o.price_cents / 100, o.currency)}</Text> : null}
             {o.user_id === data.me.userId || data.me.isHost ? (
               <Button variant="destructiveOutline" size="icon" className={compactDeleteButtonClass} aria-label={t('common:actions.delete')} onPress={() => remove.mutate(o.id)}>
                 <Trash2 size={14} color={palette[scheme].destructive} />
@@ -422,7 +428,7 @@ function Orders({ data }: { data: ActivityDetail }) {
           </View>
         ))}
       </CardRows>
-      {total > 0 ? <Text variant="small">Σ {(total / 100).toFixed(0)} {data.orders[0]?.currency ?? 'RSD'}</Text> : null}
+      {total > 0 ? <Text variant="small">Σ {formatWholeAmount(total / 100, data.orders[0]?.currency ?? 'RSD')}</Text> : null}
 
       {canOrder ? (
         <View className="gap-6">
@@ -498,10 +504,10 @@ function CoHosts({ data }: { data: ActivityDetail }) {
         {data.hosts.map((host) => (
           <View key={host.userId} className="flex-row flex-wrap items-center gap-2">
             <UserAvatar userId={host.userId} path={host.avatarPath} name={host.displayName} size={32} presenceSize={8} />
-            <View className="min-w-0 grow basis-32">
-              <Text wrapLongWords>{host.displayName}</Text>
-              {host.role === 'host' ? <Text variant="muted">{t('activities:edit.mainOrganizer')}</Text> : null}
-            </View>
+            <Text wrapLongWords className="min-w-0 grow basis-32">{host.displayName}</Text>
+            <Badge variant="secondary" className="self-center">
+              <Text>{t(host.role === 'host' ? 'activities:edit.mainOrganizer' : 'activities:edit.coHost')}</Text>
+            </Badge>
             {host.role === 'co_host' ? (
               <Button
                 size="icon"

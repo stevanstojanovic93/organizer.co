@@ -25,6 +25,9 @@ export type Database = {
           location: NonNullable<Json>;
           max_participants: number | null;
           min_participants: number;
+          notify_office_id: string | null;
+          notify_organization: boolean;
+          notify_team_id: string | null;
           office_id: string | null;
           organization_id: string;
           recurrence: string | null;
@@ -56,6 +59,9 @@ export type Database = {
           location?: NonNullable<Json>;
           max_participants?: number | null;
           min_participants?: number;
+          notify_office_id?: string | null;
+          notify_organization?: boolean;
+          notify_team_id?: string | null;
           office_id?: string | null;
           organization_id: string;
           recurrence?: string | null;
@@ -86,6 +92,9 @@ export type Database = {
           location?: NonNullable<Json>;
           max_participants?: number | null;
           min_participants?: number;
+          notify_office_id?: string | null;
+          notify_organization?: boolean;
+          notify_team_id?: string | null;
           office_id?: string | null;
           organization_id?: string;
           recurrence?: string | null;
@@ -164,6 +173,7 @@ export type Database = {
       };
       activity_invites: {
         Row: {
+          accepted: boolean | null;
           activity_id: string;
           created_at: string;
           invited_by: string | null;
@@ -171,12 +181,14 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          accepted?: boolean | null;
           activity_id: string;
           created_at?: string;
           invited_by?: string | null;
           user_id: string;
         };
         Update: {
+          accepted?: boolean | null;
           activity_id?: string;
           created_at?: string;
           invited_by?: string | null;
@@ -1304,6 +1316,10 @@ export type Database = {
         Args: { p_tribe: string; p_users: string[] };
         Returns: number;
       };
+      answer_studio_repeat_offer: {
+        Args: { p_accept: boolean; p_org: string; p_package: string; p_record_payment?: boolean };
+        Returns: boolean;
+      };
       archive_tribe: {
         Args: { p_reason?: string; p_tribe: string };
         Returns: undefined;
@@ -1325,6 +1341,11 @@ export type Database = {
           p_org: string;
           p_role?: Database["public"]["Enums"]["org_role"];
         };
+        Returns: string;
+      };
+      create_slawka: { Args: { owner_email: string }; Returns: string };
+      create_tribe_with_members: {
+        Args: { p_group: Json; p_members: string[] };
         Returns: string;
       };
       create_organization: {
@@ -1349,7 +1370,12 @@ export type Database = {
       };
       delete_message: { Args: { p_message: string }; Returns: undefined };
       delete_organization: { Args: { p_org: string }; Returns: undefined };
+      delete_studio_payment: { Args: { p_org: string; p_payment: string }; Returns: undefined };
       dismiss_conversation: { Args: { p_conversation: string; p_through: string | null }; Returns: undefined };
+      edit_studio_session_note: {
+        Args: { p_expected_note: string; p_note: string; p_org: string; p_session: string };
+        Returns: undefined;
+      };
       handle_message_report: {
         Args: {
           p_report: string;
@@ -1391,6 +1417,10 @@ export type Database = {
       is_org_moderator: { Args: { org: string }; Returns: boolean };
       is_superowner: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_tribe_member: { Args: { tribe: string }; Returns: boolean };
+      respond_to_activity_invite: {
+        Args: { p_activity: string; p_accept: boolean };
+        Returns: undefined;
+      };
       join_activity: {
         Args: { p_activity: string; p_note?: string };
         Returns: Database["public"]["Enums"]["participation_status"];
@@ -1401,6 +1431,14 @@ export type Database = {
       };
       leave_activity: { Args: { p_activity: string }; Returns: undefined };
       leave_tribe: { Args: { p_tribe: string }; Returns: undefined };
+      list_studio_repeat_offers: {
+        Args: { p_org: string };
+        Returns: { client_name: string; credits: number; package_id: string }[];
+      };
+      mark_studio_sessions_paid: {
+        Args: { p_client: string; p_credits: number; p_org: string; p_sessions: string[] };
+        Returns: string;
+      };
       open_organization_chat: { Args: { p_org: string }; Returns: undefined };
       organization_action: {
         Args: {
@@ -1421,6 +1459,7 @@ export type Database = {
         Args: { p_org?: string };
         Returns: {
           category: Database["public"]["Enums"]["organization_category"];
+          created_by_me: boolean;
           id: string;
           name: string;
           description: string | null;
@@ -1433,6 +1472,30 @@ export type Database = {
           my_status: Database["public"]["Enums"]["member_status"] | null;
         }[];
       };
+      save_studio_settings: { Args: { p_args: Json; p_org: string }; Returns: undefined };
+      save_studio_member_and_package: { Args: { p_args: Json; p_org: string }; Returns: undefined };
+      cancel_my_studio_session: { Args: { p_org: string; p_session: string }; Returns: undefined };
+      studio_change: { Args: { action: string; args: Json; p_org: string }; Returns: string };
+      my_studio_activity_sessions: {
+        Args: never;
+        Returns: {
+          id: string; organization_id: string; organization_name: string;
+          logo_path: string | null; starts_at: string; ends_at: string;
+        }[];
+      };
+      studio_chat_subjects: {
+        Args: { p_threads: string[] };
+        Returns: { id: string; title: string; avatar_path: string | null; logo_path: string | null }[];
+      };
+      studio_chat_titles: {
+        Args: { p_clients: string[] };
+        Returns: { id: string; title: string }[];
+      };
+      studio_member_action: {
+        Args: { p_org: string; p_client: string; p_action: string };
+        Returns: string;
+      };
+      studio_snapshot: { Args: { p_org: string }; Returns: Json };
       touch_organization_presence: { Args: never; Returns: undefined };
       my_memberships: {
         Args: Record<PropertyKey, never>;
@@ -1527,7 +1590,7 @@ export type Database = {
         | "completed";
       activity_visibility: "organization" | "tribe" | "invite";
       approval_status: "pending" | "approved" | "rejected";
-      conversation_kind: "tribe" | "activity" | "organization";
+      conversation_kind: "tribe" | "activity" | "organization" | "studio_direct";
       join_policy: "open" | "approval" | "invite";
       member_status: "pending" | "active" | "suspended";
       organization_category:
@@ -1689,7 +1752,7 @@ export const Constants = {
       ],
       activity_visibility: ["organization", "tribe", "invite"],
       approval_status: ["pending", "approved", "rejected"],
-      conversation_kind: ["tribe", "activity", "organization"],
+      conversation_kind: ["tribe", "activity", "organization", "studio_direct"],
       join_policy: ["open", "approval", "invite"],
       member_status: ["pending", "active", "suspended"],
       organization_category: [

@@ -1,3 +1,4 @@
+import { CancelButton } from '@/components/cancel-button';
 import { useState } from 'react';
 import { Platform, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -11,7 +12,7 @@ import { Button, Card, CardContent, Input, Text } from '@organizer/ui';
 import { BrandLogo } from '@/components/brand-logo';
 import { HeaderFrame, PageTitle, Screen } from '@/components/screen';
 import { supabase } from '@/lib/supabase';
-import { addAccount, requestAccountCode } from '@/lib/accounts';
+import { addAccount, requestAccountCode, requestGoogleAccount } from '@/lib/accounts';
 import { errorMessageKey } from '@/lib/errors';
 import { safeNext } from '@/lib/next-path';
 
@@ -34,10 +35,10 @@ export function EmailSignIn({ onClose }: { onClose?: () => void }) {
     setErrorKey(null);
     setSigningInWithGoogle(true);
     try {
-      const queryParams = { oauth: '1', next: safeNext(next) };
+      const queryParams = { oauth: '1', next: adding ? '/profile' : safeNext(next), ...(adding ? { addAccount: '1' } : {}) };
       const redirectTo = Linking.createURL('auth-callback', { queryParams });
       const native = Platform.OS !== 'web';
-      const { data, error } = await supabase.auth.signInWithOAuth({
+      const { data, error } = adding ? await requestGoogleAccount(redirectTo) : await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: { redirectTo, skipBrowserRedirect: native },
       });
@@ -111,7 +112,7 @@ export function EmailSignIn({ onClose }: { onClose?: () => void }) {
       </HeaderFrame>
 
       <Card className="rounded-lg p-5 sm:p-7">
-        <CardContent className="gap-5">
+        <CardContent className="gap-6">
           {!adding ? <Text variant="h2" className="text-center">{t('auth:signIn')}</Text> : null}
           {sentTo ? (
             <View className="gap-3">
@@ -133,7 +134,7 @@ export function EmailSignIn({ onClose }: { onClose?: () => void }) {
                 onSubmitEditing={() => void verifyCode()}
               />
               {errorKey ? <Text role="alert" className="text-destructive">{t(errorKey)}</Text> : null}
-              <Button onPress={() => void verifyCode()} loading={verifying} disabled={!code || formState.isSubmitting}>
+              <Button className="mt-3" onPress={() => void verifyCode()} loading={verifying} disabled={!code || formState.isSubmitting}>
                 <Text>{t(adding ? 'auth:addAccount' : 'auth:signIn')}</Text>
               </Button>
               <Button variant="outline" onPress={() => void onSubmit()} loading={formState.isSubmitting} disabled={verifying}>
@@ -185,24 +186,20 @@ export function EmailSignIn({ onClose }: { onClose?: () => void }) {
               <Button onPress={() => void onSubmit()} loading={formState.isSubmitting} disabled={signingInWithGoogle}>
                 <Text>{t('auth:sendCode')}</Text>
               </Button>
-              {!adding && (
-                <Button
-                  variant="outline"
-                  disabled={formState.isSubmitting || signingInWithGoogle}
-                  loading={signingInWithGoogle}
-                  onPress={() => void signInWithGoogle()}
-                >
-                  <Text>{t('auth:continueWithGoogle')}</Text>
-                </Button>
-              )}
+              <Button
+                variant="outline"
+                disabled={formState.isSubmitting || signingInWithGoogle}
+                loading={signingInWithGoogle}
+                onPress={() => void signInWithGoogle()}
+              >
+                <Text>{t('auth:continueWithGoogle')}</Text>
+              </Button>
             </>
           )}
         </CardContent>
       </Card>
       {adding ? (
-        <Button variant="ghost" disabled={verifying || formState.isSubmitting} onPress={onClose}>
-          <Text>{t('common:actions.cancel')}</Text>
-        </Button>
+        <CancelButton className="self-center" variant="ghost" disabled={verifying || formState.isSubmitting || signingInWithGoogle} onPress={onClose} />
       ) : null}
     </Screen>
   );

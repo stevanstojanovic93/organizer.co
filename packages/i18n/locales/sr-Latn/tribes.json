@@ -1,4 +1,5 @@
 {
+  "confirmLeave": "Želiš li da napustiš ovu grupu?",
   "detailTitle": "Grupa",
   "groupName": "Naziv grupe",
   "groupDescription": "Opis grupe",
@@ -19,7 +20,7 @@
   "accept": "Prihvati",
   "decline": "Odbij",
   "transferLeadership": "Predaj vođstvo",
-  "mine": "Moje grupe",
+  "mine": "Grupe kojima sam se pridružio/la",
   "discover": "Grupe kojima možeš da se pridružiš",
   "empty": "Trenutno nema grupa za prikaz.",
   "members": "{count, plural, one {# član} few {# člana} other {# članova}}",

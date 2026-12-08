@@ -1,4 +1,5 @@
 {
+  "moreActions": "Više opcija",
   "organizationCategories": {
     "label": "Kategorija",
     "none": "Bez kategorije",
@@ -23,7 +24,8 @@
     "ascending": "Rastuće",
     "descending": "Opadajuće",
     "noResults": "Nema odgovarajućih rezultata.",
-    "myOrganizations": "Moje organizacije",
+    "createdByMe": "Kreirao/la sam",
+    "myOrganizations": "Organizacije kojima sam se pridružio/la",
     "otherOrganizations": "Ostale organizacije"
   },
   "selectedMembers": "Izabrane osobe",
@@ -34,6 +36,7 @@
   },
   "appName": "Organizer.co",
   "actions": {
+    "close": "Zatvori",
     "save": "Sačuvaj",
     "cancel": "Otkaži",
     "confirm": "Potvrdi",
@@ -46,7 +49,7 @@
     "done": "Gotovo",
     "join": "Ulazim",
     "invite": "Pozovi",
-    "leave": "Napusti",
+    "leave": "Izađi",
     "create": "Napravi",
     "report": "Prijavi"
   },
@@ -72,6 +75,8 @@
   "yes": "Da",
   "no": "Ne",
   "nav": {
+    "calendar": "Kalendar",
+    "members": "Članovi",
     "activities": "Aktivnosti",
     "tribes": "Grupe",
     "inbox": "Obaveštenja",
