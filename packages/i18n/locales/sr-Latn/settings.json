@@ -205,6 +205,7 @@
     "repeatScheduleConflict": "Termin u ovom rasporedu je već zauzet. Oslobodi termin i pokušaj ponovo.",
     "repeatScheduleOutside": "Neki termini su izvan perioda narednog uplaćenog paketa. Izmeni datume paketa i pokušaj ponovo.",
     "chooseMember": "Izaberi člana",
+    "changeSelectedMember": "Promeni izabranog člana",
     "image": "Slika studija",
     "sessionsOnDate": "Termini za {date}",
     "newSessionDate": "Novi datum termina",

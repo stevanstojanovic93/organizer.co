@@ -16,6 +16,7 @@ import {
   Pencil,
   Plus,
   Trash2,
+  UserRoundPen,
   UserRoundPlus,
   X,
 } from "lucide-react-native";
@@ -311,6 +312,59 @@ export default function StudioScreen() {
       setPendingAction(false);
     }
   }
+  const bookingActionsOnLeft =
+    showPlanner &&
+    planner.booking &&
+    planner.dateSelection &&
+    !planner.moving &&
+    planner.trialName === undefined;
+  const BookingFormIcon =
+    planner.moving || planner.trialName !== undefined
+      ? CalendarDays
+      : bookingActionsOnLeft
+        ? UserRoundPen
+        : UserRoundPlus;
+  const closeBookingAction = planner.booking && (bookingActionsOnLeft || !planner.scheduleSheet) && (
+    <Button
+      size="icon"
+      variant="default"
+      aria-label={t("common:actions.close")}
+      onPress={planner.toggle}
+    >
+      <X
+        size={18}
+        color={palette[scheme].primaryForeground}
+        aria-hidden
+      />
+    </Button>
+  );
+  const bookingFormAction = (
+    <Button
+      size="icon"
+      variant="default"
+      aria-label={t(
+        planner.booking
+          ? planner.moving
+            ? "studio.move"
+            : planner.trialName !== undefined
+              ? "studio.planTrial"
+              : bookingActionsOnLeft
+                ? "studio.changeSelectedMember"
+                : "studio.chooseMember"
+          : "studio.chooseMember",
+      )}
+      onPress={() => {
+        if (!planner.booking) planner.toggle();
+        planner.setScheduleSheet(true);
+      }}
+    >
+      <BookingFormIcon
+        size={18}
+        color={palette[scheme].primaryForeground}
+        aria-hidden
+      />
+    </Button>
+  );
   const renderScreen = (
     children: ReactNode,
     saveAction?: ReactNode,
@@ -341,6 +395,14 @@ export default function StudioScreen() {
                     ? t("studio.record")
                     : (member?.name ??
                       (membersPage ? t("studio.memberList") : showPlanner ? undefined : "SLAWKA"))
+            }
+            startAction={
+              bookingActionsOnLeft ? (
+                <View className="flex-row items-center gap-2">
+                  {closeBookingAction}
+                  {saveAction}
+                </View>
+              ) : undefined
             }
             showBack={pathname !== "/studio" && pathname !== "/studio/members"}
             showProfile={
@@ -407,52 +469,12 @@ export default function StudioScreen() {
                 <HeaderAccountActions
                   leadingAction={
                     <>
-                      {planner.booking && !planner.scheduleSheet && (
-                        <Button
-                          size="icon"
-                          variant="default"
-                          aria-label={t("common:actions.close")}
-                          onPress={planner.toggle}
-                        >
-                          <X
-                            size={18}
-                            color={palette[scheme].primaryForeground}
-                            aria-hidden
-                          />
-                        </Button>
-                      )}
-                      <Button
-                        size="icon"
-                        variant="default"
-                        aria-label={t(
-                          planner.booking
-                            ? planner.moving
-                              ? "studio.move"
-                              : planner.trialName !== undefined
-                                ? "studio.planTrial"
-                                : "studio.chooseMember"
-                            : "studio.chooseMember",
-                        )}
-                        onPress={() => {
-                          if (!planner.booking) planner.toggle();
-                          planner.setScheduleSheet(true);
-                        }}
-                      >
-                        {!planner.moving && planner.trialName === undefined ? (
-                          <UserRoundPlus
-                            size={18}
-                            color={palette[scheme].primaryForeground}
-                            aria-hidden
-                          />
-                        ) : (
-                          <CalendarDays
-                            size={18}
-                            color={palette[scheme].primaryForeground}
-                            aria-hidden
-                          />
-                        )}
-                      </Button>
-                      {planner.dateSelection && saveAction}
+                      {!bookingActionsOnLeft && closeBookingAction}
+                      {bookingFormAction}
+                      {!bookingActionsOnLeft &&
+                        planner.dateSelection &&
+                        !planner.scheduleSheet &&
+                        saveAction}
                     </>
                   }
                 />
@@ -1847,7 +1869,7 @@ function Workspace({
                   </Button>
                 ))}
               </View>
-              <Text variant="label" className="text-center">
+              <Text variant="h3" role="heading" className="my-3 text-center">
                 {new Intl.DateTimeFormat(locale, {
                   weekday: "long",
                   timeZone: "UTC",
@@ -1855,6 +1877,31 @@ function Workspace({
                 {" · "}
                 {formatStudioDate(day)}
               </Text>
+              <View className="gap-6">
+                {studio.manager && day >= todayDate && (
+                  <View className="flex-row flex-wrap gap-2">
+                    {button("planTrial", () => {
+                      choose();
+                      setTrialName("");
+                      setMoving("");
+                      setMonth(day.slice(0, 7));
+                      setBooking(true);
+                      setScheduleSheet(true);
+                      setDates([day]);
+                      setTime("09:00");
+                      setEventNote("");
+                    })}
+                  </View>
+                )}
+                <View {...daySwipe.panHandlers} className="gap-4">
+                  {!sessionsByDay.get(day)?.length && (
+                    <Text variant="muted">{label("noSessionsOnDay")}</Text>
+                  )}
+                  {sessionsByDay
+                    .get(day)
+                    ?.map((session) => renderSession(session, true))}
+                </View>
+              </View>
             </View>
           ) : (
             <View className="min-h-0 flex-1">
@@ -2185,37 +2232,6 @@ function Workspace({
               {field("eventNote", eventNote, setEventNote, true)}
               {!!message && <Text role="alert">{message}</Text>}
             </Dialog>
-          )}
-          {!booking && (
-            <>
-              {day && (
-                <View className="flex-row flex-wrap gap-2">
-                  {studio.manager &&
-                    day >= todayDate &&
-                    button("planTrial", () => {
-                      choose();
-                      setTrialName("");
-                      setMoving("");
-                      setMonth(day.slice(0, 7));
-                      setBooking(true);
-                      setScheduleSheet(true);
-                      setDates([day]);
-                      setTime("09:00");
-                      setEventNote("");
-                    })}
-                </View>
-              )}
-              {day && (
-                <View {...daySwipe.panHandlers} className="gap-4">
-                  {!sessionsByDay.get(day)?.length && (
-                    <Text variant="muted">{label("noSessionsOnDay")}</Text>
-                  )}
-                  {sessionsByDay
-                    .get(day)
-                    ?.map((session) => renderSession(session, true))}
-                </View>
-              )}
-            </>
           )}
         </>
       )}
