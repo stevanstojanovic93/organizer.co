@@ -40,7 +40,7 @@
     "expo-web-browser": "~58.1.0",
     "i18next": "^27.2.2",
     "i18next-icu": "^2.7.0",
-    "intl-messageformat": "^12.2.0",
+    "intl-messageformat": "^12.2.1",
     "lucide-react-native": "^1.74.0",
     "nativewind": "^4.2.7",
     "react": "19.3.0",
