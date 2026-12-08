@@ -147,6 +147,10 @@
     "title": "Training reminder",
     "body": "You have a training session booked with {subject_name}."
   },
+  "studio_repeat_schedule": {
+    "title": "Repeat training schedule",
+    "body": "Book the same training schedule again for {client_name}?"
+  },
   "studio_renewal": {
     "title": "SLAWKA",
     "body": "Package renewal for {client_name}."
