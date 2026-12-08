@@ -340,7 +340,7 @@ export default function StudioScreen() {
                   : recordingPayment
                     ? t("studio.record")
                     : (member?.name ??
-                      (membersPage ? t("studio.memberList") : "SLAWKA"))
+                      (membersPage ? t("studio.memberList") : showPlanner ? undefined : "SLAWKA"))
             }
             showBack={pathname !== "/studio" && pathname !== "/studio/members"}
             showProfile={

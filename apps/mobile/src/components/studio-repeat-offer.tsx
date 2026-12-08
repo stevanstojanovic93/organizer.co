@@ -1,11 +1,14 @@
 import { useState } from "react";
+import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 import { Check } from "lucide-react-native";
 import { Button, Text, palette } from "@organizer/ui";
 import { Dialog } from "@/components/dialog";
+import { preferences } from "@/lib/preferences";
 import { useStudioRepeatOffers } from "@/lib/studio";
 import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/providers/auth-provider";
 import { useTheme } from "@/providers/theme-provider";
 
 export function StudioRepeatOffer({
@@ -21,19 +24,32 @@ export function StudioRepeatOffer({
 }) {
   const { t } = useTranslation(["settings", "common"]);
   const { scheme } = useTheme();
+  const { session } = useAuth();
   const { data, refetch } = useStudioRepeatOffers(org);
-  const [dismissed, setDismissed] = useState<string[]>([]);
+  const dismissalKey = `organizer.studio.repeat.dismissed.${org}.${session?.user.id ?? ""}`;
+  const [dismissed, setDismissed] = useState<{ key: string; ids: string }>();
   const [answering, setAnswering] = useState<boolean>();
   const [paidOfferId, setPaidOfferId] = useState<string>();
   const [failure, setFailure] = useState<{ id: string; key: string }>();
-  const offers = data?.filter((item) => !dismissed.includes(item.package_id));
-  const offer =
-    offers?.find((item) => item.package_id === preferredPackage) ?? offers?.[0];
+  const hiddenIds = (
+    dismissed?.key === dismissalKey ? dismissed.ids : preferences.get(dismissalKey) ?? ""
+  ).split(",");
+  const offer = preferredPackage
+    ? data?.find((item) => item.package_id === preferredPackage)
+    : data?.find((item) => !hiddenIds.includes(item.package_id));
   const busy = answering !== undefined;
   if (!active || !offer) return null;
   const id = offer.package_id;
   const recordPayment = paidOfferId === id;
-  const dismiss = () => setDismissed((current) => [...current, id]);
+  function dismiss() {
+    // A single dismissal quiets the current batch. Notifications can still open each offer.
+    const ids = data?.map((item) => item.package_id).join(",") ?? "";
+    setDismissed({ key: dismissalKey, ids });
+    preferences.set(dismissalKey, ids);
+    setPaidOfferId(undefined);
+    setFailure(undefined);
+    if (preferredPackage) router.setParams({ repeatPackage: undefined });
+  }
 
   async function answer(accept: boolean) {
     if (busy) return;
