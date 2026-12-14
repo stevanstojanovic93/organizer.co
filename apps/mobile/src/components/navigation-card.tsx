@@ -26,11 +26,11 @@ export function NavigationRow({ href, icon: Icon, leading, label, push }: {
 
   return (
     <Link href={href} push={push} asChild>
-      <Button role="link" variant="ghost" className="h-auto min-h-touch self-stretch rounded-2xl p-2" contentClassName="flex-1 gap-3">
-        {leading ?? (Icon ? <View className="h-9 w-9 items-center justify-center rounded-xl bg-feature" aria-hidden>
-          <Icon size={18} color={colors.featureForeground} />
+      <Button role="link" variant="ghost" className="h-auto min-h-14 self-stretch rounded-md p-2" contentClassName="flex-1 gap-3">
+        {leading ?? (Icon ? <View className="h-10 w-10 items-center justify-center rounded-full bg-muted" aria-hidden>
+          <Icon size={18} color={colors.mutedForeground} />
         </View> : null)}
-        <Text wrapLongWords className="min-w-0 flex-1">{label}</Text>
+        <Text wrapLongWords className="min-w-0 flex-1 font-semibold">{label}</Text>
         <ChevronRight size={18} color={colors.mutedForeground} aria-hidden />
       </Button>
     </Link>

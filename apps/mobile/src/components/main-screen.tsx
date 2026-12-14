@@ -8,7 +8,7 @@ import { ArrowLeft } from 'lucide-react-native';
 import { Button, cn, palette, Text } from '@organizer/ui';
 import { BottomNav } from '@/components/bottom-nav';
 import { FloatingAction } from '@/components/floating-action';
-import { HeaderAccountActions } from '@/components/profile-link';
+import { HeaderAccountActions, HeaderProfileAction } from '@/components/profile-link';
 import { HeaderFrame, PageTitle, Screen } from '@/components/screen';
 import { useTheme } from '@/providers/theme-provider';
 
@@ -45,13 +45,13 @@ export function MainScreen({
   const nativeSearchToolbar = searchToolbar && Platform.OS !== 'web';
   const header = (
     <HeaderFrame className="flex-row items-center">
-      {back ? <BackButton /> : null}
-      <View className={cn('min-w-0 flex-1 flex-row flex-wrap content-center items-center gap-3', !back && 'pl-2')}>
+      {back ? <BackButton /> : showProfile ? <HeaderProfileAction /> : null}
+      <View className="min-w-0 flex-1 flex-row flex-wrap content-center items-center gap-3">
         <PageTitle className="grow shrink">{title}</PageTitle>
         {action ? <View className="max-w-full items-start">{action}</View> : null}
       </View>
       {compactAction}
-      {showProfile ? <HeaderAccountActions /> : null}
+      {showProfile ? <HeaderAccountActions showProfile={back} /> : null}
     </HeaderFrame>
   );
 
@@ -66,7 +66,7 @@ export function MainScreen({
       header={
         <>
           {nativeSearchToolbar ? <View onTouchStart={Keyboard.dismiss}>{header}</View> : header}
-          {toolbar ? <View className="pb-4">{toolbar}</View> : null}
+          {toolbar ? <View className="px-4 pb-4">{toolbar}</View> : null}
         </>
       }
       footer={footer ?? (
@@ -88,11 +88,11 @@ function BackButton({ fallback = '/', onBack }: { fallback?: Href; onBack?: () =
     <Button
       variant="outline"
       size="icon"
-      className="rounded-full bg-card"
+      className="rounded-md"
       aria-label={t('actions.back')}
       onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace(fallback)))}
     >
-      <ArrowLeft size={22} color={palette[scheme].foreground} />
+      <ArrowLeft size={18} color={palette[scheme].foreground} />
     </Button>
   );
 }

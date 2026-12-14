@@ -69,7 +69,7 @@ export function Dialog({ title, closeLabel, onClose, initialFocus, children, foo
           <Pressable accessible={false} tabIndex={-1} className="absolute inset-0" onPress={onClose} />
           <DialogPanel accessibilityViewIsModal
             style={bottomSheet ? { paddingBottom: bottom, transform: [{ translateY: dragOffset }] } : undefined}
-            className={cn("max-h-full w-full shrink border border-border bg-card shadow-xl", bottomSheet ? "max-w-2xl rounded-t-3xl" : "max-w-md rounded-2xl")}>
+            className={cn("max-h-full w-full shrink border border-border bg-card shadow-xl", bottomSheet ? "max-w-xl rounded-t-xl" : "max-w-xl rounded-xl")}>
             {bottomSheet ? (
               <GestureDetector gesture={drag} touchAction="none">{header}</GestureDetector>
             ) : header}

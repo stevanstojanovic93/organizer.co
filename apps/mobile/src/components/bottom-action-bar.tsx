@@ -2,15 +2,13 @@ import { Children, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { GlassSurface } from '@/components/glass-surface';
-
 export function BottomActionBar({ children, feedback, leading, center }: { children?: ReactNode; feedback?: ReactNode; leading?: ReactNode; center?: ReactNode }) {
   const { bottom } = useSafeAreaInsets();
   const actions = Children.toArray(children);
 
   return (
-    <View className="shrink-0 bg-background px-5 pt-3 web:bg-gradient-to-t web:from-accent web:to-background web:dark:from-zinc-950/80 sm:px-8" style={{ paddingBottom: bottom + 16 }}>
-      <GlassSurface className="w-full max-w-[38rem] self-center gap-3 p-3 dark:bg-zinc-900 web:dark:bg-zinc-900/95">
+    <View className="shrink-0 border-t border-border bg-card px-4 pt-3" style={{ paddingBottom: bottom + 12 }}>
+      <View className="w-full max-w-xl self-center gap-3">
         {feedback}
         {center ? (
           <View className="flex-row items-center gap-2">
@@ -28,7 +26,7 @@ export function BottomActionBar({ children, feedback, leading, center }: { child
             ) : null}
           </View>
         )}
-      </GlassSurface>
+      </View>
     </View>
   );
 }

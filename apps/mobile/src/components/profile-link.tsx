@@ -18,14 +18,14 @@ import { useMyProfile } from '@/lib/profile';
 import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
 
-export function HeaderAccountActions({ leadingAction }: { leadingAction?: ReactNode } = {}) {
+export function HeaderAccountActions({ leadingAction, showProfile = true }: { leadingAction?: ReactNode; showProfile?: boolean } = {}) {
   const { t } = useTranslation('common');
   const { scheme } = useTheme();
   const unread = useUnreadCount();
   const pathname = usePathname();
 
   return (
-    <View className="flex-row items-center gap-2">
+    <View className="flex-row items-center gap-1">
       {leadingAction}
       {pathname !== '/notifications' ? <Button size="icon" variant="ghost" className="relative overflow-visible rounded-full"
         aria-label={unread ? `${t('nav.inbox')} (${unread})` : t('nav.inbox')}
@@ -41,12 +41,12 @@ export function HeaderAccountActions({ leadingAction }: { leadingAction?: ReactN
           </View>
         ) : null}
       </Button> : null}
-      <ProfileMenu />
+      {showProfile ? <HeaderProfileAction /> : null}
     </View>
   );
 }
 
-function ProfileMenu() {
+export function HeaderProfileAction() {
   const { t } = useTranslation('common');
   const { session } = useAuth();
   const userId = session?.user.id ?? '';

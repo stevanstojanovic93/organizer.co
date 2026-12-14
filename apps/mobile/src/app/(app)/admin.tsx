@@ -127,8 +127,8 @@ function StudioSettings({ orgId, studio }: {
       </View>
       {save.isError ? <Text role="alert" className="text-destructive">{t('studio.failed')}</Text> : null}
       {save.isSuccess ? <Text role="status">{t('studio.saved')}</Text> : null}
-      <Button className="bg-white" disabled={!validCapacity || !session} loading={save.isPending} onPress={() => save.mutate()}>
-        <Text className="text-black">{t('studio.save')}</Text>
+      <Button disabled={!validCapacity || !session} loading={save.isPending} onPress={() => save.mutate()}>
+        <Text>{t('studio.save')}</Text>
       </Button>
     </Card>
   );
@@ -338,7 +338,7 @@ function Members({ orgId, isOwner, studioQuery }: { orgId: string; isOwner: bool
                             role="radio"
                             aria-checked={value === m.role}
                             variant={value === m.role ? 'secondary' : 'ghost'}
-                            className={value === m.role ? "justify-start rounded-none bg-accent" : "justify-start rounded-none"}
+                            className={value === m.role ? "justify-start rounded-none bg-feature" : "justify-start rounded-none"}
                             onPress={() => {
                               closeMenu();
                               if (value !== m.role) setRole.mutate({ userId: m.userId, role: value });

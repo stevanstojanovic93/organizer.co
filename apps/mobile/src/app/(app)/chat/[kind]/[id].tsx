@@ -385,7 +385,7 @@ function ConversationScreen({ kind, id }: { kind: ConversationKind; id: string }
 
   return (
     <SafeAreaView className="min-h-0 flex-1 bg-background web:overflow-hidden">
-      <ScreenHeader className="pb-5">
+      <ScreenHeader className="pb-2">
         <SubHeader
           title={title ?? t('chat:title')}
           titleHref={title && id && subjectRoute ? { pathname: subjectRoute, params: { id } } : undefined}
@@ -603,7 +603,7 @@ function ConversationScreen({ kind, id }: { kind: ConversationKind; id: string }
               ) : null}
             </View>
 
-            <View className="w-full max-w-2xl shrink-0 self-center px-5 pb-4 pt-2 sm:px-8">
+            <View className="w-full max-w-lg shrink-0 self-center px-4 pb-3 pt-2">
               <GlassSurface
                 className="gap-3 p-2.5"
                 onPointerDown={isWeb && composerFocused ? keepComposerFocused : undefined}

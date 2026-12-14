@@ -6,8 +6,7 @@ export function GlassSurface({ className, ...props }: ViewProps & { className?: 
   return (
     <View
       className={cn(
-        'rounded-3xl border border-border bg-card shadow-sm',
-        'web:bg-[hsl(var(--card)_/_var(--glass-opacity))] web:backdrop-blur-[var(--glass-blur)]',
+        'rounded-lg border border-border bg-card',
         className,
       )}
       {...props}
