@@ -1,10 +1,11 @@
+import { buildingOrgId } from '@/lib/building';
 import { useMyOrg } from '@/lib/org';
 import { useStudio } from '@/lib/studio';
 import { Pressable, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Building2, CalendarDays, MessageCircle, Users } from 'lucide-react-native';
+import { Building2, CalendarDays, ClipboardList, FilePlus2, MessageCircle, Users } from 'lucide-react-native';
 
 import { cn, palette, Text } from '@organizer/ui';
 import { GlassSurface } from '@/components/glass-surface';
@@ -19,13 +20,26 @@ const standardItems = [
   { href: '/chats', match: (p: string) => p === '/chats' || p.startsWith('/chat/'), icon: MessageCircle, label: 'common:nav.chats' },
 ] as const;
 
+const buildingItems = [
+  { href: '/building/report', match: (p: string) => p === '/building/report', icon: FilePlus2, label: 'common:building.report' },
+  { href: '/building/issues', match: (p: string) => p === '/building/issues', icon: ClipboardList, label: 'common:building.issues' },
+  {
+    href: { pathname: '/organizations/[id]', params: { id: buildingOrgId } },
+    match: (p: string) => p === `/organizations/${buildingOrgId}`,
+    icon: Building2,
+    label: 'common:building.name',
+  },
+  standardItems[3],
+] as const;
+
 export function BottomNav({ onNavigate }: { onNavigate?: (navigate: () => void) => void }) {
   const { t } = useTranslation(['common']);
   const { scheme } = useTheme();
   const pathname = usePathname();
   const org = useMyOrg();
   const studio = useStudio(org.data?.role === 'owner' ? org.data.id : undefined);
-  const items = studio.data?.manager ? [
+  const building = org.data?.id === buildingOrgId;
+  const items = building ? buildingItems : studio.data?.manager ? [
     { href: '/studio', match: (p: string) => p === '/studio', icon: CalendarDays, label: 'common:nav.calendar' },
     { href: '/studio/members', match: (p: string) => p.startsWith('/studio/members'), icon: Users, label: 'common:nav.members' },
     standardItems[3],
@@ -45,7 +59,7 @@ export function BottomNav({ onNavigate }: { onNavigate?: (navigate: () => void) 
           const badge = notificationBadge(unread);
           return (
             <Pressable
-              key={item.href}
+              key={item.label}
               role="link"
               aria-current={active ? 'page' : undefined}
               aria-label={unread > 0 ? `${label} (${badge})` : label}
@@ -56,7 +70,7 @@ export function BottomNav({ onNavigate }: { onNavigate?: (navigate: () => void) 
               }}
               className={cn(
                 "min-h-touch min-w-0 items-center justify-center gap-0.5 rounded-full px-1 py-2 active:bg-muted web:focus-visible:ring-2 web:focus-visible:ring-ring",
-                item.href === '/organizations' ? 'flex-[1.35]' : 'flex-1',
+                (item.href === '/organizations' || item.label === 'common:building.name') ? 'flex-[1.35]' : 'flex-1',
                 active && "bg-feature",
               )}
             >
@@ -69,7 +83,7 @@ export function BottomNav({ onNavigate }: { onNavigate?: (navigate: () => void) 
                 ) : null}
               </View>
               <Text
-                numberOfLines={1}
+                numberOfLines={building ? 2 : 1}
                 className={cn('w-full min-w-0 text-center text-[11px] font-semibold sm:text-xs', active ? 'font-bold text-feature-foreground' : 'text-muted-foreground')}
               >
                 {label}

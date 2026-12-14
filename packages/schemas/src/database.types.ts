@@ -429,6 +429,85 @@ export type Database = {
           },
         ];
       };
+      building_details: {
+        Row: {
+          bank_accounts: string;
+          electrician_phone: string;
+          maintenance_phone: string;
+          manager: string;
+          manager_phone: string;
+          organization_id: string;
+          plumber_phone: string;
+          street: string;
+        };
+        Insert: {
+          bank_accounts?: string;
+          electrician_phone?: string;
+          maintenance_phone?: string;
+          manager?: string;
+          manager_phone?: string;
+          organization_id: string;
+          plumber_phone?: string;
+          street: string;
+        };
+        Update: {
+          bank_accounts?: string;
+          electrician_phone?: string;
+          maintenance_phone?: string;
+          manager?: string;
+          manager_phone?: string;
+          organization_id?: string;
+          plumber_phone?: string;
+          street?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "building_details_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: true;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      building_issues: {
+        Row: {
+          created_at: string;
+          description: string;
+          id: string;
+          organization_id: string;
+          priority: Database["public"]["Enums"]["building_issue_priority"];
+          reporter_id: string | null;
+          resolved_at: string | null;
+        };
+        Insert: {
+          created_at?: string;
+          description: string;
+          id?: string;
+          organization_id: string;
+          priority: Database["public"]["Enums"]["building_issue_priority"];
+          reporter_id?: string | null;
+          resolved_at?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          description?: string;
+          id?: string;
+          organization_id?: string;
+          priority?: Database["public"]["Enums"]["building_issue_priority"];
+          reporter_id?: string | null;
+          resolved_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "building_issues_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "building_details";
+            referencedColumns: ["organization_id"];
+          },
+        ];
+      };
       conversation_members: {
         Row: {
           conversation_id: string;
@@ -1592,6 +1671,7 @@ export type Database = {
         | "completed";
       activity_visibility: "organization" | "tribe" | "invite";
       approval_status: "pending" | "approved" | "rejected";
+      building_issue_priority: "low" | "medium" | "critical";
       conversation_kind: "tribe" | "activity" | "organization" | "studio_direct";
       join_policy: "open" | "approval" | "invite";
       member_status: "pending" | "active" | "suspended";
@@ -1754,6 +1834,7 @@ export const Constants = {
       ],
       activity_visibility: ["organization", "tribe", "invite"],
       approval_status: ["pending", "approved", "rejected"],
+      building_issue_priority: ["low", "medium", "critical"],
       conversation_kind: ["tribe", "activity", "organization", "studio_direct"],
       join_policy: ["open", "approval", "invite"],
       member_status: ["pending", "active", "suspended"],
