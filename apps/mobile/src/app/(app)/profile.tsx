@@ -1,3 +1,4 @@
+import { buildingOrgId } from '@/lib/building';
 import { useStudio } from '@/lib/studio';
 import { SubjectThumbnail } from '@/components/subject-thumbnail';
 import { useOrganizations } from '@/lib/organizations';
@@ -32,6 +33,7 @@ export default function Profile() {
   const [adding, setAdding] = useState(oauthError === '1');
   const org = useMyOrg();
   const profile = useMyProfile(org.data?.id);
+  const building = org.data?.id === buildingOrgId;
   const studio = useStudio(org.data?.id);
   const memberships = useMemberships();
   const switchOrg = useSwitchOrg();
@@ -61,9 +63,10 @@ export default function Profile() {
     >
       <ProfileIdentity name={profile.data.profile.display_name} email={profile.data.email} path={profile.data.profile.avatar_path} />
       <ProfileForm
-        key={profile.dataUpdatedAt}
-        orgId={org.data?.id}
-        hideOffice={studio.isLoading || !!studio.data}
+        key={`${org.data?.id}:${profile.dataUpdatedAt}`}
+        orgId={building ? undefined : org.data?.id}
+        hideOccupation={building}
+        hideOffice={building || studio.isLoading || !!studio.data}
         displayName={profile.data.profile?.display_name ?? ''}
         department={profile.data.membership?.department ?? ''}
         officeId={profile.data.membership?.office_id ?? null}
@@ -87,8 +90,9 @@ export default function Profile() {
       ) : null}
       <NavigationCard>
         <NavigationRow href="/(app)/settings" icon={Settings} label={t('settings:profile.settings')} />
+        {building && isAdmin ? <NavigationRow href="/building/settings" icon={Wrench} label={t('common:building.settings')} /> : null}
         {superowner.data ? <NavigationRow href="/(app)/platform" icon={Shield} label={t('settings:platform.title')} /> : null}
-        {isModerator ? <NavigationRow href="/(app)/moderation" icon={Shield} label={t('settings:profile.moderation')} /> : null}
+        {isModerator && !building ? <NavigationRow href="/(app)/moderation" icon={Shield} label={t('settings:profile.moderation')} /> : null}
         {studio.data && !studio.data.manager ? (
           <NavigationRow href={{ pathname: '/studio', params: { section: 'members' } }} icon={CreditCard} label={t('settings:studio.paymentHistory')} />
         ) : null}
@@ -275,6 +279,7 @@ function ProfileForm(props: {
   department: string;
   officeId: string | null;
   hideOffice: boolean;
+  hideOccupation: boolean;
   organization?: { name: string; role: string };
 }) {
   const { t } = useTranslation(['settings', 'common', 'errors']);
@@ -294,10 +299,10 @@ function ProfileForm(props: {
           <Text variant="label">{t('settings:profile.displayName')}</Text>
           <Input value={displayName} onChangeText={setDisplayName} maxLength={80} aria-label={t('settings:profile.displayName')} />
         </View>
-        <View className="min-w-0 gap-2 sm:flex-1">
+        {!props.hideOccupation ? <View className="min-w-0 gap-2 sm:flex-1">
           <Text variant="label">{t('settings:profile.occupation')}</Text>
           <Input value={occupation} onChangeText={setOccupation} maxLength={80} aria-label={t('settings:profile.occupation')} />
-        </View>
+        </View> : null}
       </View>
       {!props.hideOffice && (
         <View className="gap-2">

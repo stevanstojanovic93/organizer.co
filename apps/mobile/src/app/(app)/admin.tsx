@@ -1,3 +1,4 @@
+import { buildingOrgId } from '@/lib/building';
 import { useState } from 'react';
 import { studioRemovalDetails, useStudio, type Client, type Studio } from '@/lib/studio';
 import { supabase } from '@/lib/supabase';
@@ -146,8 +147,10 @@ function ErrorText({ error }: { error: unknown }) {
 export default function Admin() {
   const { t } = useTranslation(['settings']);
   const { organizationId, section: sectionParam } = useLocalSearchParams<{ organizationId?: string; section?: string }>();
-  const section = sections.find((item) => item === sectionParam);
   const org = useMyOrg();
+  const building = (organizationId ?? org.data?.id) === buildingOrgId;
+  const availableSections = building ? sections.filter((item) => !['offices', 'domains', 'types'].includes(item)) : sections;
+  const section = availableSections.find((item) => item === sectionParam);
   const superowner = useSuperowner();
   const studio = useStudio(!organizationId && org.data?.role === 'owner' ? org.data.id : undefined);
   const canManageStudio = studio.data?.manager === true;
@@ -176,7 +179,7 @@ export default function Admin() {
     >
       {!section ? (
         <NavigationCard>
-          {sections.filter((item) => item !== 'plan' && (item !== 'studio' || canManageStudio)).map((item) => (
+          {availableSections.filter((item) => item !== 'plan' && (item !== 'studio' || canManageStudio)).map((item) => (
             <NavigationRow
               key={item}
               push
