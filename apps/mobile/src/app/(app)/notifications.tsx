@@ -169,7 +169,7 @@ export default function Inbox() {
               }}
               className="rounded-lg active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring"
             >
-              <Card className={cn(unread && 'border-primary', selecting && checked && 'border-primary bg-accent')}>
+              <Card className={cn(unread && 'border-primary', selecting && checked && 'border-primary bg-feature')}>
                 <View className="flex-row items-start gap-2">
                   {!selecting && unread
                     ? <View className="mt-2 h-2 w-2 rounded-full bg-primary" /> : null}

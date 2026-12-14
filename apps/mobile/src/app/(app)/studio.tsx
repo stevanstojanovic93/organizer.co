@@ -608,7 +608,7 @@ export default function StudioScreen() {
         <View
           pointerEvents="none"
           accessibilityLiveRegion="polite"
-          className={`absolute right-4 z-20 max-w-[90%] flex-row items-center gap-2 rounded-xl border px-4 py-3 shadow-lg ${informationalToast ? "border-zinc-200 bg-white" : "border-green-900 bg-green-800"}`}
+          className={`absolute right-4 z-20 max-w-[90%] flex-row items-center gap-2 rounded-xl border px-4 py-3 shadow-lg ${informationalToast ? "border-border bg-card" : "border-border bg-feature"}`}
           style={{
             bottom:
               bottom +
@@ -620,19 +620,19 @@ export default function StudioScreen() {
           }}
         >
           {informationalToast ? (
-            <TriangleAlert size={18} color="#000000" aria-hidden />
+            <TriangleAlert size={18} color={palette[scheme].foreground} aria-hidden />
           ) : successToast ? (
-            <Check size={18} color="#FFFFFF" aria-hidden />
+            <Check size={18} color={palette[scheme].featureForeground} aria-hidden />
           ) : (
-            <CircleAlert size={18} color="#FFFFFF" aria-hidden />
+            <CircleAlert size={18} color={palette[scheme].featureForeground} aria-hidden />
           )}
           <Text
             role={informationalToast || successToast ? "status" : "alert"}
             wrapLongWords
             className={
               informationalToast
-                ? "shrink font-semibold text-black"
-                : "shrink font-semibold text-white"
+                ? "shrink font-semibold text-foreground"
+                : "shrink font-semibold text-feature-foreground"
             }
           >
             {t(`studio.${toast.kind}`)}
@@ -936,11 +936,10 @@ function Workspace({
   const button = (key: string, press: () => void, disabled = false) => (
     <Button
       variant={key === "addClient" || key === "invite" ? "default" : "outline"}
-      className={key === "addClient" ? "bg-white" : undefined}
       onPress={press}
       disabled={busy || disabled}
     >
-      <Text className={key === "addClient" ? "text-black" : undefined}>
+      <Text>
         {label(key)}
       </Text>
     </Button>

@@ -55,7 +55,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
         <View
           className={cn(
             'min-w-0 max-w-full rounded-[20px] border px-4 py-2.5',
-            mine ? 'rounded-br-sm border-primary bg-primary' : 'rounded-bl-sm border-border bg-card',
+            mine ? 'rounded-br-xs border-primary bg-primary' : 'rounded-bl-xs border-border bg-card',
           )}
         >
           {parent ? (

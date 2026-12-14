@@ -130,7 +130,7 @@ export default function ChatsScreen() {
           const label = [chat.title, kind, chat.unread ? t('chat:list.unread') : null].filter(Boolean).join(', ');
           const checked = selectedIds.includes(chat.id);
           const card = (
-            <Card className={cn('min-h-20 flex-row items-center gap-4 p-4 sm:p-5', chat.unread && 'border-primary', selecting && checked && 'border-primary bg-accent')}>
+            <Card className={cn('min-h-20 flex-row items-center gap-4 p-4 sm:p-5', chat.unread && 'border-primary', selecting && checked && 'border-primary bg-feature')}>
               {!selecting && chat.unread ? <View className="mt-2 h-2 w-2 self-start rounded-full bg-primary" /> : null}
               <SubjectThumbnail kind={chat.kind} coverPath={chat.coverPath} avatarPath={chat.avatarPath} name={chat.title} className="self-start rounded-full" />
               <View className="min-w-0 flex-1 gap-1.5">

@@ -2,67 +2,55 @@
 @tailwind components;
 @tailwind utilities;
 
-/*
- * Design tokens (shadcn-style), HSL without the hsl() wrapper.
- * Brand: beige background + anthracite text in light mode, swapped in dark mode.
- * Mirrored as hex in packages/ui/src/tokens.ts. Every text/background pair is >= 4.5:1.
- */
+/* Reformer’s semantic colors in the HSL format used by NativeWind. */
 :root {
-  --background: 38 34% 86%;
-  --foreground: 210 4% 18%;
-  --card: 37 36% 91%;
-  --card-foreground: 210 4% 18%;
-  --popover: 37 36% 91%;
-  --popover-foreground: 210 4% 18%;
-  --primary: 210 4% 18%;
-  --primary-foreground: 38 34% 86%;
-  --secondary: 38 28% 81%;
-  --secondary-foreground: 210 4% 18%;
-  --muted: 38 28% 81%;
-  --muted-foreground: 38 6% 35%;
-  --accent: 38 28% 81%;
-  --accent-foreground: 210 4% 18%;
-  --feature: 151 24% 85%;
-  --feature-foreground: 158 27% 26%;
-  --glass-opacity: 0.78;
-  --glass-blur: 24px;
-  --destructive: 4 76% 40%;
-  --destructive-foreground: 38 34% 86%;
-  --border: 38 24% 75%;
-  --input: 38 24% 75%;
-  --ring: 210 4% 18%;
-  --radius: 24px;
+  --background: 42.000 35.714% 94.510%;
+  --foreground: 34.286 14.894% 9.216%;
+  --card: 40.000 50.000% 97.647%;
+  --card-foreground: 34.286 14.894% 9.216%;
+  --popover: 40.000 50.000% 97.647%;
+  --popover-foreground: 34.286 14.894% 9.216%;
+  --primary: 145.385 47.273% 21.569%;
+  --primary-foreground: 40.000 50.000% 97.647%;
+  --secondary: 137.143 48.276% 88.627%;
+  --secondary-foreground: 146.154 52.000% 14.706%;
+  --muted: 36.000 27.273% 89.216%;
+  --muted-foreground: 32.727 8.800% 24.510%;
+  --accent: 17.483 77.436% 38.235%;
+  --accent-foreground: 40.000 50.000% 97.647%;
+  --feature: 137.143 48.276% 88.627%;
+  --feature-foreground: 146.154 52.000% 14.706%;
+  --destructive: 359.559 72.340% 36.863%;
+  --destructive-foreground: 40.000 50.000% 97.647%;
+  --destructive-soft: 7.273 100.000% 93.529%;
+  --border: 36.000 21.739% 81.961%;
+  --input: 34.286 11.230% 63.333%;
+  --ring: 143.836 37.436% 38.235%;
 }
 
 .dark:root {
-  --background: 210 4% 18%;
-  --foreground: 38 34% 86%;
-  --card: 210 5% 22%;
-  --card-foreground: 38 34% 86%;
-  --popover: 210 5% 22%;
-  --popover-foreground: 38 34% 86%;
-  --primary: 38 34% 86%;
-  --primary-foreground: 210 4% 18%;
-  --secondary: 210 5% 25%;
-  --secondary-foreground: 38 34% 86%;
-  --muted: 210 5% 25%;
-  --muted-foreground: 37 13% 66%;
-  --accent: 210 5% 25%;
-  --accent-foreground: 38 34% 86%;
-  --feature: 158 19% 23%;
-  --feature-foreground: 153 38% 78%;
-  --destructive: 4 92% 69%;
-  --destructive-foreground: 210 4% 18%;
-  --border: 214 5% 30%;
-  --input: 214 5% 30%;
-  --ring: 38 34% 86%;
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  :root {
-    --glass-opacity: 1;
-    --glass-blur: 0px;
-  }
+  --background: 30.000 15.385% 5.098%;
+  --foreground: 42.000 35.714% 94.510%;
+  --card: 34.286 14.894% 9.216%;
+  --card-foreground: 42.000 35.714% 94.510%;
+  --popover: 34.286 14.894% 9.216%;
+  --popover-foreground: 42.000 35.714% 94.510%;
+  --primary: 140.308 36.313% 64.902%;
+  --primary-foreground: 145.385 54.167% 9.412%;
+  --secondary: 145.385 54.167% 9.412%;
+  --secondary-foreground: 139.200 43.860% 77.647%;
+  --muted: 33.333 12.000% 14.706%;
+  --muted-foreground: 36.000 21.739% 81.961%;
+  --accent: 19.385 84.416% 69.804%;
+  --accent-foreground: 13.929 73.684% 14.902%;
+  --feature: 145.385 54.167% 9.412%;
+  --feature-foreground: 139.200 43.860% 77.647%;
+  --destructive: 4.486 93.043% 77.451%;
+  --destructive-foreground: 359.118 66.667% 20.000%;
+  --destructive-soft: 359.118 66.667% 20.000%;
+  --border: 33.333 12.000% 14.706%;
+  --input: 32.727 8.800% 24.510%;
+  --ring: 142.500 28.346% 50.196%;
 }
 
 /* Mobile Safari magnifies the page when focusing text rendered below 16px. */

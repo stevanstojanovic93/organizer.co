@@ -166,7 +166,7 @@ function Accounts({ email, name, avatarPath, onAdd }: {
       {(closeMenu) => (
         <View>
           <CardRows className="gap-0">
-            <View className="min-h-11 flex-row items-center gap-2 bg-accent px-3 py-2">
+            <View className="min-h-11 flex-row items-center gap-2 bg-feature px-3 py-2">
               <View className="min-w-0 flex-1">
                 <Text wrapLongWords className="font-semibold">{email}</Text>
                 <Text variant="muted">{t('currentAccount')}</Text>
