@@ -1,9 +1,11 @@
 begin;
 \ir helpers/fixtures.psql
 
-select plan(16);
+select plan(19);
 
 select tests.create_user('owner@building.test');
+insert into public.organizations (id, name, slug, created_by, is_listed)
+values ('00000000-0000-7000-8000-00000000d024', 'DURMITORSKA 24', 'legacy-durmitorska-24', tests.uid('other@globex.test'), false);
 select throws_ok(
   $$select private.provision_durmitorska_24('owner@building.test')$$,
   'P0002', 'query returned no rows', 'an unverified account cannot provision the building');
@@ -15,6 +17,16 @@ select is(
   (select array_agg(role::text || ':' || status::text) from public.organization_members
     where organization_id = '01a24000-0000-7000-8000-000000000024'),
   array['owner:active'], 'repeat provisioning preserves one initial owner');
+
+select is(
+  (select created_by from public.organizations where id = '00000000-0000-7000-8000-00000000d024'),
+  tests.uid('other@globex.test'), 'provisioning preserves the existing same-name organization');
+select is(
+  (select organization_count from private.organization_name_claims where normalized_name = 'durmitorska 24'),
+  2, 'both organizations keep the display name reserved');
+select throws_ok(
+  $$insert into public.organizations (name, slug) values ('Durmitorska 24', 'third-durmitorska-24')$$,
+  '23505', 'organization_name_taken', 'other organizations cannot duplicate the reserved name');
 
 select tests.login('owner@building.test');
 select throws_ok(
