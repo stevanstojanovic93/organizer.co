@@ -1,0 +1,39 @@
+name: Verify shared UI React Native alignment
+on:
+  push:
+    branches: [codex/durmitorska-24-building-workspace]
+permissions:
+  contents: read
+jobs:
+  expo-lockfile:
+    if: github.repository == 'stevanstojanovic93/organizer.co'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+      - name: Regenerate mobile dependencies
+        run: |
+          node --input-type=commonjs <<'JS'
+          const fs = require('node:fs');
+          const path = 'packages/ui/package.json';
+          const manifest = JSON.parse(fs.readFileSync(path, 'utf8'));
+          manifest.devDependencies['react-native'] = '0.88.2';
+          fs.writeFileSync(path, JSON.stringify(manifest, null, 2) + '\n');
+          JS
+          pnpm install --lockfile-only --no-frozen-lockfile
+      - name: Output dependency patch
+        run: |
+          echo 'EXPO_PATCH_BEGIN'
+          git diff --no-ext-diff -- packages/ui/package.json pnpm-lock.yaml | gzip -n | base64 -w 120
+          echo 'EXPO_PATCH_END'
+      - name: Verify Expo dependency compatibility
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+          pnpm --filter @organizer/mobile exec expo install --check
