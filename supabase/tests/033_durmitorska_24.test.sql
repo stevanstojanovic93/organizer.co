@@ -113,10 +113,13 @@ select lives_ok(
   $$insert into public.building_issues (organization_id, description, priority, photo_path)
     values ('01a24000-0000-7000-8000-000000000024', 'Broken stair light', 'medium', auth.uid()::text || '/report.webp')$$,
   'a resident can attach their photo to a report');
+-- Mirror the Storage API's delete setting for these metadata-only fixtures.
+set local storage.allow_delete_query = 'true';
 with deleted as (delete from storage.objects where bucket_id = 'building-issue-photos' returning name)
 select is(
   (select array_agg(name) from deleted),
   array[auth.uid()::text || '/discard.webp'], 'the uploader can discard an unlinked photo only');
+set local storage.allow_delete_query = 'false';
 
 insert into storage.objects (bucket_id, name)
 values ('building-issue-photos', auth.uid()::text || '/draft.webp');
