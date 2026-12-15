@@ -1,14 +1,5 @@
-// Brand palette: anthracite and beige swap roles between themes.
-//   Dark mode:  anthracite background, beige foreground
-//   Light mode: beige background, anthracite foreground
-// Starting values until the logo is final; the accent colour is still open, so
-// `primary` uses the foreground colour (shadcn's neutral approach).
-//
-// These hex values mirror the HSL CSS variables in apps/mobile/src/global.css, which
-// is what components use through Tailwind classes. Use these only where a class
-// can't reach (status bar, navigation theme, splash screen). All text/background
-// pairs below have a contrast ratio of at least 4.5:1.
-
+// Reformer’s semantic sand, sage and clay palette, converted to sRGB for React Native.
+// These values mirror the HSL theme variables in apps/mobile/src/global.css.
 export const brand = {
   anthracite: '#2B2D2F',
   beige: '#E8DFD0',
@@ -16,32 +7,42 @@ export const brand = {
 
 export const palette = {
   light: {
-    background: brand.beige,
-    foreground: brand.anthracite,
-    card: '#F1EBE1',
-    muted: '#DDD3C2',
-    mutedForeground: '#5E5A53',
-    border: '#CFC4B1',
-    primary: brand.anthracite,
-    primaryForeground: brand.beige,
-    feature: '#D0E2D9',
-    featureForeground: '#315548',
-    destructive: '#B42318',
-    destructiveForeground: brand.beige,
+    background: '#F6F3EC',
+    foreground: '#1B1814',
+    card: '#FCFAF6',
+    muted: '#EBE5DC',
+    mutedForeground: '#443F39',
+    border: '#DBD3C7',
+    input: '#ACA397',
+    ring: '#3D865A',
+    primary: '#1D5133',
+    primaryForeground: '#FCFAF6',
+    feature: '#D4F0DC',
+    featureForeground: '#123923',
+    accent: '#AD4216',
+    accentForeground: '#FCFAF6',
+    destructive: '#A21A1B',
+    destructiveForeground: '#FCFAF6',
+    destructiveSoft: '#FFE2DE',
   },
   dark: {
-    background: brand.anthracite,
-    foreground: brand.beige,
-    card: '#34373A',
-    muted: '#3D4043',
-    mutedForeground: '#B3AA9C',
-    border: '#4A4D51',
-    primary: brand.beige,
-    primaryForeground: brand.anthracite,
-    feature: '#30463E',
-    featureForeground: '#B1DCC9',
-    destructive: '#F97066',
-    destructiveForeground: brand.anthracite,
+    background: '#0F0D0B',
+    foreground: '#F6F3EC',
+    card: '#1B1814',
+    muted: '#2A2621',
+    mutedForeground: '#DBD3C7',
+    border: '#2A2621',
+    input: '#443F39',
+    ring: '#5CA477',
+    primary: '#85C69B',
+    primaryForeground: '#0B2516',
+    feature: '#0B2516',
+    featureForeground: '#ADDFBD',
+    accent: '#F39B71',
+    accentForeground: '#42170A',
+    destructive: '#FB9890',
+    destructiveForeground: '#551112',
+    destructiveSoft: '#551112',
   },
 } as const;
 

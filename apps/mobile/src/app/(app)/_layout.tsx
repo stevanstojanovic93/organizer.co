@@ -5,6 +5,7 @@ import { LoadingScreen } from '@/components/loading-screen';
 import { Onboarding } from '@/components/onboarding';
 import { PushProvider } from '@/components/push-settings';
 import { useStudio } from "@/lib/studio";
+import { buildingOrgId } from '@/lib/building';
 import { useMyOrg, useMemberships } from '@/lib/org';
 import { useNotificationsRealtime } from '@/lib/notifications';
 import { useSuperowner } from '@/lib/platform';
@@ -38,7 +39,8 @@ function SignedIn({ pathname, switched }: { pathname: string; switched: boolean 
   useNotificationsRealtime();
   const memberships = useMemberships();
   const current = useMyOrg();
-  const studio = useStudio(current.data?.role === 'owner' ? current.data.id : undefined);
+  const building = current.data?.id === buildingOrgId;
+  const studio = useStudio(!building && current.data?.role === 'owner' ? current.data.id : undefined);
   const studioRoute = pathname === '/' || /^\/(activities|tribes)(\/|$)/.test(pathname);
   const hasActiveOrg = memberships.data?.some((m) => m.status === 'active');
   const activityDetail = /^\/activities\/[0-9a-f-]{36}$/i.test(pathname);
@@ -58,6 +60,15 @@ function SignedIn({ pathname, switched }: { pathname: string; switched: boolean 
 
   if (memberships.isLoading || (!hasActiveOrg && activityDetail && superowner.isLoading)) return <LoadingScreen />;
   if (!restoringProfile && !hasActiveOrg && pathname === '/') return <Redirect href="/(app)/tribes" />;
+  if (!restoringProfile && !building && pathname.startsWith('/building/')) return <Redirect href="/" />;
+  if (!restoringProfile && building) {
+    if (pathname === '/organizations') {
+      return <Redirect href={{ pathname: '/organizations/[id]', params: { id: buildingOrgId } }} />;
+    }
+    if (studioRoute || /^\/(chat\/tribe|activity-types|studio)(\/|$)/.test(pathname)) {
+      return <Redirect href={pathname.startsWith('/tribes') ? '/building/issues' : '/building/report'} />;
+    }
+  }
   if (studioRoute && studio.isLoading) return <LoadingScreen />;
   if (!restoringProfile && studioRoute && studio.data?.manager) return <Redirect href="/studio" />;
   const isStandaloneRoute =

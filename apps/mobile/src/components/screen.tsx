@@ -3,24 +3,23 @@ import { ActivityIndicator, Platform, RefreshControl, ScrollView, View, type Scr
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { cn, palette, Text } from '@organizer/ui';
-import { GlassSurface } from '@/components/glass-surface';
 import { useWebPullToRefresh } from '@/lib/web-pull-to-refresh';
 import { useTheme } from '@/providers/theme-provider';
 
 export function ScreenHeader({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <View className={cn('w-full max-w-2xl shrink-0 self-center gap-5 px-5 pt-6 sm:px-8 sm:pt-8', className)}>
+    <View className={cn('w-full max-w-2xl shrink-0 self-center', className)}>
       {children}
     </View>
   );
 }
 
 export function HeaderFrame({ children, className }: { children: ReactNode; className?: string }) {
-  return <GlassSurface className={cn('gap-3 p-3 sm:gap-4 sm:p-4', className)}>{children}</GlassSurface>;
+  return <View className={cn('min-h-16 gap-3 px-4 py-2', className)}>{children}</View>;
 }
 
 export function PageTitle({ children, className }: { children: string; className?: string }) {
-  return <Text variant="h2" className={cn('text-[22px] leading-7', className)}>{children}</Text>;
+  return <Text variant="h2" className={cn('text-xl font-semibold tracking-normal', className)}>{children}</Text>;
 }
 
 /** Standard screen frame: safe area, background token, readable max width on web. */
@@ -58,7 +57,7 @@ export function Screen({
   const webPull = useWebPullToRefresh(onRefresh, refreshing);
   const isWeb = Platform.OS === 'web';
   const content = (
-    <View className={cn('w-full max-w-2xl self-center gap-8 px-5 pb-10 sm:px-8', header ? 'pt-7' : 'pt-6 sm:pt-8', floatingAction && 'pb-24', className)}>
+    <View className={cn('w-full max-w-2xl self-center gap-6 px-4 pb-8', header ? 'pt-2' : 'pt-6', floatingAction && 'pb-24', className)}>
       {children}
     </View>
   );

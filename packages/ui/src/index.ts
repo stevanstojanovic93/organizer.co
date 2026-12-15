@@ -5,3 +5,4 @@ export { Button, buttonVariants, buttonTextVariants, type ButtonProps } from './
 export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter, CardRows } from './components/card';
 export { Input, type InputProps } from './components/input';
 export { Badge, badgeVariants, type BadgeProps } from './components/badge';
+export { TabBar } from './components/tab-bar';

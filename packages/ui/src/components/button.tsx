@@ -8,16 +8,16 @@ import { palette } from '../tokens';
 import { Text, TextClassContext } from './text';
 
 export const buttonVariants = cva(
-  'flex-row items-center justify-center gap-2 rounded-lg min-h-touch web:transition-colors web:focus-visible:outline-none web:focus-visible:ring-2 web:focus-visible:ring-ring',
+  'flex-row items-center justify-center gap-2 rounded-md border border-transparent min-h-touch web:transition-colors web:focus-visible:outline-none web:focus-visible:ring-2 web:focus-visible:ring-ring',
   {
     variants: {
       variant: {
         default: 'bg-primary active:opacity-90',
-        secondary: 'bg-secondary active:opacity-80',
-        outline: 'border border-border bg-background active:bg-muted',
+        secondary: 'bg-feature active:opacity-80',
+        outline: 'border-input bg-card active:bg-muted',
         ghost: 'active:bg-muted',
         destructive: 'bg-destructive active:opacity-90',
-        destructiveOutline: 'border border-destructive bg-background active:bg-destructive/10',
+        destructiveOutline: 'border-destructive bg-card active:bg-destructive-soft',
       },
       size: {
         default: 'h-11 px-5',

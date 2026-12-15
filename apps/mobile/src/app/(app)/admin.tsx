@@ -1,3 +1,4 @@
+import { buildingOrgId } from '@/lib/building';
 import { useState } from 'react';
 import { studioRemovalDetails, useStudio, type Client, type Studio } from '@/lib/studio';
 import { supabase } from '@/lib/supabase';
@@ -126,8 +127,8 @@ function StudioSettings({ orgId, studio }: {
       </View>
       {save.isError ? <Text role="alert" className="text-destructive">{t('studio.failed')}</Text> : null}
       {save.isSuccess ? <Text role="status">{t('studio.saved')}</Text> : null}
-      <Button className="bg-white" disabled={!validCapacity || !session} loading={save.isPending} onPress={() => save.mutate()}>
-        <Text className="text-black">{t('studio.save')}</Text>
+      <Button disabled={!validCapacity || !session} loading={save.isPending} onPress={() => save.mutate()}>
+        <Text>{t('studio.save')}</Text>
       </Button>
     </Card>
   );
@@ -146,8 +147,10 @@ function ErrorText({ error }: { error: unknown }) {
 export default function Admin() {
   const { t } = useTranslation(['settings']);
   const { organizationId, section: sectionParam } = useLocalSearchParams<{ organizationId?: string; section?: string }>();
-  const section = sections.find((item) => item === sectionParam);
   const org = useMyOrg();
+  const building = (organizationId ?? org.data?.id) === buildingOrgId;
+  const availableSections = building ? sections.filter((item) => !['offices', 'domains', 'types'].includes(item)) : sections;
+  const section = availableSections.find((item) => item === sectionParam);
   const superowner = useSuperowner();
   const studio = useStudio(!organizationId && org.data?.role === 'owner' ? org.data.id : undefined);
   const canManageStudio = studio.data?.manager === true;
@@ -176,7 +179,7 @@ export default function Admin() {
     >
       {!section ? (
         <NavigationCard>
-          {sections.filter((item) => item !== 'plan' && (item !== 'studio' || canManageStudio)).map((item) => (
+          {availableSections.filter((item) => item !== 'plan' && (item !== 'studio' || canManageStudio)).map((item) => (
             <NavigationRow
               key={item}
               push
@@ -335,7 +338,7 @@ function Members({ orgId, isOwner, studioQuery }: { orgId: string; isOwner: bool
                             role="radio"
                             aria-checked={value === m.role}
                             variant={value === m.role ? 'secondary' : 'ghost'}
-                            className={value === m.role ? "justify-start rounded-none bg-accent" : "justify-start rounded-none"}
+                            className={value === m.role ? "justify-start rounded-none bg-feature" : "justify-start rounded-none"}
                             onPress={() => {
                               closeMenu();
                               if (value !== m.role) setRole.mutate({ userId: m.userId, role: value });

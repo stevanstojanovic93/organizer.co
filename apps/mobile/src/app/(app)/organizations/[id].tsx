@@ -1,3 +1,7 @@
+import { BottomNav } from '@/components/bottom-nav';
+import { BuildingDetailsCards } from '@/components/building-details';
+import { buildingOrgId, useBuildingDetails } from '@/lib/building';
+import { useMyOrg } from '@/lib/org';
 import { CancelButton } from '@/components/cancel-button';
 import { FloatingAction } from '@/components/floating-action';
 import { DetailActionMenu } from '@/components/detail-action-menu';
@@ -45,6 +49,9 @@ export default function OrganizationDetail() {
   const organizations = useOrganizations();
   const org = organizations.data?.find((item) => item.id === id);
   const member = org?.my_status === 'active';
+  const building = id === buildingOrgId;
+  const selected = useMyOrg();
+  const details = useBuildingDetails(building && member);
   const owner = member && org.my_role === 'owner';
   const canApprove = member && (owner || org.my_role === 'admin' || org.my_role === 'moderator');
   const [inviting, setInviting] = useState(false);
@@ -74,7 +81,7 @@ export default function OrganizationDetail() {
     }
   };
   const members = useAdminMembers(member ? id : undefined);
-  const groups = useTribes(member ? id : undefined, true);
+  const groups = useTribes(member && !building ? id : undefined, true);
   const setRole = useSetMemberRole(id);
   const decide = useDecideMember(id);
   const action = useOrganizationAction(id);
@@ -211,7 +218,7 @@ export default function OrganizationDetail() {
           title={org?.name ?? t('common:nav.organizations')}
           titleAccessory={org ? <SubjectThumbnail kind="organization" /> : undefined}
           actions={member && <DetailActionMenu actions={[
-            owner && { label: t('common:orgs.edit'), icon: Pencil, onPress: () => open('edit') },
+            owner && !building && { label: t('common:orgs.edit'), icon: Pencil, onPress: () => open('edit') },
             { label: t('common:actions.leave'), icon: LogOut, rotate: true, danger: true, onPress: () => open(owner && !candidates.some((person) => person.role === 'owner') ? 'transfer' : 'leave') },
             owner && { label: t('common:orgs.delete'), icon: Trash2, danger: true, onPress: () => open('transfer') },
           ]} />}
@@ -219,16 +226,21 @@ export default function OrganizationDetail() {
           showProfile={false}
         />
       }
-      refreshing={organizations.isRefetching || members.isRefetching || groups.isRefetching}
+      footer={building && member && selected.data?.id === id ? <BottomNav /> : undefined}
+      refreshing={organizations.isRefetching || members.isRefetching || groups.isRefetching || details.isRefetching}
       onRefresh={() => {
         void organizations.refetch();
-        if (member) { void members.refetch(); void groups.refetch(); }
+        if (member) {
+          void members.refetch();
+          if (building) void details.refetch();
+          else void groups.refetch();
+        }
       }}
       floatingAction={<>{toast ? <View className="absolute bottom-24 right-4 rounded-xl bg-green-800 px-4 py-3"><Text role="status" className="text-white">{toast}</Text></View> : null}{member && <FloatingAction icon={MessageCircle} label={t('common:orgs.chat')}
         loading={chatBusy} onPress={() => void openChat()} />}</>}
     >
       {!org ? <Card><Text role="alert">{organizations.error ? t(errorMessageKey(organizations.error)) : t('common:orgs.unavailable')}</Text></Card> : <>
-        <Card>
+        {building && member ? <BuildingDetailsCards name={org.name} details={details} /> : <Card>
           <CoverImage cover={org.logo_path} className="aspect-[2.4] rounded-2xl" />
           <CardRows>
             {org.description ? (
@@ -269,7 +281,7 @@ export default function OrganizationDetail() {
           {member && org.my_role ? null : <Button loading={action.isPending && !dialog} disabled={!org.is_listed || !!org.my_status} onPress={() => action.mutate({ p_action: 'join' })}>
             <Text>{t(org.my_status === 'pending' ? 'common:orgs.pending' : org.my_status === 'suspended' ? 'common:orgs.unavailable' : 'common:orgs.join')}</Text>
           </Button>}
-        </Card>
+        </Card>}
         {member ? <>
           <Card>
             <CardHeader divided className="flex-row items-center justify-between gap-3">
@@ -319,9 +331,11 @@ export default function OrganizationDetail() {
               </View>
             )) : null}
           </Card>
-          <Text variant="h3">{t('tribes:title')}</Text>
-          {groups.data?.length === 0 ? <Card><Text variant="muted">{t('common:orgs.emptyGroups')}</Text></Card> : null}
-          {groups.data?.map((tribe) => <TribeCard key={tribe.id} tribe={tribe} compact />)}
+          {!building ? <>
+            <Text variant="h3">{t('tribes:title')}</Text>
+            {groups.data?.length === 0 ? <Card><Text variant="muted">{t('common:orgs.emptyGroups')}</Text></Card> : null}
+            {groups.data?.map((tribe) => <TribeCard key={tribe.id} tribe={tribe} compact />)}
+          </> : null}
         </> : null}
         {!owner ? (
           <Button variant="outline" disabled={reported} onPress={() => open('report')}><Text>{t(reported ? 'common:orgs.reported' : 'common:orgs.report')}</Text></Button>
