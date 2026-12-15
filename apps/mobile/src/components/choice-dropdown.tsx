@@ -61,7 +61,7 @@ export function ChoiceDropdown<T extends ChoiceValue, Extra extends ChoiceValue 
       <Button
         variant="outline"
         size={size}
-        className={cn(!props.triggerIcon && 'h-auto min-h-11 py-2', triggerClassName)}
+        className={cn(!props.triggerIcon && 'h-auto min-h-11 bg-white py-2 dark:bg-muted', triggerClassName)}
         contentClassName={props.triggerIcon ? undefined : 'flex-1 justify-between'}
         aria-label={[label, summary === label ? undefined : summary, extraLabel].filter(Boolean).join(', ')}
         aria-expanded={open}

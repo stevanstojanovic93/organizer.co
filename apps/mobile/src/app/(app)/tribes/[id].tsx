@@ -1,4 +1,3 @@
-import { CancelButton } from '@/components/cancel-button';
 import { DetailActionMenu } from '@/components/detail-action-menu';
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -161,7 +160,9 @@ export default function TribeScreen() {
           {me.status === 'requested' ? (
             <View className="gap-2">
               <Text>{t('tribes:requested')}</Text>
-              <CancelButton onPress={() => leave.mutate(undefined)} loading={leave.isPending} />
+              <Button variant="destructiveOutline" onPress={() => leave.mutate(undefined)} loading={leave.isPending}>
+                <Text>{t('tribes:cancelJoinRequest')}</Text>
+              </Button>
             </View>
           ) : null}
           {error ? (

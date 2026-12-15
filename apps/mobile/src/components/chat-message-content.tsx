@@ -4,6 +4,7 @@ import { Image, Linking, Modal, Platform, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Button, cn, Text } from '@organizer/ui';
+import { CancelButton } from '@/components/cancel-button';
 import { SwipePressable } from '@/components/swipe-actions';
 import { attachmentPath, chatAttachmentBucket } from '@/lib/chat-attachments';
 import { messageLinks } from '@/lib/chat-links';
@@ -83,9 +84,7 @@ export function ChatPhoto({ message, thumbnail = false, onLongPress }: { message
       {open && uri ? (
         <Modal visible transparent animationType="fade" onRequestClose={close}>
           <View className="flex-1 justify-center bg-black/90 px-4 py-10" accessibilityViewIsModal>
-            <Button variant="secondary" className="self-end" onPress={close}>
-              <Text>{t('chat:closePreview')}</Text>
-            </Button>
+            <CancelButton className="self-end" aria-label={t('chat:closePreview')} onPress={close} />
             <Image source={{ uri }} accessibilityLabel={name} className="w-full flex-1" resizeMode="contain" />
             <View className="items-center">
               <MessageAttachment message={message} name={name} color="text-white" label={t('chat:downloadAttachment', { name })} />

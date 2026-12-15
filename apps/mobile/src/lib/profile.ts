@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { randomUUID } from '@/lib/random-uuid';
 import type { ImagePickerAsset } from 'expo-image-picker';
 
+import { refreshProfileConsumers } from '@/lib/profile-cache';
 import { supabase } from '@/lib/supabase';
 import { pickedImageSource, prepareUploadImage } from '@/lib/upload-image';
 import { useAuth } from '@/providers/auth-provider';
@@ -52,10 +53,8 @@ export function useUpdateProfile(orgId: string | undefined) {
         );
       }
     },
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: ['my-profile'] });
-      void qc.invalidateQueries({ queryKey: ['org-members'] });
-    },
+    // The display name may already have been written if the membership update failed.
+    onSettled: () => refreshProfileConsumers(qc, session?.user.id),
   });
 }
 

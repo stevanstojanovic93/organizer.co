@@ -1,4 +1,6 @@
-import { buildingOrgId } from '@/lib/building';
+import {
+  buildingOrgId, type BuildingResidentProfile, useBuildingResidentProfile, useSaveBuildingResidentProfile,
+} from '@/lib/building';
 import { useStudio } from '@/lib/studio';
 import { SubjectThumbnail } from '@/components/subject-thumbnail';
 import { useOrganizations } from '@/lib/organizations';
@@ -8,7 +10,7 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { useTranslation } from 'react-i18next';
-import { Camera, Check, CreditCard, Plus, Settings, Shield, Trash2, Wrench } from 'lucide-react-native';
+import { Camera, Check, CreditCard, DoorOpen, Droplet, Flame, Plus, Banknote, Ruler, Settings, Shield, SquareParking, Trash2, User, Wrench, Zap } from 'lucide-react-native';
 
 import { Button, Card, CardRows, Input, palette, Text } from '@organizer/ui';
 import { NavigationCard, NavigationRow } from '@/components/navigation-card';
@@ -34,15 +36,16 @@ export default function Profile() {
   const org = useMyOrg();
   const profile = useMyProfile(org.data?.id);
   const building = org.data?.id === buildingOrgId;
-  const studio = useStudio(org.data?.id);
+  const resident = useBuildingResidentProfile(building);
+  const studio = useStudio(building ? undefined : org.data?.id);
   const memberships = useMemberships();
   const switchOrg = useSwitchOrg();
   const superowner = useSuperowner();
   const directory = useOrganizations();
   const activeOrgs = (memberships.data ?? []).filter((m) => m.status === 'active');
 
-  if (adding) return <EmailSignIn onClose={() => setAdding(false)} />;
-  if (org.isLoading || profile.isLoading || !profile.data?.profile) return <LoadingScreen />;
+  if (adding && !org.isLoading && !building) return <EmailSignIn onClose={() => setAdding(false)} />;
+  if (org.isLoading || profile.isLoading || (building && resident.isPending) || !profile.data?.profile) return <LoadingScreen />;
 
   const role = org.data?.role;
   const isModerator = role === 'owner' || role === 'admin' || role === 'moderator';
@@ -52,21 +55,28 @@ export default function Profile() {
     <MainScreen
       title={t('settings:profile.title')}
       back
-      compactAction={
+      compactAction={!building ? (
         <Accounts
           email={profile.data.email}
           name={profile.data.profile.display_name}
           avatarPath={profile.data.profile.avatar_path}
           onAdd={() => setAdding(true)}
         />
-      }
+      ) : undefined}
     >
       <ProfileIdentity name={profile.data.profile.display_name} email={profile.data.email} path={profile.data.profile.avatar_path} />
-      <ProfileForm
+      {building ? resident.data ? (
+        <ResidentProfileForm
+          key={JSON.stringify([profile.data.profile.display_name, resident.data])}
+          displayName={profile.data.profile.display_name}
+          details={resident.data}
+        />
+      ) : (
+        <Card><Text role="alert" className="text-destructive">{t(errorMessageKey(resident.error))}</Text></Card>
+      ) : <ProfileForm
         key={`${org.data?.id}:${profile.dataUpdatedAt}`}
-        orgId={building ? undefined : org.data?.id}
-        hideOccupation={building}
-        hideOffice={building || studio.isLoading || !!studio.data}
+        orgId={org.data?.id}
+        hideOffice={studio.isLoading || !!studio.data}
         displayName={profile.data.profile?.display_name ?? ''}
         department={profile.data.membership?.department ?? ''}
         officeId={profile.data.membership?.office_id ?? null}
@@ -74,8 +84,8 @@ export default function Profile() {
           name: org.data.name,
           role: t(`settings:profile.roles.${org.data.role}`),
         } : undefined}
-      />
-      {activeOrgs.length > 0 && org.data ? (
+      />}
+      {!building && activeOrgs.length > 0 && org.data ? (
         <Card>
           <Text variant="label">{t('settings:profile.organization')}</Text>
           {activeOrgs.map((membership) => (
@@ -89,6 +99,13 @@ export default function Profile() {
         </Card>
       ) : null}
       <NavigationCard>
+        {building ? <NavigationRow href="/building/bills" icon={Banknote} label={t('common:building.myBills')} /> : null}
+        {building ? <NavigationRow href={{ pathname: '/building/consumption/[utility]', params: { utility: 'electricity' } }}
+          icon={Zap} label={t('common:building.consumption.electricity')} /> : null}
+        {building ? <NavigationRow href={{ pathname: '/building/consumption/[utility]', params: { utility: 'water' } }}
+          icon={Droplet} label={t('common:building.consumption.water')} /> : null}
+        {building ? <NavigationRow href={{ pathname: '/building/consumption/[utility]', params: { utility: 'gas' } }}
+          icon={Flame} label={t('common:building.consumption.gas')} /> : null}
         <NavigationRow href="/(app)/settings" icon={Settings} label={t('settings:profile.settings')} />
         {building && isAdmin ? <NavigationRow href="/building/settings" icon={Wrench} label={t('common:building.settings')} /> : null}
         {superowner.data ? <NavigationRow href="/(app)/platform" icon={Shield} label={t('settings:platform.title')} /> : null}
@@ -273,13 +290,69 @@ function ProfileIdentity({ name, email, path }: { name: string; email: string; p
   );
 }
 
+function ResidentProfileForm({ displayName, details }: { displayName: string; details: BuildingResidentProfile }) {
+  const { t } = useTranslation(['settings', 'common', 'errors']);
+  const save = useSaveBuildingResidentProfile();
+  const { scheme } = useTheme();
+  const initial = { displayName, ...details, apartment_area_m2: details.apartment_area_m2?.toString() ?? '' };
+  const [form, setForm] = useState(initial);
+  const fields = [
+    { key: 'displayName', icon: User, label: t('common:building.residentFullName'), maxLength: 80 },
+    { key: 'apartment_area_m2', inputMode: 'decimal', icon: Ruler, label: t('common:building.apartmentArea'), maxLength: 9 },
+    { key: 'apartment_number', icon: DoorOpen, label: t('common:building.apartmentNumber'), maxLength: 40 },
+    { key: 'parking_space_number', inputMode: 'numeric', icon: SquareParking, label: t('common:building.parkingSpaceNumber'), maxLength: 40 },
+    { key: 'water_meter_number', inputMode: 'numeric', icon: Droplet, label: t('common:building.waterMeterNumber'), maxLength: 40 },
+    { key: 'electricity_meter_number', inputMode: 'numeric', icon: Zap, label: t('common:building.electricityMeterNumber'), maxLength: 40 },
+    { key: 'gas_meter_number', inputMode: 'numeric', icon: Flame, label: t('common:building.gasMeterNumber'), maxLength: 40 },
+  ] as const;
+  const areaText = form.apartment_area_m2.trim();
+  const area = areaText ? Number(areaText.replace(',', '.')) : null;
+  const areaInvalid = area !== null && (!/^\d{1,6}(?:[.,]\d{1,2})?$/.test(areaText) || area <= 0);
+  const hasChanges = area !== details.apartment_area_m2
+    || fields.some(({ key }) => key !== 'apartment_area_m2' && form[key].trim() !== initial[key].trim());
+
+  return (
+    <Card>
+      {fields.map(({ key, icon: Icon, label, maxLength, ...input }) => (
+        <View key={key} className="gap-2">
+          <Text variant="label">{label}</Text>
+          <View className="relative">
+            <Input className="pl-11" value={form[key]} accessibilityLabel={label} maxLength={maxLength} editable={!save.isPending}
+              inputMode={'inputMode' in input ? input.inputMode : undefined}
+              invalid={key === 'apartment_area_m2' && areaInvalid}
+              onChangeText={(value) => {
+                if ('inputMode' in input) {
+                  const pattern = input.inputMode === 'numeric' ? /^\d*$/ : /^\d{0,6}(?:[.,]\d{0,2})?$/;
+                  if (!pattern.test(value)) return;
+                }
+                setForm((current) => ({ ...current, [key]: value }));
+              }} />
+            <View className="absolute inset-y-0 left-0 w-11 items-center justify-center" pointerEvents="none" aria-hidden>
+              <Icon size={18} color={palette[scheme].mutedForeground} />
+            </View>
+          </View>
+          {key === 'apartment_area_m2' && areaInvalid ? (
+            <Text role="alert" className="text-destructive">{t('common:building.invalidApartmentArea')}</Text>
+          ) : null}
+        </View>
+      ))}
+      <View className="gap-2">
+        {save.error ? <Text role="alert" className="text-destructive">{t(errorMessageKey(save.error))}</Text> : null}
+        <Button className="sm:self-end" disabled={!hasChanges || !form.displayName.trim() || areaInvalid}
+          loading={save.isPending} onPress={() => save.mutate({ ...form, apartment_area_m2: area })}>
+          <Text>{t('common:save')}</Text>
+        </Button>
+      </View>
+    </Card>
+  );
+}
+
 function ProfileForm(props: {
   orgId?: string;
   displayName: string;
   department: string;
   officeId: string | null;
   hideOffice: boolean;
-  hideOccupation: boolean;
   organization?: { name: string; role: string };
 }) {
   const { t } = useTranslation(['settings', 'common', 'errors']);
@@ -291,18 +364,22 @@ function ProfileForm(props: {
   const officeLabel = t('settings:profile.office');
   const noOffice = t('settings:profile.noOffice');
   const officeOptions = offices.data ?? [];
+  const hasChanges =
+    displayName.trim() !== props.displayName.trim()
+    || occupation.trim() !== props.department.trim()
+    || (!props.hideOffice && officeId !== props.officeId);
 
   return (
     <Card>
-      <View className="gap-3 sm:flex-row">
+      <View className="gap-6 sm:flex-row">
         <View className="min-w-0 gap-2 sm:flex-1">
           <Text variant="label">{t('settings:profile.displayName')}</Text>
           <Input value={displayName} onChangeText={setDisplayName} maxLength={80} aria-label={t('settings:profile.displayName')} />
         </View>
-        {!props.hideOccupation ? <View className="min-w-0 gap-2 sm:flex-1">
+        <View className="min-w-0 gap-2 sm:flex-1">
           <Text variant="label">{t('settings:profile.occupation')}</Text>
           <Input value={occupation} onChangeText={setOccupation} maxLength={80} aria-label={t('settings:profile.occupation')} />
-        </View> : null}
+        </View>
       </View>
       {!props.hideOffice && (
         <View className="gap-2">
@@ -333,7 +410,8 @@ function ProfileForm(props: {
           </Text>
         ) : null}
         {update.isSuccess ? <Text variant="muted">{t('common:saved')}</Text> : null}
-        <Button className="sm:self-end" disabled={displayName.trim().length < 1} loading={update.isPending} onPress={() => update.mutate({ displayName, department: occupation, officeId })}>
+        <Button className="sm:self-end" disabled={!hasChanges || !displayName.trim()} loading={update.isPending}
+          onPress={() => update.mutate({ displayName, department: occupation, officeId })}>
           <Text>{t('common:save')}</Text>
         </Button>
       </View>

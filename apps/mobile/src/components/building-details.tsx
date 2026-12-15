@@ -50,11 +50,11 @@ export function BuildingDetailsCards({ name, details }: {
                   <Text variant="muted">{phone || empty}</Text>
                 </View>
                 {phone ? (
-                  <Button variant="outline" size="icon" aria-label={t('common:building.call', { name: label })} onPress={() => {
+                  <Button variant="default" size="icon" aria-label={t('common:building.call', { name: label })} onPress={() => {
                     setCallFailed(false);
                     void Linking.openURL(`tel:${phone}`).catch(() => setCallFailed(true));
                   }}>
-                    <Phone size={18} color={palette[scheme].foreground} />
+                    <Phone size={18} color={palette[scheme].primaryForeground} />
                   </Button>
                 ) : null}
               </View>

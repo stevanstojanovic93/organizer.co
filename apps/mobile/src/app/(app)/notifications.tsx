@@ -1,3 +1,4 @@
+import { CancelButton } from '@/components/cancel-button';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
@@ -57,7 +58,7 @@ export default function Inbox() {
     <MainScreen
       back
       title={selecting ? t('settings:inbox.selectedCount', { count: selected.length }) : t('settings:inbox.title')}
-      showProfile={!selecting}
+      showProfile={false}
       refreshing={notifications.isRefetching}
       onRefresh={() => {
         void notifications.refetch();
@@ -72,10 +73,7 @@ export default function Inbox() {
               ? <Minus size={18} color={colors.primaryForeground} aria-hidden />
               : <CheckCheck size={18} color={colors.primaryForeground} aria-hidden />}
           </Button>
-          <Button size="icon" variant="outline" className="rounded-full" disabled={pending}
-            aria-label={t('common:actions.cancel')} onPress={toggleSelection}>
-            <X size={20} color={colors.foreground} />
-          </Button>
+          <CancelButton disabled={pending} onPress={toggleSelection} />
         </View>
       ) : items.length ? (
         <Button size="icon" disabled={pending} aria-label={t('settings:inbox.select')} onPress={toggleSelection}>

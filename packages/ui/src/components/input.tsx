@@ -13,7 +13,7 @@ export function Input({ className, invalid, editable = true, multiline, ...props
       maxFontSizeMultiplier={1.8}
       aria-invalid={invalid}
       className={cn(
-        'min-h-11 border border-input bg-card px-4 text-base text-foreground placeholder:text-muted-foreground focus:border-ring',
+        'min-h-11 border border-input bg-white px-4 dark:bg-muted text-base text-foreground placeholder:text-muted-foreground focus:border-ring',
         multiline ? 'rounded-xl py-2.5' : 'h-11 rounded-full',
         'web:focus-visible:outline-none web:focus-visible:ring-2 web:focus-visible:ring-ring',
         invalid && 'border-destructive',

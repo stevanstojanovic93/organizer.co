@@ -9,6 +9,7 @@
   "create": "Start a group",
   "join": "Join",
   "requestToJoin": "Ask to join",
+  "cancelJoinRequest": "Cancel join request",
   "requested": "Request sent",
   "leave": "Leave group",
   "roles": {

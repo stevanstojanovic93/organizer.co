@@ -14,12 +14,13 @@ export function NavigationCard({ children }: { children: ReactNode }) {
   );
 }
 
-export function NavigationRow({ href, icon: Icon, leading, label, push }: {
+export function NavigationRow({ href, icon: Icon, leading, label, push, trailing }: {
   href: Href;
   icon?: LucideIcon;
   leading?: ReactNode;
   label: string;
   push?: boolean;
+  trailing?: ReactNode;
 }) {
   const { scheme } = useTheme();
   const colors = palette[scheme];
@@ -31,6 +32,7 @@ export function NavigationRow({ href, icon: Icon, leading, label, push }: {
           <Icon size={18} color={colors.mutedForeground} />
         </View> : null)}
         <Text wrapLongWords className="min-w-0 flex-1 font-semibold">{label}</Text>
+        {trailing}
         <ChevronRight size={18} color={colors.mutedForeground} aria-hidden />
       </Button>
     </Link>

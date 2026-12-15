@@ -10,6 +10,7 @@ import { AnchoredMenu } from '@/components/anchored-menu';
 import { Dialog } from '@/components/dialog';
 import { SubjectThumbnail } from '@/components/subject-thumbnail';
 import { headerAvatarSize, UserAvatar } from '@/components/user-avatar';
+import { buildingOrgId } from '@/lib/building';
 import { notificationBadge } from '@/lib/notification-groups';
 import { useUnreadCount } from '@/lib/notifications';
 import { useMemberships, useMyOrg, useSwitchOrg } from '@/lib/org';
@@ -83,12 +84,24 @@ export function HeaderProfileAction() {
     }
   }
 
+  const avatar = <UserAvatar userId={userId} path={profile.data?.profile?.avatar_path ?? null}
+    name={profile.data?.profile?.display_name || session?.user.email} size={headerAvatarSize} presenceSize={10} />;
+
+  if (current?.id === buildingOrgId) {
+    return (
+      <Pressable role="button" aria-label={t('nav.profile')} onPress={() => router.navigate('/profile')}
+        className="rounded-full active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring">
+        {avatar}
+      </Pressable>
+    );
+  }
+
   return (
     <>
       <AnchoredMenu menuWidth={260} renderTrigger={({ onPress, open }) => (
         <Pressable ref={profileTrigger} aria-label={t('nav.profile')} aria-expanded={open} role="button" onPress={onPress}
           className="rounded-full active:opacity-80 web:focus-visible:ring-2 web:focus-visible:ring-ring">
-          <UserAvatar userId={userId} path={profile.data?.profile?.avatar_path ?? null} name={profile.data?.profile?.display_name || session?.user.email} size={headerAvatarSize} presenceSize={10} />
+          {avatar}
         </Pressable>
       )}>
         {(close) => <CardRows className="gap-0">

@@ -293,7 +293,8 @@ export default function OrganizationDetail() {
               }}><Plus size={18} color={palette[scheme].primaryForeground} /></Button>}
             </CardHeader>
             {owner && inviting && <Dialog presentation="bottom" title={t('settings:invite.title')}
-              closeLabel={t('common:actions.close')} onClose={() => { if (!sending) setInviting(false); }}
+              closeLabel={t('common:actions.close')} closePlacement="footer" closeDisabled={sending}
+              onClose={() => { if (!sending) setInviting(false); }}
               contentClassName="gap-2 p-4" footer={<Button loading={sending}
                 disabled={!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())} onPress={() => void send()}>
                 <Text>{t('settings:invite.send')}</Text></Button>}>
@@ -303,11 +304,11 @@ export default function OrganizationDetail() {
               {(createInvitation.error || deliverInvitation.error) && <Text role="alert" className="text-destructive">
                 {t(errorMessageKey(createInvitation.error ?? deliverInvitation.error))}</Text>}
             </Dialog>}
-            {active.map((person) => {
+            {active.map((person, index) => {
               const role = t(`settings:profile.roles.${person.role}`);
               const roleChip = <Badge variant="secondary" className="self-center"><Text>{role}</Text></Badge>;
               return (
-                <View key={person.userId} className="flex-row flex-wrap items-center gap-2 border-t border-border pt-3">
+                <View key={person.userId} className={`flex-row flex-wrap items-center gap-2 ${index > 0 ? 'border-t border-border pt-3' : ''}`}>
                   <UserAvatar path={person.avatarPath} userId={person.userId} name={person.displayName} size={36} presenceSize={8} />
                   <Text className="min-w-24 flex-1" wrapLongWords>{person.displayName}</Text>
                   {owner && person.role !== 'owner' ? (
@@ -322,8 +323,8 @@ export default function OrganizationDetail() {
                 </View>
               );
             })}
-            {canApprove ? members.data?.filter((person) => person.status === 'pending').map((person) => (
-              <View key={person.userId} className="flex-row flex-wrap items-center gap-2 border-t border-border pt-3">
+            {canApprove ? members.data?.filter((person) => person.status === 'pending').map((person, index) => (
+              <View key={person.userId} className={`flex-row flex-wrap items-center gap-2 ${active.length > 0 || index > 0 ? 'border-t border-border pt-3' : ''}`}>
                 <UserAvatar path={person.avatarPath} userId={person.userId} name={person.displayName} size={32} presenceSize={8} />
                 <Text className="flex-1">{person.displayName === '?' ? t('common:orgs.pending') : person.displayName}</Text>
                 <Button size="sm" variant="outline" disabled={decide.isPending} onPress={() => decide.mutate({ userId: person.userId, approve: false })}><Text>{t('common:orgs.reject')}</Text></Button>
@@ -337,7 +338,7 @@ export default function OrganizationDetail() {
             {groups.data?.map((tribe) => <TribeCard key={tribe.id} tribe={tribe} compact />)}
           </> : null}
         </> : null}
-        {!owner ? (
+        {!building && !owner ? (
           <Button variant="outline" disabled={reported} onPress={() => open('report')}><Text>{t(reported ? 'common:orgs.reported' : 'common:orgs.report')}</Text></Button>
         ) : null}
       </>}
@@ -345,7 +346,7 @@ export default function OrganizationDetail() {
       {dialog === 'transfer' ? (
         <Dialog
           title={t('common:orgs.transfer')}
-          closeLabel={t('common:actions.cancel')}
+          closeLabel={t('common:actions.close')}
           onClose={() => { if (!action.isPending) setDialog(undefined); }}
           contentClassName="gap-3 p-4"
           footer={<>

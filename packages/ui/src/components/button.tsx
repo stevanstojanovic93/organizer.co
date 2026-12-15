@@ -1,5 +1,5 @@
-import { Children, Fragment, isValidElement, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, type PressableProps, View } from 'react-native';
+import { Children, Fragment, isValidElement, type ComponentPropsWithRef, type ReactNode } from 'react';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { useColorScheme } from 'nativewind';
 
@@ -8,7 +8,7 @@ import { palette } from '../tokens';
 import { Text, TextClassContext } from './text';
 
 export const buttonVariants = cva(
-  'flex-row items-center justify-center gap-2 rounded-md border border-transparent min-h-touch web:transition-colors web:focus-visible:outline-none web:focus-visible:ring-2 web:focus-visible:ring-ring',
+  'flex-row items-center justify-center gap-2 rounded-full border border-transparent min-h-touch web:transition-colors web:focus-visible:outline-none web:focus-visible:ring-2 web:focus-visible:ring-ring',
   {
     variants: {
       variant: {
@@ -45,7 +45,7 @@ export const buttonTextVariants = cva('text-base font-semibold', {
   defaultVariants: { variant: 'default', size: 'default' },
 });
 
-export type ButtonProps = PressableProps &
+export type ButtonProps = ComponentPropsWithRef<typeof Pressable> &
   VariantProps<typeof buttonVariants> & {
     className?: string;
     contentClassName?: string;
