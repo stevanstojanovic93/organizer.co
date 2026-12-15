@@ -199,7 +199,7 @@ export function EmailSignIn({ onClose }: { onClose?: () => void }) {
         </CardContent>
       </Card>
       {adding ? (
-        <CancelButton className="self-center" variant="ghost" disabled={verifying || formState.isSubmitting || signingInWithGoogle} onPress={onClose} />
+        <CancelButton className="self-center" disabled={verifying || formState.isSubmitting || signingInWithGoogle} onPress={onClose} />
       ) : null}
     </Screen>
   );

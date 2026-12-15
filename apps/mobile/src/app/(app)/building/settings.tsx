@@ -1,35 +1,53 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Redirect } from 'expo-router';
+import { Landmark, MapPin, Phone, UserRound } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, CardTitle, Input, Text } from '@organizer/ui';
+import { Button, Card, CardTitle, Input, palette, Text } from '@organizer/ui';
 
+import { BuildingUtilityRateSettings } from '@/components/building-utility-rate-settings';
+import { FeedbackToast } from '@/components/feedback-toast';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SubHeader } from '@/components/main-screen';
 import { Screen } from '@/components/screen';
 import { buildingContacts, buildingOrgId, type BuildingDetails, useBuildingDetails, useSaveBuildingDetails } from '@/lib/building';
 import { errorMessageKey } from '@/lib/errors';
 import { useMyOrg } from '@/lib/org';
+import { useTheme } from '@/providers/theme-provider';
 
 const buildingFields = [
-  { key: 'street', maxLength: 160 },
-  { key: 'manager', maxLength: 120 },
-  { key: 'bank_accounts', maxLength: 500 },
+  { key: 'street', maxLength: 160, icon: MapPin },
+  { key: 'manager', maxLength: 120, icon: UserRound },
+  { key: 'bank_accounts', maxLength: 500, icon: Landmark },
 ] as const;
+
+type SaveFeedback = { message: string; failed?: boolean };
 
 export default function BuildingSettings() {
   const { t } = useTranslation(['common', 'errors']);
   const org = useMyOrg();
   const authorized = org.data?.id === buildingOrgId && (org.data.role === 'owner' || org.data.role === 'admin');
   const details = useBuildingDetails(authorized);
+  const [feedback, setFeedback] = useState<SaveFeedback>();
+
+  useEffect(() => {
+    if (!feedback) return;
+    const timeout = setTimeout(() => setFeedback(undefined), feedback.failed ? 5000 : 3500);
+    return () => clearTimeout(timeout);
+  }, [feedback]);
+
   if (org.isLoading || (authorized && details.isPending)) return <LoadingScreen />;
   if (!authorized) return <Redirect href="/profile" />;
   return (
-    <Screen header={<SubHeader title={t('common:building.settings')} fallback="/profile" />}>
-      {details.data ? <DetailsForm details={details.data} /> : (
-        <Text role="alert" className="text-destructive">{t(errorMessageKey(details.error))}</Text>
-      )}
-    </Screen>
+    <View className="relative flex-1">
+      <Screen header={<SubHeader title={t('common:building.settings')} fallback="/profile" />}>
+        {details.data ? <DetailsForm details={details.data} onFeedback={setFeedback} /> : (
+          <Text role="alert" className="text-destructive">{t(errorMessageKey(details.error))}</Text>
+        )}
+        {org.data?.role === 'owner' ? <BuildingUtilityRateSettings onFeedback={setFeedback} /> : null}
+      </Screen>
+      {feedback ? <FeedbackToast {...feedback} /> : null}
+    </View>
   );
 }
 
@@ -37,13 +55,41 @@ function normalizePhone(value: string) {
   return value.replace(/[\s()-]/g, '');
 }
 
-function DetailsForm({ details }: { details: BuildingDetails }) {
+function DetailsForm({ details, onFeedback }: {
+  details: BuildingDetails;
+  onFeedback: (feedback: SaveFeedback) => void;
+}) {
   const { t } = useTranslation(['common', 'errors']);
+  const { scheme } = useTheme();
   const [form, setForm] = useState(details);
-  const save = useSaveBuildingDetails();
-  const validPhones = buildingContacts.every((field) => /^(?:[+]?[0-9]{3,20})?$/.test(normalizePhone(form[field])));
+  const [saved, setSaved] = useState(details);
+  const saveDetails = useSaveBuildingDetails();
+  const saveContacts = useSaveBuildingDetails();
+  const saveFeedback = {
+    onSuccess: (_data: void, changes: Partial<BuildingDetails>) => {
+      setSaved((current) => ({ ...current, ...changes }));
+      onFeedback({ message: t('common:saved') });
+    },
+    onError: (error: unknown) => onFeedback({ message: t(errorMessageKey(error)), failed: true }),
+  };
+
+  const detailChanges: Partial<BuildingDetails> = {};
+  for (const { key } of buildingFields) {
+    const value = form[key].trim();
+    if (value !== saved[key].trim()) detailChanges[key] = value;
+  }
+
+  const contactChanges: Partial<BuildingDetails> = {};
+  const invalidPhones: (typeof buildingContacts)[number][] = [];
+  for (const field of buildingContacts) {
+    const value = normalizePhone(form[field]);
+    if (value !== normalizePhone(saved[field])) contactChanges[field] = value;
+    if (!/^(?:[+]?[0-9]{3,20})?$/.test(value)) invalidPhones.push(field);
+  }
+
+  const canSaveDetails = Object.keys(detailChanges).length > 0 && !!form.street.trim();
+  const canSaveContacts = Object.keys(contactChanges).length > 0 && invalidPhones.length === 0;
   const change = (field: keyof BuildingDetails, value: string) => {
-    save.reset();
     setForm((current) => ({ ...current, [field]: value }));
   };
 
@@ -51,40 +97,62 @@ function DetailsForm({ details }: { details: BuildingDetails }) {
     <>
       <Card className="gap-6">
         <CardTitle divided>{t('common:building.details')}</CardTitle>
-        {buildingFields.map(({ key, maxLength }) => (
-          <View key={key} className="gap-2">
-            <Text variant="label">{t(`common:building.${key}`)}</Text>
-            <Input value={form[key]} onChangeText={(value) => change(key, value)}
-              multiline={key === 'bank_accounts'} className={key === 'bank_accounts' ? 'h-24 py-2' : undefined}
-              maxLength={maxLength} accessibilityLabel={t(`common:building.${key}`)} editable={!save.isPending} />
-          </View>
-        ))}
+        {buildingFields.map(({ key, maxLength, icon: Icon }) => {
+          const label = t(`common:building.${key}`);
+          const value = key === 'bank_accounts' ? form[key].replace(/[\r\n]+/g, ' ') : form[key];
+
+          return (
+            <View key={key} className="gap-2">
+              <Text variant="label">{label}</Text>
+              <View className="relative">
+                <Input value={value} onChangeText={(next) => change(key, next)}
+                  maxLength={maxLength} className="pl-11"
+                  accessibilityLabel={label} editable={!saveDetails.isPending} />
+                <View className="absolute inset-y-0 left-0 w-11 items-center justify-center"
+                  pointerEvents="none" aria-hidden>
+                  <Icon size={18} color={palette[scheme].mutedForeground} />
+                </View>
+              </View>
+            </View>
+          );
+        })}
+        <Button loading={saveDetails.isPending} disabled={!canSaveDetails}
+          onPress={() => saveDetails.mutate(detailChanges, saveFeedback)}>
+          <Text>{t('common:save')}</Text>
+        </Button>
       </Card>
       <Card className="gap-6">
         <CardTitle divided>{t('common:building.contacts')}</CardTitle>
-        {buildingContacts.map((field) => (
-          <View key={field} className="gap-2">
-            <Text variant="label">{t(`common:building.${field}`)}</Text>
-            <Input value={form[field]} onChangeText={(value) => change(field, value)}
-              keyboardType="phone-pad" maxLength={32} accessibilityLabel={t(`common:building.${field}`)} editable={!save.isPending} />
-          </View>
-        ))}
-        <View className="gap-2">
-          {!validPhones ? <Text role="alert">{t('common:building.invalidPhone')}</Text> : null}
-          {save.error ? <Text role="alert" className="text-destructive">{t(errorMessageKey(save.error))}</Text> : null}
-          {save.isSuccess ? <Text role="status">{t('common:saved')}</Text> : null}
-          <Button loading={save.isPending} disabled={!validPhones || !form.street.trim()} onPress={() => save.mutate({
-            street: form.street.trim(),
-            manager: form.manager.trim(),
-            bank_accounts: form.bank_accounts.trim(),
-            manager_phone: normalizePhone(form.manager_phone),
-            electrician_phone: normalizePhone(form.electrician_phone),
-            plumber_phone: normalizePhone(form.plumber_phone),
-            maintenance_phone: normalizePhone(form.maintenance_phone),
-          })}>
-            <Text>{t('common:save')}</Text>
-          </Button>
-        </View>
+        {buildingContacts.map((field) => {
+          const label = t(`common:building.${field}`);
+          const invalid = invalidPhones.includes(field);
+          const errorId = `building-${field}-error`;
+
+          return (
+            <View key={field} className="gap-2">
+              <Text variant="label">{label}</Text>
+              <View className="relative">
+                <Input value={form[field]} onChangeText={(value) => change(field, value)}
+                  inputMode="tel" keyboardType="phone-pad" maxLength={32} className="pl-11"
+                  accessibilityLabel={label} editable={!saveContacts.isPending} invalid={invalid}
+                  aria-describedby={invalid ? errorId : undefined} />
+                <View className="absolute inset-y-0 left-0 w-11 items-center justify-center"
+                  pointerEvents="none" aria-hidden>
+                  <Phone size={18} color={palette[scheme].mutedForeground} />
+                </View>
+              </View>
+              {invalid ? (
+                <Text nativeID={errorId} role="alert" className="text-destructive">
+                  {t('common:building.invalidPhone')}
+                </Text>
+              ) : null}
+            </View>
+          );
+        })}
+        <Button loading={saveContacts.isPending} disabled={!canSaveContacts}
+          onPress={() => saveContacts.mutate(contactChanges, saveFeedback)}>
+          <Text>{t('common:save')}</Text>
+        </Button>
       </Card>
     </>
   );

@@ -4,6 +4,7 @@ import { formatWholeAmount } from "@/lib/format";
 import { UserAvatar } from "@/components/user-avatar";
 import { TimePicker } from "@/components/time-picker";
 import { Dialog } from "@/components/dialog";
+import { CancelButton } from "@/components/cancel-button";
 import { AnchoredMenu } from "@/components/anchored-menu";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -20,7 +21,6 @@ import {
   Trash2,
   UserRoundPen,
   UserRoundPlus,
-  X,
 } from "lucide-react-native";
 import { BottomNav } from "@/components/bottom-nav";
 import { ReadOnlyField } from "@/components/read-only-field";
@@ -346,18 +346,7 @@ export default function StudioScreen() {
         ? UserRoundPen
         : UserRoundPlus;
   const closeBookingAction = planner.booking && (bookingActionsOnLeft || !planner.scheduleSheet) && (
-    <Button
-      size="icon"
-      variant="default"
-      aria-label={t("common:actions.close")}
-      onPress={planner.toggle}
-    >
-      <X
-        size={18}
-        color={palette[scheme].primaryForeground}
-        aria-hidden
-      />
-    </Button>
+    <CancelButton onPress={planner.toggle} />
   );
   const bookingFormAction = (
     <Button
@@ -2141,13 +2130,7 @@ function Workspace({
               contentClassName="gap-6 p-5"
               footer={
                 <>
-                  <Button
-                    variant="outline"
-                    disabled={busy}
-                    onPress={closeScheduleSheet}
-                  >
-                    <Text>{t("common:actions.close")}</Text>
-                  </Button>
+                  <CancelButton disabled={busy} onPress={closeScheduleSheet} />
                   {trial || moving ? (
                     saveBookingAction()
                   ) : (

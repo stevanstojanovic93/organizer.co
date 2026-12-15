@@ -2,17 +2,21 @@ import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { X } from 'lucide-react-native';
 import { remapProps } from 'nativewind';
-import { cn, palette, Text } from '@organizer/ui';
-import { useTheme } from '@/providers/theme-provider';
+import { cn, Text } from '@organizer/ui';
+import { CancelButton } from '@/components/cancel-button';
 
 const DialogPanel = remapProps(Animated.View, { className: 'style' });
 
 /** Standard layout for forms and pickers. Use ConfirmDialog for confirmations. */
-export function Dialog({ title, closeLabel, onClose, initialFocus, children, footer, headerAction, contentClassName, presentation = "center" }: {
+export function Dialog({
+  title, closeLabel, onClose, closePlacement = "header", closeDisabled, initialFocus,
+  children, footer, headerAction, contentClassName, presentation = "center",
+}: {
   title: string;
   closeLabel: string;
+  closePlacement?: "header" | "footer";
+  closeDisabled?: boolean;
   onClose: () => void;
   initialFocus?: () => ComponentRef<typeof Pressable> | null | undefined;
   children: ReactNode;
@@ -23,7 +27,6 @@ export function Dialog({ title, closeLabel, onClose, initialFocus, children, foo
 }) {
   const { bottom } = useSafeAreaInsets();
   const bottomSheet = presentation === "bottom";
-  const { scheme } = useTheme();
   const closeButton = useRef<ComponentRef<typeof Pressable>>(null);
   const [dragOffset] = useState(() => new Animated.Value(0));
   const drag = usePanGesture({
@@ -44,6 +47,9 @@ export function Dialog({ title, closeLabel, onClose, initialFocus, children, foo
       }
     },
   });
+  const closeAction = (
+    <CancelButton ref={closeButton} aria-label={closeLabel} onPress={onClose} disabled={closeDisabled} />
+  );
   const header = (
     <View className="border-b border-border">
       {bottomSheet && (
@@ -52,10 +58,7 @@ export function Dialog({ title, closeLabel, onClose, initialFocus, children, foo
       <View className={cn("flex-row items-center gap-3 px-4 pb-3", bottomSheet ? "pt-1" : "pt-3")}>
         <Text variant="h3" role="heading" className="min-w-0 flex-1">{title}</Text>
         {headerAction}
-        <Pressable ref={closeButton} role="button" aria-label={closeLabel} onPress={onClose}
-          className="h-11 w-11 items-center justify-center rounded-full active:bg-muted web:hover:bg-muted web:focus-visible:ring-2 web:focus-visible:ring-ring">
-          <X size={20} color={palette[scheme].foreground} />
-        </Pressable>
+        {closePlacement === "header" ? closeAction : null}
       </View>
     </View>
   );
@@ -76,7 +79,12 @@ export function Dialog({ title, closeLabel, onClose, initialFocus, children, foo
             <ScrollView className="shrink" contentContainerClassName={cn('p-2', contentClassName)} keyboardShouldPersistTaps="handled">
               {children}
             </ScrollView>
-            {footer ? <View className="flex-row flex-wrap justify-end gap-2 border-t border-border p-4">{footer}</View> : null}
+            {footer || closePlacement === "footer" ? (
+              <View className="flex-row flex-wrap justify-end gap-2 border-t border-border p-4">
+                {closePlacement === "footer" ? closeAction : null}
+                {footer}
+              </View>
+            ) : null}
           </DialogPanel>
         </KeyboardAvoidingView>
       </GestureHandlerRootView>

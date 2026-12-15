@@ -496,7 +496,7 @@ function ConversationScreen({ kind, id }: { kind: ConversationKind; id: string }
                         ) : null}
                       </>
                     )}
-                    <CancelButton variant="ghost" onPress={() => setMessageMenuId(null)} />
+                    <CancelButton onPress={() => setMessageMenuId(null)} />
                   </View>
                 </View>
               ) : null}
@@ -575,9 +575,7 @@ function ConversationScreen({ kind, id }: { kind: ConversationKind; id: string }
                             })}
                           </View>
                         </ScrollView>
-                        <Button size="icon" variant="ghost" aria-label={t('chat:closeEmojiPicker')} onPress={() => setComposerPanel(null)}>
-                          <X size={18} color={palette[scheme].foreground} />
-                        </Button>
+                        <CancelButton aria-label={t('chat:closeEmojiPicker')} onPress={() => setComposerPanel(null)} />
                       </View>
                       <View key={emojiCategory} className="flex-row flex-wrap gap-1">
                         {composerEmojis[emojiCategory].map((emoji) => (

@@ -476,33 +476,112 @@ export type Database = {
           description: string;
           id: string;
           organization_id: string;
+          photo_path: string | null;
           priority: Database["public"]["Enums"]["building_issue_priority"];
           reporter_id: string | null;
           resolved_at: string | null;
+          title: string | null;
         };
         Insert: {
           created_at?: string;
           description: string;
           id?: string;
           organization_id: string;
+          photo_path?: string | null;
           priority: Database["public"]["Enums"]["building_issue_priority"];
           reporter_id?: string | null;
           resolved_at?: string | null;
+          title?: string | null;
         };
         Update: {
           created_at?: string;
           description?: string;
           id?: string;
           organization_id?: string;
+          photo_path?: string | null;
           priority?: Database["public"]["Enums"]["building_issue_priority"];
           reporter_id?: string | null;
           resolved_at?: string | null;
+          title?: string | null;
         };
         Relationships: [
           {
             foreignKeyName: "building_issues_organization_id_fkey";
             columns: ["organization_id"];
             isOneToOne: false;
+            referencedRelation: "building_details";
+            referencedColumns: ["organization_id"];
+          },
+        ];
+      };
+      building_resident_profiles: {
+        Row: {
+          apartment_area_m2: number | null;
+          apartment_number: string;
+          electricity_meter_number: string;
+          gas_meter_number: string;
+          organization_id: string;
+          parking_space_number: string;
+          user_id: string;
+          water_meter_number: string;
+        };
+        Insert: {
+          apartment_area_m2?: number | null;
+          apartment_number?: string;
+          electricity_meter_number: string;
+          gas_meter_number: string;
+          organization_id: string;
+          parking_space_number?: string;
+          user_id: string;
+          water_meter_number: string;
+        };
+        Update: {
+          apartment_area_m2?: number | null;
+          apartment_number?: string;
+          electricity_meter_number?: string;
+          gas_meter_number?: string;
+          organization_id?: string;
+          parking_space_number?: string;
+          user_id?: string;
+          water_meter_number?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "building_resident_profiles_organization_id_user_id_fkey";
+            columns: ["organization_id", "user_id"];
+            isOneToOne: true;
+            referencedRelation: "organization_members";
+            referencedColumns: ["organization_id", "user_id"];
+          },
+        ];
+      };
+      building_utility_rates: {
+        Row: {
+          electricity: number | null;
+          gas: number | null;
+          heating: number | null;
+          organization_id: string;
+          water: number | null;
+        };
+        Insert: {
+          electricity?: number | null;
+          gas?: number | null;
+          heating?: number | null;
+          organization_id: string;
+          water?: number | null;
+        };
+        Update: {
+          electricity?: number | null;
+          gas?: number | null;
+          heating?: number | null;
+          organization_id?: string;
+          water?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "building_utility_rates_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: true;
             referencedRelation: "building_details";
             referencedColumns: ["organization_id"];
           },
@@ -1648,6 +1727,14 @@ export type Database = {
       shares_org_with: { Args: { other: string }; Returns: boolean };
       transfer_tribe_leadership: {
         Args: { p_new_leader: string; p_tribe: string };
+        Returns: undefined;
+      };
+      update_my_building_resident_profile: {
+        Args:
+          | { p_apartment_number: string; p_display_name: string; p_parking_space_number: string }
+          | { p_apartment_area_m2: number | null; p_apartment_number: string; p_display_name: string; p_parking_space_number: string }
+          | { p_apartment_area_m2: number | null; p_apartment_number: string; p_display_name: string; p_electricity_meter_number: string; p_parking_space_number: string; p_water_meter_number: string }
+          | { p_apartment_area_m2: number | null; p_apartment_number: string; p_display_name: string; p_electricity_meter_number: string; p_gas_meter_number: string; p_parking_space_number: string; p_water_meter_number: string };
         Returns: undefined;
       };
       update_my_membership: {
