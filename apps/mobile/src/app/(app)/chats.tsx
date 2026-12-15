@@ -1,10 +1,11 @@
 import { useMemberships, useMyOrg } from "@/lib/org";
 import { useStudio } from "@/lib/studio";
 import { supabase } from "@/lib/supabase";
+import { CancelButton } from '@/components/cancel-button';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
-import { CheckCheck, ListChecks, MailCheck, Minus, Trash2, X } from 'lucide-react-native';
+import { CheckCheck, ListChecks, MailCheck, Minus, Trash2 } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Card, cn, palette, Text } from '@organizer/ui';
@@ -82,10 +83,7 @@ export default function ChatsScreen() {
               ? <Minus size={18} color={colors.primaryForeground} aria-hidden />
               : <CheckCheck size={18} color={colors.primaryForeground} aria-hidden />}
           </Button>
-          <Button size="icon" variant="outline" className="rounded-full" disabled={pending}
-            aria-label={t('common:actions.cancel')} onPress={toggleSelection}>
-            <X size={20} color={colors.foreground} />
-          </Button>
+          <CancelButton disabled={pending} onPress={toggleSelection} />
         </View>
       ) : items.length ? (
         <Button size="icon" disabled={pending} aria-label={t('settings:inbox.select')} onPress={toggleSelection}>

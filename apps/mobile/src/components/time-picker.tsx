@@ -23,7 +23,7 @@ export function TimePicker({ label, value, onChange }: TimePickerProps) {
     <View className="gap-2">
       <Text variant="label">{label}</Text>
       <Button variant="outline" aria-label={`${label}, ${value}`} aria-expanded={!!draft}
-        className="w-full justify-start" contentClassName="grow shrink-0 justify-between" onPress={() => {
+        className="w-full justify-start bg-white dark:bg-muted" contentClassName="grow shrink-0 justify-between" onPress={() => {
           if (Platform.OS === 'android') {
             DateTimePickerAndroid.open({ mode: 'time', is24Hour: true, value: selected, onValueChange: (_, date) => commit(date) });
           } else {

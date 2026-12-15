@@ -88,7 +88,6 @@ function BackButton({ fallback = '/', onBack }: { fallback?: Href; onBack?: () =
     <Button
       variant="outline"
       size="icon"
-      className="rounded-md"
       aria-label={t('actions.back')}
       onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace(fallback)))}
     >

@@ -27,7 +27,7 @@ export function DateTimeField({
         }
       }}
       className={
-        'h-11 rounded-lg border bg-background px-3 text-base text-foreground ' +
+        'h-11 rounded-lg border bg-white px-3 text-base text-foreground dark:bg-muted ' +
         (invalid ? 'border-destructive' : 'border-input')
       }
       style={{ colorScheme: 'light dark', fontFamily: 'inherit' }}

@@ -9,6 +9,7 @@
   "create": "Napravi grupu",
   "join": "Pridruži se",
   "requestToJoin": "Zatraži pristup",
+  "cancelJoinRequest": "Otkaži zahtev za pristup",
   "requested": "Zahtev poslat",
   "leave": "Napusti grupu",
   "roles": {

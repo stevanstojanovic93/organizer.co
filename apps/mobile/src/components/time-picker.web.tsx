@@ -14,11 +14,11 @@ export function TimePicker({ label, value, onChange }: {
   return (
     <View className="gap-2">
       <label htmlFor={id}><Text variant="label">{label}</Text></label>
-      <input id={id} type="time" required value={value} onChange={event => onChange(event.currentTarget.value)}
+      <input className="bg-white dark:bg-muted" id={id} type="time" required value={value} onChange={event => onChange(event.currentTarget.value)}
         style={{
           boxSizing: 'border-box', width: '100%', minWidth: 0, height: 44, padding: '0 20px', font: 'inherit',
-          colorScheme: scheme, color: colors.foreground, background: colors.background,
-          border: `1px solid ${colors.border}`, borderRadius: 24,
+          colorScheme: scheme, color: colors.foreground,
+          border: `1px solid ${colors.input}`, borderRadius: 24,
         }} />
     </View>
   );

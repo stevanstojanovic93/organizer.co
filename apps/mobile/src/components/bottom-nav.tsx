@@ -19,13 +19,13 @@ const standardItems = [
 ] as const;
 
 const buildingItems = [
-  { href: '/building/report', match: (p: string) => p === '/building/report', icon: FilePlus2, label: 'common:building.report' },
-  { href: '/building/issues', match: (p: string) => p === '/building/issues', icon: ClipboardList, label: 'common:building.issues' },
+  { href: '/building/report', match: (p: string) => p === '/building/report', icon: FilePlus2, label: 'common:building.navReport' },
+  { href: '/building/issues', match: (p: string) => p === '/building/issues' || p.startsWith('/building/issues/'), icon: ClipboardList, label: 'common:building.navIssues' },
   {
     href: { pathname: '/organizations/[id]', params: { id: buildingOrgId } },
     match: (p: string) => p === `/organizations/${buildingOrgId}`,
     icon: Building2,
-    label: 'common:building.name',
+    label: 'common:building.navCommunity',
   },
   standardItems[3],
 ] as const;
@@ -48,7 +48,6 @@ export function BottomNav({ onNavigate }: { onNavigate?: (navigate: () => void) 
   return (
     <TabBar
       bottomInset={insets.bottom}
-      labelLines={building ? 2 : 1}
       items={items.map((item) => {
         const active = item.match(pathname);
         const color = active ? palette[scheme].featureForeground : palette[scheme].mutedForeground;
@@ -59,7 +58,7 @@ export function BottomNav({ onNavigate }: { onNavigate?: (navigate: () => void) 
           label: t(item.label),
           active,
           badge: unread > 0 ? notificationBadge(unread) : undefined,
-          wider: item.href === '/organizations' || item.label === 'common:building.name',
+          wider: item.href === '/organizations',
           icon: <Icon size={22} color={color} strokeWidth={active ? 2.4 : 2} />,
           onPress: () => {
             const navigate = () => router.navigate(item.href);

@@ -1,7 +1,7 @@
 begin;
 \ir helpers/fixtures.psql
 
-select plan(16);
+select plan(34);
 
 select tests.create_user('owner@building.test');
 select throws_ok(
@@ -51,6 +51,10 @@ select is_empty(
 select is_empty(
   $$select description from public.building_issues where organization_id = '01a24000-0000-7000-8000-000000000024'$$,
   'outsiders cannot read issues');
+select is_empty(
+  $$select reporter_id from public.building_issues where organization_id = '01a24000-0000-7000-8000-000000000024'$$,
+  'outsiders cannot read issue reporter identities');
+
 select throws_ok(
   $$insert into public.building_issues (organization_id, description, priority)
     values ('01a24000-0000-7000-8000-000000000024', 'Outsider entry', 'medium')$$,
@@ -73,6 +77,10 @@ select is(
 select is(
   (select description from public.building_issues where organization_id = '01a24000-0000-7000-8000-000000000024' and resolved_at is null),
   'Water in the stairwell', 'active members can see an issue before filing a duplicate');
+select is(
+  (select reporter_id from public.building_issues where description = 'Water in the stairwell'),
+  tests.uid('owner@building.test'), 'active residents can read the reporter of a visible issue');
+
 update public.building_issues set resolved_at = now() where organization_id = '01a24000-0000-7000-8000-000000000024';
 select is(
   (select count(id) from public.building_issues where organization_id = '01a24000-0000-7000-8000-000000000024' and resolved_at is null),
@@ -83,5 +91,82 @@ update public.building_issues set resolved_at = now() where organization_id = '0
 select is_empty(
   $$select id from public.building_issues where organization_id = '01a24000-0000-7000-8000-000000000024' and resolved_at is null$$,
   'resolved issues leave the open list');
+-- Attachments use private Storage and are shared only through resident-visible reports.
+select lives_ok(
+  $$insert into public.building_issues (organization_id, description, priority, photo_path)
+    values ('01a24000-0000-7000-8000-000000000024', 'Issue without an attachment', 'low', null)$$,
+  'a report with an explicit null photo can be submitted');
+select lives_ok(
+  $$insert into storage.objects (bucket_id, name)
+    values ('building-issue-photos', auth.uid()::text || '/report.webp'),
+           ('building-issue-photos', auth.uid()::text || '/discard.webp')$$,
+  'a resident can stage issue photos in their folder');
+select throws_ok(
+  $$insert into storage.objects (bucket_id, name)
+    values ('building-issue-photos', 'someone-else/report.webp')$$,
+  '42501', null, 'a resident cannot upload into another folder');
+select throws_ok(
+  $$insert into public.building_issues (organization_id, description, priority, photo_path)
+    values ('01a24000-0000-7000-8000-000000000024', 'Missing photo', 'low', auth.uid()::text || '/missing.webp')$$,
+  '42501', null, 'an issue cannot reference a missing upload');
+select lives_ok(
+  $$insert into public.building_issues (organization_id, description, priority, photo_path)
+    values ('01a24000-0000-7000-8000-000000000024', 'Broken stair light', 'medium', auth.uid()::text || '/report.webp')$$,
+  'a resident can attach their photo to a report');
+with deleted as (delete from storage.objects where bucket_id = 'building-issue-photos' returning name)
+select is(
+  (select array_agg(name) from deleted),
+  array[auth.uid()::text || '/discard.webp'], 'the uploader can discard an unlinked photo only');
+
+insert into storage.objects (bucket_id, name)
+values ('building-issue-photos', auth.uid()::text || '/draft.webp');
+
+select tests.login('mem1@acme.test');
+select results_eq(
+  $$select split_part(name, '/', 2) from storage.objects where bucket_id = 'building-issue-photos'$$,
+  $$values ('report.webp'::text)$$,
+  'another resident can read the attached photo only');
+select throws_ok(
+  $$insert into public.building_issues (organization_id, description, priority, photo_path)
+    select '01a24000-0000-7000-8000-000000000024', 'Another report', 'low', photo_path
+    from public.building_issues where description = 'Broken stair light'$$,
+  '42501', null, 'another resident cannot attach a photo they did not upload');
+
+select tests.login('other@globex.test');
+select is_empty(
+  $$select name from storage.objects where bucket_id = 'building-issue-photos'$$,
+  'platform access alone cannot read building photos');
+select throws_ok(
+  $$insert into storage.objects (bucket_id, name)
+    values ('building-issue-photos', auth.uid()::text || '/report.webp')$$,
+  '42501', null, 'a nonresident cannot upload building photos');
+
+select tests.login('mem1@acme.test');
+select lives_ok(
+  $$select public.update_my_building_resident_profile('Building resident', '12A', 'P-07')$$,
+  'an active resident can save their own profile');
+select results_eq(
+  $$select apartment_number, parking_space_number from public.building_resident_profiles$$,
+  $$values ('12A'::text, 'P-07'::text)$$,
+  'the resident can read their own unit and parking identifiers');
+select is(
+  (select display_name from public.profiles where id = auth.uid()),
+  'Building resident', 'the same save updates the resident display name');
+
+select tests.login('owner@building.test');
+select is_empty(
+  $$select user_id from public.building_resident_profiles$$,
+  'even the owner cannot read another resident’s private profile');
+
+select tests.login('other@globex.test');
+select throws_ok(
+  $$select public.update_my_building_resident_profile('Outsider', '10', 'P-10')$$,
+  '42501', 'Active building membership required', 'platform access alone cannot write a resident profile');
+
+select tests.login_anon();
+select is_empty(
+  $$select name from storage.objects where bucket_id = 'building-issue-photos'$$,
+  'anonymous users cannot read issue photos');
+
 select * from finish();
 rollback;
