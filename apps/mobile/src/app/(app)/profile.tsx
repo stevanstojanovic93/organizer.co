@@ -98,14 +98,18 @@ export default function Profile() {
           ))}
         </Card>
       ) : null}
+      {building ? (
+        <NavigationCard title={t('common:building.myThings')}>
+          <NavigationRow href="/building/bills" icon={Banknote} label={t('common:building.myBills')} />
+          <NavigationRow href={{ pathname: '/building/consumption/[utility]', params: { utility: 'electricity' } }}
+            icon={Zap} label={t('common:building.consumption.electricity')} />
+          <NavigationRow href={{ pathname: '/building/consumption/[utility]', params: { utility: 'water' } }}
+            icon={Droplet} label={t('common:building.consumption.water')} />
+          <NavigationRow href={{ pathname: '/building/consumption/[utility]', params: { utility: 'gas' } }}
+            icon={Flame} label={t('common:building.consumption.gas')} />
+        </NavigationCard>
+      ) : null}
       <NavigationCard>
-        {building ? <NavigationRow href="/building/bills" icon={Banknote} label={t('common:building.myBills')} /> : null}
-        {building ? <NavigationRow href={{ pathname: '/building/consumption/[utility]', params: { utility: 'electricity' } }}
-          icon={Zap} label={t('common:building.consumption.electricity')} /> : null}
-        {building ? <NavigationRow href={{ pathname: '/building/consumption/[utility]', params: { utility: 'water' } }}
-          icon={Droplet} label={t('common:building.consumption.water')} /> : null}
-        {building ? <NavigationRow href={{ pathname: '/building/consumption/[utility]', params: { utility: 'gas' } }}
-          icon={Flame} label={t('common:building.consumption.gas')} /> : null}
         <NavigationRow href="/(app)/settings" icon={Settings} label={t('settings:profile.settings')} />
         {building && isAdmin ? <NavigationRow href="/building/settings" icon={Wrench} label={t('common:building.settings')} /> : null}
         {superowner.data ? <NavigationRow href="/(app)/platform" icon={Shield} label={t('settings:platform.title')} /> : null}

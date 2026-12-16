@@ -236,7 +236,7 @@ export default function OrganizationDetail() {
           else void groups.refetch();
         }
       }}
-      floatingAction={<>{toast ? <View className="absolute bottom-24 right-4 rounded-xl bg-green-800 px-4 py-3"><Text role="status" className="text-white">{toast}</Text></View> : null}{member && <FloatingAction icon={MessageCircle} label={t('common:orgs.chat')}
+      floatingAction={<>{toast ? <View className="absolute bottom-24 right-4 rounded-xl bg-secondary px-4 py-3"><Text role="status" className="text-secondary-foreground">{toast}</Text></View> : null}{member && <FloatingAction icon={MessageCircle} label={t('common:orgs.chat')}
         loading={chatBusy} onPress={() => void openChat()} />}</>}
     >
       {!org ? <Card><Text role="alert">{organizations.error ? t(errorMessageKey(organizations.error)) : t('common:orgs.unavailable')}</Text></Card> : <>

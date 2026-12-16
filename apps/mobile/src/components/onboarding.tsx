@@ -15,12 +15,15 @@ export function Onboarding({ memberships }: { memberships: Membership[] }) {
   const { session } = useAuth();
 
   return (
-    <Screen className="flex-1 justify-center">
-      <HeaderFrame className="p-5 sm:p-6">
-        <PageTitle>{t('settings:onboarding.title')}</PageTitle>
-        <Text variant="muted" wrapLongWords>{session?.user.email}</Text>
-      </HeaderFrame>
-
+    <Screen
+      className="flex-1"
+      header={
+        <HeaderFrame className="p-5 sm:p-6">
+          <PageTitle>{t('settings:onboarding.title')}</PageTitle>
+          <Text variant="muted" wrapLongWords>{session?.user.email}</Text>
+        </HeaderFrame>
+      }
+    >
       {memberships.length === 0 ? (
         <Card>
           <Text>{t('settings:onboarding.noOrg')}</Text>

@@ -9,8 +9,9 @@ export const badgeVariants = cva('flex-row items-center self-start rounded-full 
     variant: {
       default: 'border-transparent bg-primary',
       secondary: 'border-transparent bg-secondary',
-      outline: 'border-border',
+      outline: 'border-input',
       destructive: 'border-transparent bg-destructive',
+      success: 'border-transparent bg-feature',
     },
   },
   defaultVariants: { variant: 'default' },
@@ -23,6 +24,7 @@ const badgeTextVariants = cva('text-xs font-semibold', {
       secondary: 'text-secondary-foreground',
       outline: 'text-foreground',
       destructive: 'text-destructive-foreground',
+      success: 'text-feature-foreground',
     },
   },
   defaultVariants: { variant: 'default' },

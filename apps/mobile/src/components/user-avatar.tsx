@@ -15,7 +15,9 @@ export function avatarInitials(name?: string) {
     .map((part) => Array.from(part)[0] ?? '').join('').toLocaleUpperCase();
 }
 
-export function UserAvatar({ userId, path, size, label, name, fallback, presenceSize = 5, cornerRadius = size / 2 }: {
+export function UserAvatar({
+  userId, path, size, label, name, fallback, frameClassName, presenceSize = 5, cornerRadius = size / 2,
+}: {
   userId: string;
   path: string | null;
   size: number;
@@ -24,6 +26,7 @@ export function UserAvatar({ userId, path, size, label, name, fallback, presence
   label?: string;
   name?: string;
   fallback?: ReactNode;
+  frameClassName?: string;
 }) {
   const { t } = useTranslation('common');
   const { scheme } = useTheme();
@@ -36,7 +39,10 @@ export function UserAvatar({ userId, path, size, label, name, fallback, presence
 
   return (
     <View className="relative shrink-0" style={{ width: size, height: size }}>
-      <View className="h-full w-full items-center justify-center overflow-hidden border border-border bg-muted" style={{ borderRadius: cornerRadius }}>
+      <View
+        className={cn('h-full w-full items-center justify-center overflow-hidden border border-border bg-muted dark:border-input', frameClassName)}
+        style={{ borderRadius: cornerRadius }}
+      >
         {url && url !== failedUrl ? (
           <Image source={{ uri: url }} className="h-full w-full" resizeMode="cover"
             accessibilityLabel={label} onError={() => setFailedUrl(url)} />

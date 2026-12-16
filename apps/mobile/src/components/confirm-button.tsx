@@ -16,6 +16,7 @@ export function ConfirmButton({
   triggerClassName,
   size,
   message,
+  cancelLabel,
 }: {
   children: ReactNode;
   onConfirm: () => void;
@@ -26,6 +27,7 @@ export function ConfirmButton({
   triggerClassName?: string;
   size?: ButtonProps['size'];
   message?: string;
+  cancelLabel?: string;
 }) {
   const [asking, setAsking] = useState(false);
   const close = () => setAsking(false);
@@ -46,6 +48,7 @@ export function ConfirmButton({
       {asking ? (
         <ConfirmDialog
           message={message}
+          cancelLabel={cancelLabel}
           variant={variant}
           loading={loading}
           disabled={disabled}

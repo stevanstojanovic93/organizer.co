@@ -164,13 +164,13 @@
     },
     "consumption": {
       "initialReading": "Initial reading",
+      "previousReading": "Previous reading",
       "calculateTitle": "Calculate usage",
       "month": "For month",
       "calculate": "Calculate",
       "result": "Calculated usage",
       "record": "Record",
       "history": "Usage history",
-      "baselineRange": "The initial reading cannot exceed the first recorded reading.",
       "readingRange": "Enter a reading between the previous and following readings.",
       "storageError": "Could not access saved usage data.",
       "currentReading": {
@@ -183,6 +183,7 @@
       "gas": "Gas usage",
       "empty": "No usage data yet."
     },
+    "myThings": "My things",
     "myBills": "My bills",
     "billDetails": "Bill details",
     "billNotFound": "Bill not found.",
@@ -190,6 +191,7 @@
     "unpaid": "Unpaid",
     "sampleMaintenanceBill": "Sample maintenance bill",
     "noBills": "You have no bills.",
+    "searchIssues": "Search title or description",
     "allIssues": "All",
     "criticalIssues": "Critical",
     "mediumIssues": "Medium",
@@ -205,9 +207,9 @@
     "urgent": "If the problem requires urgent intervention, contact the building manager immediately.",
     "submit": "Report",
     "submitted": "Issue submitted.",
+    "issueArchive": "Issue archive",
+    "noArchivedIssues": "There are no closed issues.",
     "noIssues": "There are no open issues.",
-    "resolve": "Resolve issue",
-    "resolveConfirm": "Mark this issue as resolved?",
     "details": "Building information",
     "buildingName": "Name",
     "street": "Street and number",
@@ -233,6 +235,14 @@
     "removePhoto": "Remove photo",
     "issuePhoto": "Issue photo",
     "photoUnavailable": "The photo could not be loaded.",
-    "resolved": "Resolved"
+    "markIssueAs": "Mark as",
+    "blockingReason": "Blocking reason",
+    "blockingReasonHeading": "Blocking reason:",
+    "issueStatuses": {
+      "todo": "To do",
+      "in_progress": "In progress",
+      "resolved": "Resolved",
+      "blocked": "Blocked"
+    }
   }
 }

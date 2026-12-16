@@ -104,8 +104,10 @@
       "domains": "Domains",
       "types": "Activity types",
       "audit": "Audit log",
+      "generateBills": "Generate bills",
       "plan": "Plan"
     },
+    "billGenerationUnavailable": "Bill generation is currently unavailable.",
     "changeRole": "Role",
     "removeMember": "Remove from organization",
     "inviteEmail": "Email address",

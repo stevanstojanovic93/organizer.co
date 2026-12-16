@@ -472,6 +472,7 @@ export type Database = {
       };
       building_issues: {
         Row: {
+          blocking_reason: string | null;
           created_at: string;
           description: string;
           id: string;
@@ -480,9 +481,11 @@ export type Database = {
           priority: Database["public"]["Enums"]["building_issue_priority"];
           reporter_id: string | null;
           resolved_at: string | null;
+          status: Database["public"]["Enums"]["building_issue_status"];
           title: string | null;
         };
         Insert: {
+          blocking_reason?: string | null;
           created_at?: string;
           description: string;
           id?: string;
@@ -491,9 +494,11 @@ export type Database = {
           priority: Database["public"]["Enums"]["building_issue_priority"];
           reporter_id?: string | null;
           resolved_at?: string | null;
+          status?: Database["public"]["Enums"]["building_issue_status"];
           title?: string | null;
         };
         Update: {
+          blocking_reason?: string | null;
           created_at?: string;
           description?: string;
           id?: string;
@@ -502,6 +507,7 @@ export type Database = {
           priority?: Database["public"]["Enums"]["building_issue_priority"];
           reporter_id?: string | null;
           resolved_at?: string | null;
+          status?: Database["public"]["Enums"]["building_issue_status"];
           title?: string | null;
         };
         Relationships: [
@@ -1536,6 +1542,7 @@ export type Database = {
         Args: { p_expected_note: string; p_note: string; p_org: string; p_session: string };
         Returns: undefined;
       };
+      get_building_issue_blocking_reason: { Args: { p_issue: string }; Returns: string };
       handle_message_report: {
         Args: {
           p_report: string;
@@ -1696,6 +1703,14 @@ export type Database = {
         Args: { p_ban?: boolean; p_tribe: string; p_user: string };
         Returns: undefined;
       };
+      set_building_issue_status: {
+        Args: {
+          p_blocking_reason?: string;
+          p_issue: string;
+          p_status: Database["public"]["Enums"]["building_issue_status"];
+        };
+        Returns: undefined;
+      };
       set_chat_view: {
         Args: { p_conversation: string; p_message?: string; p_view: string; p_viewing: boolean };
         Returns: undefined;
@@ -1759,6 +1774,7 @@ export type Database = {
       activity_visibility: "organization" | "tribe" | "invite";
       approval_status: "pending" | "approved" | "rejected";
       building_issue_priority: "low" | "medium" | "critical";
+      building_issue_status: "todo" | "in_progress" | "resolved" | "blocked";
       conversation_kind: "tribe" | "activity" | "organization" | "studio_direct";
       join_policy: "open" | "approval" | "invite";
       member_status: "pending" | "active" | "suspended";
@@ -1922,6 +1938,7 @@ export const Constants = {
       activity_visibility: ["organization", "tribe", "invite"],
       approval_status: ["pending", "approved", "rejected"],
       building_issue_priority: ["low", "medium", "critical"],
+      building_issue_status: ["todo", "in_progress", "resolved", "blocked"],
       conversation_kind: ["tribe", "activity", "organization", "studio_direct"],
       join_policy: ["open", "approval", "invite"],
       member_status: ["pending", "active", "suspended"],

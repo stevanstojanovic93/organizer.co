@@ -50,7 +50,7 @@ export function BottomNav({ onNavigate }: { onNavigate?: (navigate: () => void) 
       bottomInset={insets.bottom}
       items={items.map((item) => {
         const active = item.match(pathname);
-        const color = active ? palette[scheme].featureForeground : palette[scheme].mutedForeground;
+        const color = active ? palette[scheme].primarySoftForeground : palette[scheme].mutedForeground;
         const Icon = item.icon;
         const unread = item.href === '/chats' ? unreadChats : 0;
         return {

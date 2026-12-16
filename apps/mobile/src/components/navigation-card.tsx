@@ -3,12 +3,13 @@ import { Link, type Href } from 'expo-router';
 import { ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { View } from 'react-native';
 
-import { Button, Card, CardRows, palette, Text } from '@organizer/ui';
+import { Button, Card, CardRows, CardTitle, palette, Text } from '@organizer/ui';
 import { useTheme } from '@/providers/theme-provider';
 
-export function NavigationCard({ children }: { children: ReactNode }) {
+export function NavigationCard({ children, title }: { children: ReactNode; title?: string }) {
   return (
     <Card className="p-3 sm:p-4">
+      {title ? <CardTitle divided>{title}</CardTitle> : null}
       <CardRows>{children}</CardRows>
     </Card>
   );

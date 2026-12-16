@@ -12,11 +12,11 @@ export function FeedbackToast({ message, failed, bottomOffset = 0 }: {
   return (
     <View className="absolute z-20 items-end" pointerEvents="none"
       style={{ bottom: insets.bottom + 16 + bottomOffset, right: insets.right + 16, left: insets.left + 16 }}>
-      <View className={cn('max-w-sm shrink rounded-xl border px-4 py-3 shadow-lg dark:bg-white',
-        failed ? 'border-destructive bg-destructive-soft' : 'border-border bg-feature')}>
+      <View className={cn('max-w-sm shrink rounded-xl border px-4 py-3 shadow-lg',
+        failed ? 'border-destructive bg-destructive' : 'border-secondary bg-secondary')}>
         <Text role={failed ? 'alert' : 'status'} wrapLongWords
           accessibilityLiveRegion={failed ? 'assertive' : 'polite'}
-          className={cn('font-semibold dark:text-neutral-950', failed ? 'text-destructive' : 'text-feature-foreground')}>
+          className={cn('font-semibold', failed ? 'text-destructive-foreground' : 'text-secondary-foreground')}>
           {message}
         </Text>
       </View>

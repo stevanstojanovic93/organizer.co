@@ -1,15 +1,20 @@
 import type { ComponentRef, ReactNode, Ref } from 'react';
 import { ActivityIndicator, Platform, RefreshControl, ScrollView, View, type ScrollViewProps } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { cn, palette, Text } from '@organizer/ui';
 import { useWebPullToRefresh } from '@/lib/web-pull-to-refresh';
 import { useTheme } from '@/providers/theme-provider';
 
 export function ScreenHeader({ children, className }: { children: ReactNode; className?: string }) {
+  const { left, right } = useSafeAreaInsets();
+
   return (
-    <View className={cn('w-full max-w-2xl shrink-0 self-center', className)}>
-      {children}
+    <View
+      className={cn('mb-4 shrink-0 self-stretch rounded-b-[32px] bg-card', className)}
+      style={{ marginLeft: -left, marginRight: -right, paddingLeft: left, paddingRight: right }}
+    >
+      <View className="w-full max-w-2xl self-center">{children}</View>
     </View>
   );
 }
@@ -57,7 +62,7 @@ export function Screen({
   const webPull = useWebPullToRefresh(onRefresh, refreshing);
   const isWeb = Platform.OS === 'web';
   const content = (
-    <View className={cn('w-full max-w-2xl self-center gap-6 px-4 pb-8', header ? 'pt-2' : 'pt-6', floatingAction && 'pb-24', className)}>
+    <View className={cn('w-full max-w-2xl self-center gap-6 px-4 pb-8', !header && 'pt-6', floatingAction && 'pb-24', className)}>
       {children}
     </View>
   );

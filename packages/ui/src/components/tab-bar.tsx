@@ -32,13 +32,13 @@ export function TabBar({ items, bottomInset, labelLines = 1 }: {
               onPress={onPress}
               className={cn(
                 'min-h-14 items-center justify-center gap-1 rounded-full px-1 py-1 active:bg-muted web:focus-visible:ring-2 web:focus-visible:ring-ring',
-                active && 'bg-feature',
+                active && 'bg-primary-soft',
               )}
             >
               {icon}
               <Text numberOfLines={labelLines} className={cn(
                 'w-full min-w-0 text-center text-xs',
-                active ? 'font-bold text-feature-foreground' : 'font-semibold text-muted-foreground',
+                active ? 'font-bold text-primary-soft-foreground' : 'font-semibold text-muted-foreground',
               )}>
                 {label}
               </Text>

@@ -8,7 +8,7 @@ import { View } from 'react-native';
 import * as Linking from 'expo-linking';
 import { useTranslation } from 'react-i18next';
 
-import { Building2, Check, ClipboardList, CreditCard, Ellipsis, Globe, LayoutGrid, MailPlus, Settings, Trash2, Users } from 'lucide-react-native';
+import { Building2, Check, ClipboardList, CreditCard, Ellipsis, Globe, LayoutGrid, MailPlus, ReceiptText, Settings, Trash2, Users } from 'lucide-react-native';
 
 import { Badge, Button, Card, CardRows, CardTitle, Input, palette, Text } from '@organizer/ui';
 import { AnchoredMenu } from '@/components/anchored-menu';
@@ -59,6 +59,7 @@ const sectionIcons = {
   types: LayoutGrid,
   plan: CreditCard,
   audit: ClipboardList,
+  generateBills: ReceiptText,
   studio: Settings,
 };
 const sections = Object.keys(sectionIcons) as (keyof typeof sectionIcons)[];
@@ -149,7 +150,9 @@ export default function Admin() {
   const { organizationId, section: sectionParam } = useLocalSearchParams<{ organizationId?: string; section?: string }>();
   const org = useMyOrg();
   const building = (organizationId ?? org.data?.id) === buildingOrgId;
-  const availableSections = building ? sections.filter((item) => !['offices', 'domains', 'types'].includes(item)) : sections;
+  const availableSections = sections.filter((item) =>
+    building ? !['offices', 'domains', 'types'].includes(item) : item !== 'generateBills',
+  );
   const section = availableSections.find((item) => item === sectionParam);
   const superowner = useSuperowner();
   const studio = useStudio(!organizationId && org.data?.role === 'owner' ? org.data.id : undefined);
@@ -200,6 +203,11 @@ export default function Admin() {
       {section === 'types' ? <Types orgId={orgId} /> : null}
       {section === 'plan' ? <Plan orgId={orgId} /> : null}
       {section === 'audit' ? <Audit orgId={orgId} /> : null}
+      {section === 'generateBills' ? (
+        <Card>
+          <Text variant="muted">{t('settings:admin.billGenerationUnavailable')}</Text>
+        </Card>
+      ) : null}
     </Screen>
   );
 }

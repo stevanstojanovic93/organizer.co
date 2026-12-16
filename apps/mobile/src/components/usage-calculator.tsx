@@ -4,7 +4,6 @@ import { Box, Zap } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, CardHeader, CardRows, CardTitle, Input, palette, Text } from '@organizer/ui';
 
-import { ChoiceDropdown } from '@/components/choice-dropdown';
 import { useBuildingUtilityRates } from '@/lib/building-utility-rates';
 import { secureStorage } from '@/lib/secure-storage';
 import { useTheme } from '@/providers/theme-provider';
@@ -32,14 +31,8 @@ export function UsageCalculator({ utility, userId }: { utility: UsageUtility; us
   const rate = utility === 'electricity' ? null : rates.data?.[utility];
   const key = `building-usage.${userId}.${utility}`;
   const now = new Date();
-  const months = Array.from({ length: 12 }, (_, index) => {
-    const date = new Date(now.getFullYear(), now.getMonth() - index - 1, 1);
-    return {
-      value: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`,
-      label: monthFormat.format(date),
-    };
-  });
-  const [month, setMonth] = useState(months[0]!.value);
+  const previousMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const month = `${previousMonth.getFullYear()}-${String(previousMonth.getMonth() + 1).padStart(2, '0')}`;
   const [ledger, setLedger] = useState<Ledger | null>(null);
   const [baselineText, setBaselineText] = useState('');
   const [readingText, setReadingText] = useState('');
@@ -88,15 +81,17 @@ export function UsageCalculator({ utility, userId }: { utility: UsageUtility; us
   const readings = Object.entries(ledger.readings).sort(([left], [right]) => left.localeCompare(right));
   const baseline = parseReading(baselineText);
   const reading = parseReading(readingText);
-  const firstReading = readings[0]?.[1];
-  const baselineOutOfRange = baseline !== null && firstReading !== undefined && baseline > firstReading;
   const previousReading = [...readings].reverse().find(([period]) => period < month)?.[1] ?? ledger.baseline;
   const nextReading = readings.find(([period]) => period > month)?.[1];
   const readingOutOfRange = reading !== null && previousReading !== null
     && (reading < previousReading || (nextReading !== undefined && reading > nextReading));
   const usage = reading !== null && previousReading !== null && !readingOutOfRange ? reading - previousReading : null;
   const formatUsage = (value: number) => `${readingFormat.format(value / 1000)} ${unit}`;
-  const baselineLabel = t('building.consumption.initialReading');
+  const latestRecordedReading = readings.at(-1)?.[1];
+  const hasPreviousReading = latestRecordedReading !== undefined;
+  const baselineLabel = hasPreviousReading
+    ? t('building.consumption.previousReading')
+    : t('building.consumption.initialReading');
   const monthLabel = t('building.consumption.month');
   const readingLabel = t(`building.consumption.currentReading.${utility}`);
   const readingPattern = /^(?:\d{1,9}(?:[.,]\d{0,3})?)?$/;
@@ -106,22 +101,26 @@ export function UsageCalculator({ utility, userId }: { utility: UsageUtility; us
       <Card>
         <View className="gap-2">
           <Text variant="label">{baselineLabel}</Text>
-          <Input accessibilityLabel={baselineLabel} inputMode="decimal" value={baselineText} editable={!saving}
-            invalid={baselineOutOfRange} onChangeText={(value) => { if (readingPattern.test(value)) setBaselineText(value); }} />
-          {baselineOutOfRange ? <Text role="alert" className="text-destructive">{t('building.consumption.baselineRange')}</Text> : null}
+          <Input accessibilityLabel={baselineLabel} inputMode="decimal"
+            value={hasPreviousReading ? String(latestRecordedReading / 1000) : baselineText}
+            editable={!hasPreviousReading && !saving}
+            onChangeText={(value) => { if (readingPattern.test(value)) setBaselineText(value); }} />
         </View>
-        <Button disabled={baseline === null || baseline === ledger.baseline || baselineOutOfRange || saving}
-          onPress={() => { if (baseline !== null) void save({ ...ledger, baseline }); }}>
-          <Text>{t('save')}</Text>
-        </Button>
+        {!hasPreviousReading ? (
+          <Button disabled={baseline === null || baseline === ledger.baseline || saving}
+            onPress={() => { if (baseline !== null) void save({ ...ledger, baseline }); }}>
+            <Text>{t('save')}</Text>
+          </Button>
+        ) : null}
       </Card>
 
       <Card>
         <CardTitle divided>{t('building.consumption.calculateTitle')}</CardTitle>
         <View className="gap-2">
           <Text variant="label">{monthLabel}</Text>
-          <ChoiceDropdown label={monthLabel} options={months} value={month} required
-            onChange={(value) => { if (value) { setMonth(value); setCalculated(false); } }} />
+          <View className="min-h-11 justify-center rounded-full border border-input bg-white px-4 dark:bg-muted">
+            <Text>{monthFormat.format(previousMonth)}</Text>
+          </View>
         </View>
         <View className="gap-2">
           <Text variant="label">{readingLabel}</Text>

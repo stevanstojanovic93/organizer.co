@@ -13,19 +13,20 @@ export const buildingOrgId = '01a24000-0000-7000-8000-000000000024';
 export const buildingPriorities = ['low', 'medium', 'critical'] as const;
 export const buildingContacts = ['manager_phone', 'electrician_phone', 'plumber_phone', 'maintenance_phone'] as const;
 export type BuildingPriority = Enums<'building_issue_priority'>;
+export type BuildingIssueStatus = Enums<'building_issue_status'>;
 export type BuildingDetails = Omit<Tables<'building_details'>, 'organization_id'>;
 export type BuildingResidentProfile = Pick<Tables<'building_resident_profiles'>, 'apartment_number' | 'parking_space_number' | 'apartment_area_m2' | 'water_meter_number' | 'electricity_meter_number' | 'gas_meter_number'>;
 const residentProfileKey = ['building-resident-profile', buildingOrgId];
 const detailsKey = ['building-details', buildingOrgId];
 const issuesKey = ['building-issues', buildingOrgId];
 const pageSize = 40;
-const issueFields = 'id, title, description, priority, created_at, photo_path';
+const issueFields = 'id, title, description, priority, status, created_at, photo_path';
 const issuePhotos = () => supabase.storage.from('building-issue-photos');
 const photoUrlLifetime = 5 * 60;
 const photoUrlRefresh = 4 * 60 * 1000;
 
 export type BuildingIssuePreview = Pick<Tables<'building_issues'>,
-  'id' | 'title' | 'description' | 'priority' | 'created_at' | 'photo_path' | 'reporter_id'> & {
+  'id' | 'title' | 'description' | 'priority' | 'status' | 'created_at' | 'photo_path' | 'reporter_id'> & {
   reporter: Pick<Tables<'profiles'>, 'display_name' | 'avatar_path'> | null;
 };
 
@@ -93,17 +94,23 @@ export function useSaveBuildingResidentProfile() {
   });
 }
 
-export function useBuildingIssues(priority?: BuildingPriority) {
+export function useBuildingIssues(priority?: BuildingPriority, status: 'open' | 'resolved' = 'open', search = '') {
   const { session } = useAuth();
   return useInfiniteQuery({
-    queryKey: [...issuesKey, 'list', session?.user.id, priority],
+    queryKey: [...issuesKey, 'list', session?.user.id, status, priority, search],
     enabled: !!session,
     initialPageParam: null as { id: string; created_at: string } | null,
     queryFn: async ({ pageParam, signal }) => {
       let request = supabase.from('building_issues').select(`${issueFields}, reporter_id`)
-        .eq('organization_id', buildingOrgId).is('resolved_at', null)
+        .eq('organization_id', buildingOrgId)
         .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(pageSize + 1);
+      request = status === 'resolved' ? request.not('resolved_at', 'is', null) : request.is('resolved_at', null);
       if (priority) request = request.eq('priority', priority);
+      if (search) {
+        // Escape regex metacharacters, then quote the pattern for PostgREST's OR syntax.
+        const pattern = JSON.stringify(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+        request = request.or(`title.imatch.${pattern},description.imatch.${pattern}`);
+      }
       if (pageParam) {
         const { id, created_at } = pageParam;
         request = request.or(`created_at.lt.${created_at},and(created_at.eq.${created_at},id.lt.${id})`);
@@ -129,7 +136,7 @@ export function useBuildingIssue(id: string) {
     enabled: !!session && !!id,
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase.from('building_issues').select(
-        `${issueFields}, resolved_at, reporter_id`,
+        `${issueFields}, resolved_at, reporter_id, blocking_reason`,
       ).eq('organization_id', buildingOrgId).eq('id', id).abortSignal(signal).single();
       if (error) throw error;
       const reporters = await profileSummaries(data.reporter_id ? [data.reporter_id] : []);
@@ -187,12 +194,15 @@ export function useReportBuildingIssue() {
   });
 }
 
-export function useResolveBuildingIssue() {
+export function useSetBuildingIssueStatus() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase.from('building_issues').update({ resolved_at: new Date().toISOString() })
-        .eq('organization_id', buildingOrgId).eq('id', id).is('resolved_at', null);
+    mutationFn: async ({ id, status, blockingReason }: { id: string; status: BuildingIssueStatus; blockingReason?: string }) => {
+      const { error } = await supabase.rpc('set_building_issue_status', {
+        p_issue: id,
+        p_status: status,
+        ...(blockingReason === undefined ? {} : { p_blocking_reason: blockingReason }),
+      });
       if (error) throw error;
     },
     onSuccess: () => client.invalidateQueries({ queryKey: issuesKey }),

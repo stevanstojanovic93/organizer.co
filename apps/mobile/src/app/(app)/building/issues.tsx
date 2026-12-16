@@ -2,15 +2,18 @@ import { useEffect, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, Card, CardFooter, CardTitle, Text } from '@organizer/ui';
+import { Archive, ArrowLeft } from 'lucide-react-native';
+import { Badge, Button, Card, CardFooter, palette, Text } from '@organizer/ui';
 
+import { BuildingIssueStatusBadge } from '@/components/building-issue-status-badge';
 import { FeedbackToast } from '@/components/feedback-toast';
-import { SegmentedControl } from '@/components/segmented-control';
+import { ListControls } from '@/components/list-controls';
 import { MainScreen } from '@/components/main-screen';
-import { type BuildingIssuePreview, useBuildingIssuePhoto, useBuildingIssues } from '@/lib/building';
+import { type BuildingIssuePreview, type BuildingPriority, useBuildingIssuePhoto, useBuildingIssues } from '@/lib/building';
 import { errorMessageKey } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
 import { UserAvatar } from '@/components/user-avatar';
+import { useTheme } from '@/providers/theme-provider';
 
 function IssuePreview({ issue }: { issue: BuildingIssuePreview }) {
   const { t } = useTranslation('common');
@@ -26,23 +29,26 @@ function IssuePreview({ issue }: { issue: BuildingIssuePreview }) {
               <View className="flex-row items-center gap-2">
                 <View aria-hidden>
                   <UserAvatar userId={issue.reporter_id ?? ''} path={issue.reporter?.avatar_path ?? null}
-                    name={name} size={28} presenceSize={0} />
+                    name={name} size={56} presenceSize={0} frameClassName="border-foreground/35 dark:border-foreground/35" />
                 </View>
                 <Text variant="muted" numberOfLines={1} className="min-w-0 flex-1">
                   {name ?? t('building.unknownReporter')}
                 </Text>
               </View>
               {issue.title ? <Text wrapLongWords className="font-semibold">{issue.title}</Text> : null}
-            <Text wrapLongWords numberOfLines={3} ellipsizeMode="tail">{issue.description}</Text>
+              <Text wrapLongWords numberOfLines={3} ellipsizeMode="tail">{issue.description}</Text>
             </View>
             {photo.data ? (
               <Image source={{ uri: photo.data }} className="h-16 w-16 shrink-0 rounded-md bg-muted" />
             ) : null}
           </View>
           <CardFooter className="flex-wrap justify-between border-t border-border pt-3 dark:border-input">
-            <Badge variant={issue.priority === 'critical' ? 'destructive' : 'secondary'}>
-              <Text>{t(`building.${issue.priority}`)}</Text>
-            </Badge>
+            <View className="flex-row flex-wrap items-center gap-2">
+              <Badge variant={issue.priority === 'critical' ? 'destructive' : 'outline'}>
+                <Text>{t(`building.${issue.priority}`)}</Text>
+              </Badge>
+              <BuildingIssueStatusBadge status={issue.status} />
+            </View>
             <Text variant="muted">{formatDateTime(issue.created_at)}</Text>
           </CardFooter>
         </Card>
@@ -53,10 +59,19 @@ function IssuePreview({ issue }: { issue: BuildingIssuePreview }) {
 
 export default function BuildingIssues() {
   const { t } = useTranslation(['common', 'errors']);
-  const { submitted } = useLocalSearchParams<{ submitted?: string }>();
-  const [priority, setPriority] = useState<'all' | 'critical' | 'medium'>('all');
+  const { scheme } = useTheme();
+  const { submitted, view } = useLocalSearchParams<{ submitted?: string; view?: string }>();
+  const archived = view === 'archive';
+  const [priority, setPriority] = useState<'all' | BuildingPriority>('all');
+  const [search, setSearch] = useState('');
   const [showConfirmation, setShowConfirmation] = useState(submitted === '1');
-  const issues = useBuildingIssues(priority === 'all' ? undefined : priority);
+  const issues = useBuildingIssues(
+    archived || priority === 'all' ? undefined : priority,
+    archived ? 'resolved' : 'open',
+    archived ? '' : search,
+  );
+  const HeaderIcon = archived ? ArrowLeft : Archive;
+  const archiveActionLabel = archived ? t('common:building.issues') : t('common:building.issueArchive');
 
   useEffect(() => {
     if (submitted !== '1') return;
@@ -73,33 +88,54 @@ export default function BuildingIssues() {
     return () => clearTimeout(timeout);
   }, [showConfirmation]);
   const items = issues.data?.pages.flatMap((page) => page.items) ?? [];
+  const emptyMessage = archived ? 'common:building.noArchivedIssues'
+    : search ? 'common:listControls.noResults'
+    : priority === 'all' ? 'common:building.noIssues' : 'common:building.noIssuesForPriority';
 
   return (
     <View className="relative flex-1">
-      <MainScreen title={t('common:building.issues')} refreshing={issues.isRefetching}
-        onRefresh={() => void issues.refetch()}>
-        <Card>
-          <CardTitle divided>{t('common:building.issues')}</CardTitle>
-          <SegmentedControl value={priority} onChange={setPriority} label={t('common:building.priority')}
-            options={[
+      <MainScreen
+        title={t(archived ? 'common:building.issueArchive' : 'common:building.issues')}
+        compactAction={(
+          <Link
+            href={archived ? '/building/issues' : { pathname: '/building/issues', params: { view: 'archive' } }}
+            push={!archived}
+            replace={archived}
+            asChild
+          >
+            <Button role="link" variant="outline" size="icon" accessibilityLabel={archiveActionLabel}>
+              <HeaderIcon size={18} color={palette[scheme].foreground} aria-hidden />
+            </Button>
+          </Link>
+        )}
+        searchToolbar={!archived}
+        toolbar={!archived ? (
+          <ListControls<'all' | BuildingPriority>
+            search={search} onSearch={setSearch} searchLabel={t('common:building.searchIssues')}
+            filter={priority} onFilter={setPriority} showFilterLabel
+            filters={[
               { value: 'all', label: t('common:building.allIssues') },
               { value: 'critical', label: t('common:building.criticalIssues') },
               { value: 'medium', label: t('common:building.mediumIssues') },
+              { value: 'low', label: t('common:building.low') },
             ]} />
-          {issues.error ? <Text role="alert" className="text-destructive">{t(errorMessageKey(issues.error))}</Text> : null}
-          {issues.isPending ? <Text role="status">{t('common:states.loading')}</Text> : null}
-          {issues.isSuccess && items.length === 0 ? (
-            <Text variant="muted">{t(priority === 'all' ? 'common:building.noIssues' : 'common:building.noIssuesForPriority')}</Text>
-          ) : null}
-          <View className="gap-3">
-            {items.map((issue) => <IssuePreview key={issue.id} issue={issue} />)}
-          </View>
-          {issues.hasNextPage ? (
-            <Button variant="outline" loading={issues.isFetchingNextPage} onPress={() => void issues.fetchNextPage()}>
-              <Text>{t('common:building.loadMore')}</Text>
-            </Button>
-          ) : null}
-        </Card>
+        ) : undefined}
+        refreshing={issues.isRefetching}
+        onRefresh={() => void issues.refetch()}
+      >
+        {issues.error ? <Text role="alert" className="text-destructive">{t(errorMessageKey(issues.error))}</Text> : null}
+        {issues.isPending ? <Text role="status">{t('common:states.loading')}</Text> : null}
+        {issues.isSuccess && items.length === 0 ? (
+          <Text variant="muted">{t(emptyMessage)}</Text>
+        ) : null}
+        <View className="gap-4">
+          {items.map((issue) => <IssuePreview key={issue.id} issue={issue} />)}
+        </View>
+        {issues.hasNextPage ? (
+          <Button variant="outline" loading={issues.isFetchingNextPage} onPress={() => void issues.fetchNextPage()}>
+            <Text>{t('common:building.loadMore')}</Text>
+          </Button>
+        ) : null}
       </MainScreen>
       {showConfirmation ? <FeedbackToast message={t('common:building.submitted')} bottomOffset={76} /> : null}
     </View>

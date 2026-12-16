@@ -10,7 +10,7 @@ import * as WebBrowser from 'expo-web-browser';
 
 import { Button, Card, CardContent, Input, Text } from '@organizer/ui';
 import { BrandLogo } from '@/components/brand-logo';
-import { HeaderFrame, PageTitle, Screen } from '@/components/screen';
+import { PageTitle, Screen } from '@/components/screen';
 import { supabase } from '@/lib/supabase';
 import { addAccount, requestAccountCode, requestGoogleAccount } from '@/lib/accounts';
 import { errorMessageKey } from '@/lib/errors';
@@ -105,12 +105,15 @@ export function EmailSignIn({ onClose }: { onClose?: () => void }) {
   };
 
   return (
-    <Screen className="max-w-md flex-1 justify-center gap-8">
-      <HeaderFrame className="items-center gap-5 p-6 sm:p-8">
-        <BrandLogo />
-        <PageTitle className="text-center">{t(adding ? 'auth:addAccount' : 'auth:title')}</PageTitle>
-      </HeaderFrame>
-
+    <Screen
+      className="max-w-md flex-1 gap-8"
+      header={
+        <View className="items-center gap-5 p-6 sm:p-8">
+          <BrandLogo />
+          <PageTitle className="text-center">{t(adding ? 'auth:addAccount' : 'auth:title')}</PageTitle>
+        </View>
+      }
+    >
       <Card className="rounded-lg p-5 sm:p-7">
         <CardContent className="gap-6">
           {!adding ? <Text variant="h2" className="text-center">{t('auth:signIn')}</Text> : null}

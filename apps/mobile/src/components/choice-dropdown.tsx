@@ -48,11 +48,16 @@ export function ChoiceDropdown<T extends ChoiceValue, Extra extends ChoiceValue 
       key={String(value)}
       role={multiple ? 'checkbox' : 'radio'}
       aria-checked={selected}
-      className="min-h-11 flex-row items-center gap-2 px-3 py-2 active:bg-muted web:focus-visible:ring-inset web:focus-visible:ring-2 web:focus-visible:ring-ring"
+      className={cn(
+        'min-h-11 flex-row items-center gap-2 rounded-md px-3 py-2 web:focus-visible:ring-inset web:focus-visible:ring-2 web:focus-visible:ring-ring',
+        selected ? 'bg-primary-soft' : 'active:bg-muted',
+      )}
       onPress={onPress}
     >
-      <Text wrapLongWords className={fitContent ? 'shrink' : 'flex-1'}>{optionLabel}</Text>
-      {selected ? <Check size={18} color={palette[scheme].foreground} /> : fitContent ? <View className="w-[18px]" /> : null}
+      <Text wrapLongWords className={cn(fitContent ? 'shrink' : 'flex-1', selected && 'text-primary-soft-foreground')}>
+        {optionLabel}
+      </Text>
+      {selected ? <Check size={18} color={palette[scheme].primarySoftForeground} aria-hidden /> : fitContent ? <View className="w-[18px]" /> : null}
     </Pressable>
   );
 

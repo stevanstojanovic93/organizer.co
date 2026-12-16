@@ -164,13 +164,13 @@
     },
     "consumption": {
       "initialReading": "Početno stanje",
+      "previousReading": "Prethodno stanje",
       "calculateTitle": "Izračunaj potrošnju",
       "month": "Za mesec",
       "calculate": "Izračunaj",
       "result": "Izračunata potrošnja",
       "record": "Evidentiraj",
       "history": "Evidencija",
-      "baselineRange": "Početno stanje ne može biti veće od prvog evidentiranog stanja.",
       "readingRange": "Unesite stanje u rasponu prethodnog i narednog očitavanja.",
       "storageError": "Pristup sačuvanim podacima o potrošnji nije uspeo.",
       "currentReading": {
@@ -183,6 +183,7 @@
       "gas": "Potrošnja gasa",
       "empty": "Još nema podataka o potrošnji."
     },
+    "myThings": "Moje stvari",
     "myBills": "Moji računi",
     "billDetails": "Detalji računa",
     "billNotFound": "Račun nije pronađen.",
@@ -190,6 +191,7 @@
     "unpaid": "Neplaćeno",
     "sampleMaintenanceBill": "Probni račun za održavanje",
     "noBills": "Nemate računa.",
+    "searchIssues": "Pretraži naslov ili opis",
     "allIssues": "Svi",
     "criticalIssues": "Kritični",
     "mediumIssues": "Srednji",
@@ -205,9 +207,9 @@
     "urgent": "Ako je potrebna hitna intervencija, odmah obavestite upravnika zgrade.",
     "submit": "Prijavi",
     "submitted": "Problem je prijavljen.",
+    "issueArchive": "Arhiva problema",
+    "noArchivedIssues": "Nema zatvorenih problema.",
     "noIssues": "Nema otvorenih problema.",
-    "resolve": "Zatvori prijavu",
-    "resolveConfirm": "Označiti problem kao rešen?",
     "details": "Podaci o zgradi",
     "buildingName": "Naziv",
     "street": "Ulica i broj",
@@ -233,6 +235,14 @@
     "removePhoto": "Ukloni fotografiju",
     "issuePhoto": "Fotografija problema",
     "photoUnavailable": "Fotografija nije mogla da se učita.",
-    "resolved": "Rešeno"
+    "markIssueAs": "Označi kao",
+    "blockingReason": "Razlog blokiranja",
+    "blockingReasonHeading": "Razlog blokiranja:",
+    "issueStatuses": {
+      "todo": "Uraditi",
+      "in_progress": "U toku",
+      "resolved": "Rešeno",
+      "blocked": "Blokiran"
+    }
   }
 }

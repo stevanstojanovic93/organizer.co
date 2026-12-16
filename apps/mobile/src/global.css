@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Reformer’s semantic colors in the HSL format used by NativeWind. */
+/* Reformer semantic colors converted to HSL for NativeWind. */
 :root {
   --background: 42.000 35.714% 94.510%;
   --foreground: 34.286 14.894% 9.216%;
@@ -10,47 +10,51 @@
   --card-foreground: 34.286 14.894% 9.216%;
   --popover: 40.000 50.000% 97.647%;
   --popover-foreground: 34.286 14.894% 9.216%;
-  --primary: 145.385 47.273% 21.569%;
+  --primary: 210.380 38.537% 40.196%;
   --primary-foreground: 40.000 50.000% 97.647%;
-  --secondary: 137.143 48.276% 88.627%;
-  --secondary-foreground: 146.154 52.000% 14.706%;
+  --primary-soft: 211.200 71.429% 93.137%;
+  --primary-soft-foreground: 210.000 41.270% 24.706%;
+  --secondary: 159.158 62.914% 29.608%;
+  --secondary-foreground: 40.000 50.000% 97.647%;
   --muted: 36.000 27.273% 89.216%;
   --muted-foreground: 32.727 8.800% 24.510%;
   --accent: 17.483 77.436% 38.235%;
   --accent-foreground: 40.000 50.000% 97.647%;
-  --feature: 137.143 48.276% 88.627%;
-  --feature-foreground: 146.154 52.000% 14.706%;
+  --feature: 159.231 50.000% 89.804%;
+  --feature-foreground: 162.000 28.302% 20.784%;
   --destructive: 359.559 72.340% 36.863%;
   --destructive-foreground: 40.000 50.000% 97.647%;
   --destructive-soft: 7.273 100.000% 93.529%;
   --border: 36.000 21.739% 81.961%;
   --input: 34.286 11.230% 63.333%;
-  --ring: 143.836 37.436% 38.235%;
+  --ring: 210.380 38.537% 40.196%;
 }
 
 .dark:root {
-  --background: 30.000 15.385% 5.098%;
+  --background: 36.000 11.628% 8.431%;
   --foreground: 42.000 35.714% 94.510%;
-  --card: 34.286 14.894% 9.216%;
+  --card: 30.000 9.091% 12.941%;
   --card-foreground: 42.000 35.714% 94.510%;
-  --popover: 34.286 14.894% 9.216%;
+  --popover: 30.000 9.091% 12.941%;
   --popover-foreground: 42.000 35.714% 94.510%;
-  --primary: 140.308 36.313% 64.902%;
-  --primary-foreground: 145.385 54.167% 9.412%;
-  --secondary: 145.385 54.167% 9.412%;
-  --secondary-foreground: 139.200 43.860% 77.647%;
-  --muted: 33.333 12.000% 14.706%;
+  --primary: 211.343 55.372% 76.275%;
+  --primary-foreground: 210.000 42.500% 15.686%;
+  --primary-soft: 211.343 55.372% 76.275%;
+  --primary-soft-foreground: 210.000 42.500% 15.686%;
+  --secondary: 155.780 57.068% 62.549%;
+  --secondary-foreground: 162.857 32.308% 12.745%;
+  --muted: 33.333 9.474% 18.627%;
   --muted-foreground: 36.000 21.739% 81.961%;
   --accent: 19.385 84.416% 69.804%;
   --accent-foreground: 13.929 73.684% 14.902%;
-  --feature: 145.385 54.167% 9.412%;
-  --feature-foreground: 139.200 43.860% 77.647%;
+  --feature: 162.000 28.302% 20.784%;
+  --feature-foreground: 159.512 44.086% 81.765%;
   --destructive: 4.486 93.043% 77.451%;
   --destructive-foreground: 359.118 66.667% 20.000%;
   --destructive-soft: 359.118 66.667% 20.000%;
-  --border: 33.333 12.000% 14.706%;
-  --input: 32.727 8.800% 24.510%;
-  --ring: 142.500 28.346% 50.196%;
+  --border: 33.333 9.474% 18.627%;
+  --input: 30.000 8.219% 28.627%;
+  --ring: 210.811 43.023% 66.275%;
 }
 
 /* Mobile Safari magnifies the page when focusing text rendered below 16px. */

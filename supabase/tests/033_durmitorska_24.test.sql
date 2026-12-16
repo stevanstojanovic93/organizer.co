@@ -81,13 +81,12 @@ select is(
   (select reporter_id from public.building_issues where description = 'Water in the stairwell'),
   tests.uid('owner@building.test'), 'active residents can read the reporter of a visible issue');
 
-update public.building_issues set resolved_at = now() where organization_id = '01a24000-0000-7000-8000-000000000024';
-select is(
-  (select count(id) from public.building_issues where organization_id = '01a24000-0000-7000-8000-000000000024' and resolved_at is null),
-  1::bigint, 'ordinary members cannot resolve issues');
+select throws_ok(
+  $$select public.set_building_issue_status(id, 'resolved') from public.building_issues where description = 'Water in the stairwell'$$,
+  '42501', 'Active building ownership required', 'ordinary members cannot resolve issues');
 
 select tests.login('owner@building.test');
-update public.building_issues set resolved_at = now() where organization_id = '01a24000-0000-7000-8000-000000000024';
+select public.set_building_issue_status(id, 'resolved') from public.building_issues where description = 'Water in the stairwell';
 select is_empty(
   $$select id from public.building_issues where organization_id = '01a24000-0000-7000-8000-000000000024' and resolved_at is null$$,
   'resolved issues leave the open list');

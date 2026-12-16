@@ -13,7 +13,7 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         default: 'bg-primary active:opacity-90',
-        secondary: 'bg-feature active:opacity-80',
+        secondary: 'bg-secondary active:opacity-90',
         outline: 'border-input bg-card active:bg-muted',
         ghost: 'active:bg-muted',
         destructive: 'bg-destructive active:opacity-90',
@@ -72,6 +72,8 @@ export function Button({ className, contentClassName, variant, size, loading, di
   const colors = palette[colorScheme === 'dark' ? 'dark' : 'light'];
   const spinnerColor = variant === 'destructive' ? colors.destructiveForeground
     : variant === undefined || variant === 'default' ? colors.primaryForeground
+    : variant === 'secondary' ? colors.secondaryForeground
+    : variant === 'destructiveOutline' ? colors.destructive
     : colors.foreground;
   return (
     <TextClassContext.Provider value={buttonTextVariants({ variant, size })}>

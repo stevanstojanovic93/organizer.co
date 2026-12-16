@@ -384,7 +384,7 @@ export default function StudioScreen() {
     <View className="min-h-0 flex-1">
       <Screen
         scroll={!fitMonth}
-        className={fitMonth ? "min-h-0 flex-1 gap-0 pb-3 pt-3" : undefined}
+        className={fitMonth ? "min-h-0 flex-1 gap-0 pb-3" : undefined}
         hideWebScrollIndicator={pathname === "/studio"}
         footer={
           showBottomNav ? (
@@ -597,7 +597,7 @@ export default function StudioScreen() {
         <View
           pointerEvents="none"
           accessibilityLiveRegion="polite"
-          className={`absolute right-4 z-20 max-w-[90%] flex-row items-center gap-2 rounded-xl border px-4 py-3 shadow-lg ${informationalToast ? "border-border bg-card" : "border-border bg-feature"}`}
+          className={`absolute right-4 z-20 max-w-[90%] flex-row items-center gap-2 rounded-xl border px-4 py-3 shadow-lg ${informationalToast ? "border-primary bg-primary" : successToast ? "border-secondary bg-secondary" : "border-destructive bg-destructive"}`}
           style={{
             bottom:
               bottom +
@@ -609,19 +609,20 @@ export default function StudioScreen() {
           }}
         >
           {informationalToast ? (
-            <TriangleAlert size={18} color={palette[scheme].foreground} aria-hidden />
+            <TriangleAlert size={18} color={palette[scheme].primaryForeground} aria-hidden />
           ) : successToast ? (
-            <Check size={18} color={palette[scheme].featureForeground} aria-hidden />
+            <Check size={18} color={palette[scheme].secondaryForeground} aria-hidden />
           ) : (
-            <CircleAlert size={18} color={palette[scheme].featureForeground} aria-hidden />
+            <CircleAlert size={18} color={palette[scheme].destructiveForeground} aria-hidden />
           )}
           <Text
             role={informationalToast || successToast ? "status" : "alert"}
             wrapLongWords
             className={
               informationalToast
-                ? "shrink font-semibold text-foreground"
-                : "shrink font-semibold text-feature-foreground"
+                ? "shrink font-semibold text-primary-foreground"
+                : successToast ? "shrink font-semibold text-secondary-foreground"
+                  : "shrink font-semibold text-destructive-foreground"
             }
           >
             {t(`studio.${toast.kind}`)}

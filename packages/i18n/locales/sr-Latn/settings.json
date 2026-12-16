@@ -104,8 +104,10 @@
       "domains": "Domeni",
       "types": "Vrste aktivnosti",
       "audit": "Dnevnik izmena",
+      "generateBills": "Generiši račune",
       "plan": "Paket"
     },
+    "billGenerationUnavailable": "Generisanje računa trenutno nije dostupno.",
     "changeRole": "Uloga",
     "removeMember": "Ukloni iz organizacije",
     "inviteEmail": "Email adresa",
