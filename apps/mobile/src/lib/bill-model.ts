@@ -45,3 +45,17 @@ export function today(now = new Date()) {
 export function billLines(bill: Pick<BuildingBill, 'lines'>): BillLine[] {
   return Array.isArray(bill.lines) ? (bill.lines as BillLine[]) : [];
 }
+
+export function displayDate(date: string) {
+  return date.split('-').reverse().join('.');
+}
+
+/** Parses DD.MM.YYYY (day and month may be one digit) to YYYY-MM-DD, or null when it is not a real date. */
+export function parseDisplayDate(value: string) {
+  const match = value.trim().match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  if (!match) return null;
+  const [, day, month, year] = match.map(Number) as [number, number, number, number];
+  const date = new Date(year, month - 1, day);
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null;
+  return isoDate(date);
+}
