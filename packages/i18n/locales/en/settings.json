@@ -104,10 +104,9 @@
       "domains": "Domains",
       "types": "Activity types",
       "audit": "Audit log",
-      "generateBills": "Generate bills",
+      "generate": "Generate bills",
       "plan": "Plan"
     },
-    "billGenerationUnavailable": "Bill generation is currently unavailable.",
     "changeRole": "Role",
     "removeMember": "Remove from organization",
     "inviteEmail": "Email address",
@@ -307,5 +306,26 @@
     "create": "Assign SLAWKA to owner",
     "owner": "Studio owner email",
     "weekdays": "Weekdays"
+  },
+  "bills": {
+    "apartments": "Apartments",
+    "addApartment": "Add apartment",
+    "editApartment": "Edit apartment {number}",
+    "editApartmentTitle": "Edit apartment",
+    "noApartments": "No apartments yet. Add each apartment that receives a bill.",
+    "apartmentSummary": "{area} m²",
+    "parkingSummary": "garage {area} m²",
+    "openingDebtSummary": "opening debt {amount} RSD",
+    "number": "Apartment number",
+    "ownerName": "Owner name as printed on the bill",
+    "area": "Apartment area (m²)",
+    "parkingArea": "Parking area (m²), leave empty without garage",
+    "openingDebt": "Opening debt (RSD)",
+    "openingDebtHint": "Opening debt is used only on the apartment's first generated bill.",
+    "status": "Billing status",
+    "active": "Billed",
+    "inactive": "Not billed",
+    "deleteApartment": "Delete apartment",
+    "deleteApartmentConfirm": "Delete apartment {number}? Apartments that already have bills cannot be deleted."
   }
 }

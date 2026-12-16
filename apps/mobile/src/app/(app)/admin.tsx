@@ -12,6 +12,7 @@ import { Building2, Check, ClipboardList, CreditCard, Ellipsis, Globe, LayoutGri
 
 import { Badge, Button, Card, CardRows, CardTitle, Input, palette, Text } from '@organizer/ui';
 import { AnchoredMenu } from '@/components/anchored-menu';
+import { BillGeneration } from '@/components/bill-generation';
 import { CoverPicker } from '@/components/cover-image';
 import { coverPath, type CoverInput } from '@/lib/cover-images';
 import { useOrganizations } from '@/lib/organizations';
@@ -59,7 +60,7 @@ const sectionIcons = {
   types: LayoutGrid,
   plan: CreditCard,
   audit: ClipboardList,
-  generateBills: ReceiptText,
+  generate: ReceiptText,
   studio: Settings,
 };
 const sections = Object.keys(sectionIcons) as (keyof typeof sectionIcons)[];
@@ -151,7 +152,7 @@ export default function Admin() {
   const org = useMyOrg();
   const building = (organizationId ?? org.data?.id) === buildingOrgId;
   const availableSections = sections.filter((item) =>
-    building ? !['offices', 'domains', 'types'].includes(item) : item !== 'generateBills',
+    building ? !['offices', 'domains', 'types'].includes(item) : item !== 'generate',
   );
   const section = availableSections.find((item) => item === sectionParam);
   const superowner = useSuperowner();
@@ -203,11 +204,7 @@ export default function Admin() {
       {section === 'types' ? <Types orgId={orgId} /> : null}
       {section === 'plan' ? <Plan orgId={orgId} /> : null}
       {section === 'audit' ? <Audit orgId={orgId} /> : null}
-      {section === 'generateBills' ? (
-        <Card>
-          <Text variant="muted">{t('settings:admin.billGenerationUnavailable')}</Text>
-        </Card>
-      ) : null}
+      {section === 'generate' ? <BillGeneration isOwner={isOwner} /> : null}
     </Screen>
   );
 }

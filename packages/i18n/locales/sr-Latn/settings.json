@@ -104,10 +104,9 @@
       "domains": "Domeni",
       "types": "Vrste aktivnosti",
       "audit": "Dnevnik izmena",
-      "generateBills": "Generiši račune",
+      "generate": "Generiši račune",
       "plan": "Paket"
     },
-    "billGenerationUnavailable": "Generisanje računa trenutno nije dostupno.",
     "changeRole": "Uloga",
     "removeMember": "Ukloni iz organizacije",
     "inviteEmail": "Email adresa",
@@ -307,5 +306,26 @@
     "create": "Dodeli SLAWKA vlasnici",
     "owner": "Imejl vlasnice studija",
     "weekdays": "Dani u nedelji"
+  },
+  "bills": {
+    "apartments": "Stanovi",
+    "addApartment": "Dodaj stan",
+    "editApartment": "Izmeni stan {number}",
+    "editApartmentTitle": "Izmena stana",
+    "noApartments": "Još nema stanova. Dodajte svaki stan kome se izdaje račun.",
+    "apartmentSummary": "{area} m²",
+    "parkingSummary": "garaža {area} m²",
+    "openingDebtSummary": "početni dug {amount} RSD",
+    "number": "Broj stana",
+    "ownerName": "Ime vlasnika kako piše na računu",
+    "area": "Površina stana (m²)",
+    "parkingArea": "Površina parking mesta (m²), prazno ako nema garažu",
+    "openingDebt": "Početni dug (RSD)",
+    "openingDebtHint": "Početni dug se koristi samo na prvom generisanom računu stana.",
+    "status": "Status obračuna",
+    "active": "Obračunava se",
+    "inactive": "Ne obračunava se",
+    "deleteApartment": "Obriši stan",
+    "deleteApartmentConfirm": "Obrisati stan {number}? Stanovi koji već imaju račune ne mogu se obrisati."
   }
 }
