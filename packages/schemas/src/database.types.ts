@@ -429,19 +429,138 @@ export type Database = {
           },
         ];
       };
+      building_apartments: {
+        Row: {
+          active: boolean;
+          area_m2: number;
+          id: string;
+          number: number;
+          opening_debt: number;
+          organization_id: string;
+          owner_name: string;
+          parking_area_m2: number | null;
+        };
+        Insert: {
+          active?: boolean;
+          area_m2: number;
+          id?: string;
+          number: number;
+          opening_debt?: number;
+          organization_id: string;
+          owner_name: string;
+          parking_area_m2?: number | null;
+        };
+        Update: {
+          active?: boolean;
+          area_m2?: number;
+          id?: string;
+          number?: number;
+          opening_debt?: number;
+          organization_id?: string;
+          owner_name?: string;
+          parking_area_m2?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "building_apartments_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "building_details";
+            referencedColumns: ["organization_id"];
+          },
+        ];
+      };
+      building_bills: {
+        Row: {
+          apartment_id: string;
+          created_at: string;
+          due_on: string;
+          id: string;
+          invoice_number: string;
+          issued_on: string;
+          lines: NonNullable<Json>;
+          organization_id: string;
+          paid_at: string | null;
+          payment_reference: string;
+          period: string;
+          previous_debt: number;
+          recipient_address: string;
+          recipient_name: string;
+          subtotal: number;
+          supplied_on: string;
+          total: number;
+        };
+        Insert: {
+          apartment_id: string;
+          created_at?: string;
+          due_on: string;
+          id?: string;
+          invoice_number: string;
+          issued_on: string;
+          lines: NonNullable<Json>;
+          organization_id: string;
+          paid_at?: string | null;
+          payment_reference: string;
+          period: string;
+          previous_debt: number;
+          recipient_address: string;
+          recipient_name: string;
+          subtotal: number;
+          supplied_on: string;
+          total: number;
+        };
+        Update: {
+          apartment_id?: string;
+          created_at?: string;
+          due_on?: string;
+          id?: string;
+          invoice_number?: string;
+          issued_on?: string;
+          lines?: NonNullable<Json>;
+          organization_id?: string;
+          paid_at?: string | null;
+          payment_reference?: string;
+          period?: string;
+          previous_debt?: number;
+          recipient_address?: string;
+          recipient_name?: string;
+          subtotal?: number;
+          supplied_on?: string;
+          total?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "building_bills_apartment_id_fkey";
+            columns: ["apartment_id"];
+            isOneToOne: false;
+            referencedRelation: "building_apartments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "building_bills_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "building_details";
+            referencedColumns: ["organization_id"];
+          },
+        ];
+      };
       building_details: {
         Row: {
           bank_accounts: string;
           city: string;
           electrician_phone: string;
+          identification_mark: string;
           investor_phone: string;
           legal_name: string;
           maintenance_phone: string;
           manager: string;
           manager_phone: string;
           organization_id: string;
+          payment_code: string;
           pib: string;
           postal_code: string;
+          registration_number: string;
           plumber_phone: string;
           street: string;
         };
@@ -449,14 +568,17 @@ export type Database = {
           bank_accounts?: string;
           city?: string;
           electrician_phone?: string;
+          identification_mark?: string;
           investor_phone?: string;
           legal_name?: string;
           maintenance_phone?: string;
           manager?: string;
           manager_phone?: string;
           organization_id: string;
+          payment_code?: string;
           pib?: string;
           postal_code?: string;
+          registration_number?: string;
           plumber_phone?: string;
           street: string;
         };
@@ -464,14 +586,17 @@ export type Database = {
           bank_accounts?: string;
           city?: string;
           electrician_phone?: string;
+          identification_mark?: string;
           investor_phone?: string;
           legal_name?: string;
           maintenance_phone?: string;
           manager?: string;
           manager_phone?: string;
           organization_id?: string;
+          payment_code?: string;
           pib?: string;
           postal_code?: string;
+          registration_number?: string;
           plumber_phone?: string;
           street?: string;
         };
@@ -1481,6 +1606,44 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      delete_building_bills: { Args: { p_period: string }; Returns: number };
+      generate_building_bills: {
+        Args: {
+          p_due_on: string;
+          p_issued_on: string;
+          p_period: string;
+          p_services: Json;
+        };
+        Returns: {
+          apartment_id: string;
+          created_at: string;
+          due_on: string;
+          id: string;
+          invoice_number: string;
+          issued_on: string;
+          lines: NonNullable<Json>;
+          organization_id: string;
+          paid_at: string | null;
+          payment_reference: string;
+          period: string;
+          previous_debt: number;
+          recipient_address: string;
+          recipient_name: string;
+          subtotal: number;
+          supplied_on: string;
+          total: number;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "building_bills";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
+      set_building_bill_paid: {
+        Args: { p_bill_id: string; p_paid: boolean };
+        Returns: undefined;
+      };
       acknowledge_chat_delivery: { Args: { p_messages: string[] }; Returns: undefined };
       decline_organization_invitation: { Args: { p_token: string }; Returns: undefined }
       notify_existing_invitee: { Args: { p_token: string }; Returns: boolean }
