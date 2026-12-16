@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Redirect } from 'expo-router';
-import { Building2, Hash, Landmark, MapPin, MapPinned, Mailbox, Phone, UserRound } from 'lucide-react-native';
+import { BadgeCheck, Building2, FileDigit, Hash, Landmark, MapPin, MapPinned, Mailbox, ReceiptText, Phone, UserRound } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, CardTitle, Input, palette, Text } from '@organizer/ui';
 
@@ -18,11 +18,14 @@ import { useTheme } from '@/providers/theme-provider';
 const buildingFields = [
   { key: 'legal_name', maxLength: 160, icon: Building2 },
   { key: 'pib', maxLength: 9, icon: Hash, numeric: true },
+  { key: 'registration_number', maxLength: 8, icon: FileDigit, numeric: true },
+  { key: 'identification_mark', maxLength: 120, icon: BadgeCheck },
   { key: 'street', maxLength: 160, icon: MapPin },
   { key: 'postal_code', maxLength: 5, icon: Mailbox, numeric: true },
   { key: 'city', maxLength: 80, icon: MapPinned },
   { key: 'manager', maxLength: 120, icon: UserRound },
   { key: 'bank_accounts', maxLength: 500, icon: Landmark },
+  { key: 'payment_code', maxLength: 3, icon: ReceiptText, numeric: true },
 ] as const;
 
 type SaveFeedback = { message: string; failed?: boolean };
@@ -94,6 +97,8 @@ function DetailsForm({ details, onFeedback }: {
   const invalidDigits: Partial<Record<(typeof buildingFields)[number]['key'], string>> = {};
   if (!/^([0-9]{9})?$/.test(form.pib.trim())) invalidDigits.pib = 'invalidPib';
   if (!/^([0-9]{5})?$/.test(form.postal_code.trim())) invalidDigits.postal_code = 'invalidPostalCode';
+  if (!/^([0-9]{8})?$/.test(form.registration_number.trim())) invalidDigits.registration_number = 'invalidRegistrationNumber';
+  if (!/^[12][0-9]{2}$/.test(form.payment_code.trim())) invalidDigits.payment_code = 'invalidPaymentCode';
   const canSaveDetails = Object.keys(detailChanges).length > 0 && !!form.street.trim()
     && Object.keys(invalidDigits).length === 0;
   const canSaveContacts = Object.keys(contactChanges).length > 0 && invalidPhones.length === 0;
