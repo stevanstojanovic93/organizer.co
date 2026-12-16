@@ -6,5 +6,9 @@
   "full": "This activity is full.",
   "rateLimit": "Too many requests. Wait a moment, then try again.",
   "invalidDetails": "Some details are missing or invalid.",
-  "organizationNameTaken": "That organization name is already taken."
+  "organizationNameTaken": "That organization name is already taken.",
+  "billsExist": "Bills for this month already exist.",
+  "laterBillsExist": "A later month already has bills, so this month can no longer be generated.",
+  "streetNumberMissing": "Add the street number in Building details before generating bills.",
+  "latestMonthOnly": "Only the most recently generated month can be deleted."
 }

@@ -17,4 +17,11 @@ describe('errorMessageKey', () => {
     expect(errorMessageKey({ message: 'relation "x" does not exist' })).toBe('errors:generic');
     expect(errorMessageKey(null)).toBe('errors:generic');
   });
+
+  it('explains bill generation refusals', () => {
+    expect(errorMessageKey({ code: '23505', message: 'Bills already exist for this month' })).toBe('errors:billsExist');
+    expect(errorMessageKey({ code: '22023', message: 'A later month already has bills' })).toBe('errors:laterBillsExist');
+    expect(errorMessageKey({ code: '22023', message: 'The building street needs a number' })).toBe('errors:streetNumberMissing');
+    expect(errorMessageKey({ code: '22023', message: 'Only the latest month can be deleted' })).toBe('errors:latestMonthOnly');
+  });
 });

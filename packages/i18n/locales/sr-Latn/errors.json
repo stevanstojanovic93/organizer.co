@@ -6,5 +6,9 @@
   "full": "Ova aktivnost je popunjena.",
   "rateLimit": "Previše zahteva. Sačekaj malo pa pokušaj ponovo.",
   "invalidDetails": "Neki podaci nedostaju ili nisu ispravni.",
-  "organizationNameTaken": "Ime organizacije je već zauzeto."
+  "organizationNameTaken": "Ime organizacije je već zauzeto.",
+  "billsExist": "Računi za ovaj mesec već postoje.",
+  "laterBillsExist": "Kasniji mesec već ima račune, pa ovaj mesec više nije moguće generisati.",
+  "streetNumberMissing": "Dodajte broj ulice u podacima o zgradi pre generisanja računa.",
+  "latestMonthOnly": "Moguće je obrisati samo poslednji generisani mesec."
 }

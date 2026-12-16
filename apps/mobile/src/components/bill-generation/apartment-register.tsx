@@ -36,7 +36,7 @@ export function ApartmentRegister({ isOwner }: { isOwner: boolean }) {
 
   return (
     <>
-      {draft ? <ApartmentForm draft={draft} onClose={() => setDraft(undefined)} /> : null}
+      {draft ? <ApartmentForm key={draft.id ?? 'new'} draft={draft} onClose={() => setDraft(undefined)} /> : null}
       <Card>
         <CardHeader divided className="flex-row items-center justify-between gap-3">
           <CardTitle>{t('settings:bills.apartments')}</CardTitle>
