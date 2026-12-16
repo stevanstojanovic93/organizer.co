@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Redirect } from 'expo-router';
-import { Landmark, MapPin, Phone, UserRound } from 'lucide-react-native';
+import { Building2, Hash, Landmark, MapPin, MapPinned, Mailbox, Phone, UserRound } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, CardTitle, Input, palette, Text } from '@organizer/ui';
 
@@ -16,7 +16,11 @@ import { useMyOrg } from '@/lib/org';
 import { useTheme } from '@/providers/theme-provider';
 
 const buildingFields = [
+  { key: 'legal_name', maxLength: 160, icon: Building2 },
+  { key: 'pib', maxLength: 9, icon: Hash, numeric: true },
   { key: 'street', maxLength: 160, icon: MapPin },
+  { key: 'postal_code', maxLength: 5, icon: Mailbox, numeric: true },
+  { key: 'city', maxLength: 80, icon: MapPinned },
   { key: 'manager', maxLength: 120, icon: UserRound },
   { key: 'bank_accounts', maxLength: 500, icon: Landmark },
 ] as const;
@@ -87,7 +91,11 @@ function DetailsForm({ details, onFeedback }: {
     if (!/^(?:[+]?[0-9]{3,20})?$/.test(value)) invalidPhones.push(field);
   }
 
-  const canSaveDetails = Object.keys(detailChanges).length > 0 && !!form.street.trim();
+  const invalidDigits: Partial<Record<(typeof buildingFields)[number]['key'], string>> = {};
+  if (!/^([0-9]{9})?$/.test(form.pib.trim())) invalidDigits.pib = 'invalidPib';
+  if (!/^([0-9]{5})?$/.test(form.postal_code.trim())) invalidDigits.postal_code = 'invalidPostalCode';
+  const canSaveDetails = Object.keys(detailChanges).length > 0 && !!form.street.trim()
+    && Object.keys(invalidDigits).length === 0;
   const canSaveContacts = Object.keys(contactChanges).length > 0 && invalidPhones.length === 0;
   const change = (field: keyof BuildingDetails, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -97,8 +105,11 @@ function DetailsForm({ details, onFeedback }: {
     <>
       <Card className="gap-6">
         <CardTitle divided>{t('common:building.details')}</CardTitle>
-        {buildingFields.map(({ key, maxLength, icon: Icon }) => {
+        {buildingFields.map(({ key, maxLength, icon: Icon, ...field }) => {
           const label = t(`common:building.${key}`);
+          const errorKey = invalidDigits[key];
+          const invalid = !!errorKey;
+          const errorId = `building-${key}-error`;
           const value = key === 'bank_accounts' ? form[key].replace(/[\r\n]+/g, ' ') : form[key];
 
           return (
@@ -107,12 +118,19 @@ function DetailsForm({ details, onFeedback }: {
               <View className="relative">
                 <Input value={value} onChangeText={(next) => change(key, next)}
                   maxLength={maxLength} className="pl-11"
-                  accessibilityLabel={label} editable={!saveDetails.isPending} />
+                  inputMode={'numeric' in field ? 'numeric' : undefined} keyboardType={'numeric' in field ? 'number-pad' : undefined}
+                  accessibilityLabel={label} editable={!saveDetails.isPending} invalid={invalid}
+                  aria-describedby={invalid ? errorId : undefined} />
                 <View className="absolute inset-y-0 left-0 w-11 items-center justify-center"
                   pointerEvents="none" aria-hidden>
                   <Icon size={18} color={palette[scheme].mutedForeground} />
                 </View>
               </View>
+              {invalid ? (
+                <Text nativeID={errorId} role="alert" className="text-destructive">
+                  {t(`common:building.${errorKey}`)}
+                </Text>
+              ) : null}
             </View>
           );
         })}

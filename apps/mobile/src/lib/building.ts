@@ -11,7 +11,7 @@ import { useAuth } from '@/providers/auth-provider';
 
 export const buildingOrgId = '01a24000-0000-7000-8000-000000000024';
 export const buildingPriorities = ['low', 'medium', 'critical'] as const;
-export const buildingContacts = ['manager_phone', 'electrician_phone', 'plumber_phone', 'maintenance_phone'] as const;
+export const buildingContacts = ['manager_phone', 'electrician_phone', 'plumber_phone', 'maintenance_phone', 'investor_phone'] as const;
 export type BuildingPriority = Enums<'building_issue_priority'>;
 export type BuildingIssueStatus = Enums<'building_issue_status'>;
 export type BuildingDetails = Omit<Tables<'building_details'>, 'organization_id'>;

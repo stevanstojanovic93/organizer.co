@@ -99,7 +99,7 @@ export default function Profile() {
         </Card>
       ) : null}
       {building ? (
-        <NavigationCard title={t('common:building.myThings')}>
+        <NavigationCard>
           <NavigationRow href="/building/bills" icon={Banknote} label={t('common:building.myBills')} />
           <NavigationRow href={{ pathname: '/building/consumption/[utility]', params: { utility: 'electricity' } }}
             icon={Zap} label={t('common:building.consumption.electricity')} />

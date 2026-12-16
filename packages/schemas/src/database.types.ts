@@ -432,31 +432,46 @@ export type Database = {
       building_details: {
         Row: {
           bank_accounts: string;
+          city: string;
           electrician_phone: string;
+          investor_phone: string;
+          legal_name: string;
           maintenance_phone: string;
           manager: string;
           manager_phone: string;
           organization_id: string;
+          pib: string;
+          postal_code: string;
           plumber_phone: string;
           street: string;
         };
         Insert: {
           bank_accounts?: string;
+          city?: string;
           electrician_phone?: string;
+          investor_phone?: string;
+          legal_name?: string;
           maintenance_phone?: string;
           manager?: string;
           manager_phone?: string;
           organization_id: string;
+          pib?: string;
+          postal_code?: string;
           plumber_phone?: string;
           street: string;
         };
         Update: {
           bank_accounts?: string;
+          city?: string;
           electrician_phone?: string;
+          investor_phone?: string;
+          legal_name?: string;
           maintenance_phone?: string;
           manager?: string;
           manager_phone?: string;
           organization_id?: string;
+          pib?: string;
+          postal_code?: string;
           plumber_phone?: string;
           street?: string;
         };

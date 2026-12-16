@@ -26,7 +26,11 @@ export function BuildingDetailsCards({ name, details }: {
         <CardRows>
           {[
             [t('common:building.buildingName'), name],
+            [t('common:building.legal_name'), details.data?.legal_name],
+            [t('common:building.pib'), details.data?.pib],
             [t('common:building.street'), details.data?.street],
+            [t('common:building.postal_code'), details.data?.postal_code],
+            [t('common:building.city'), details.data?.city],
             [t('common:building.manager'), details.data?.manager],
             [t('common:building.bank_accounts'), details.data?.bank_accounts],
           ].map(([label, value]) => (

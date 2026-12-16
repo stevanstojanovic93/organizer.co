@@ -1,7 +1,7 @@
 begin;
 \ir helpers/fixtures.psql
 
-select plan(34);
+select plan(39);
 
 select tests.create_user('owner@building.test');
 select throws_ok(
@@ -24,6 +24,26 @@ select lives_ok(
   $$update public.building_details set electrician_phone = '+381601234567'
     where organization_id = '01a24000-0000-7000-8000-000000000024'$$,
   'the owner can configure a service phone number');
+select lives_ok(
+  $$update public.building_details set legal_name = 'Stambena zajednica Durmitorska 24', pib = '123456789'
+    where organization_id = '01a24000-0000-7000-8000-000000000024'$$,
+  'the owner can set the legal name and PIB');
+select throws_ok(
+  $$update public.building_details set pib = '12345'
+    where organization_id = '01a24000-0000-7000-8000-000000000024'$$,
+  '23514', null, 'a PIB must have nine digits');
+select throws_ok(
+  $$update public.building_details set legal_name = repeat('x', 161)
+    where organization_id = '01a24000-0000-7000-8000-000000000024'$$,
+  '23514', null, 'the legal name is length limited');
+select lives_ok(
+  $$update public.building_details set city = 'Beograd', postal_code = '11000'
+    where organization_id = '01a24000-0000-7000-8000-000000000024'$$,
+  'the owner can set the city and postal code');
+select throws_ok(
+  $$update public.building_details set postal_code = '1100'
+    where organization_id = '01a24000-0000-7000-8000-000000000024'$$,
+  '23514', null, 'a postal code must have five digits');
 select lives_ok(
   $$insert into public.building_issues (organization_id, description, priority)
     values ('01a24000-0000-7000-8000-000000000024', 'Water in the stairwell', 'critical')$$,
