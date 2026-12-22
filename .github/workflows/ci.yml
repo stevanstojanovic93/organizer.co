@@ -103,7 +103,7 @@ jobs:
       # enabled for the repo (private repos need GitHub Code Security); set the repository
       # variable CODE_SCANNING_ENABLED=true once it is. Until then the SARIF is kept as a
       # build artifact and the job fails on any error-level finding.
-      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           upload: ${{ vars.CODE_SCANNING_ENABLED == 'true' && 'always' || 'never' }}
           output: codeql-results
